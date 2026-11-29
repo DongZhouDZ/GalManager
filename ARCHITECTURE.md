@@ -1,0 +1,157 @@
+# GalManager 项目架构与维护指南
+
+本文档面向后续维护者与 AI 协作助手，用于快速定位模块、理解前后端数据流、规避已知坑点并进行功能扩展或调试。
+
+---
+
+## 1. 技术栈总览
+
+| 层级 | 技术选型 | 说明 |
+| :--- | :--- | :--- |
+| 桌面壳 / 原生后端 | **Tauri 2** + **Rust** (Edition 2024) | 负责本地 SQLite、进程启动/监控/结束、HTTP 刮削、本地文件与弹窗 |
+| 前端框架 | **React 19** + **TypeScript 6** + **Vite 8** | 单页状态管理，零重型状态库依赖 |
+| 样式与主题 | **Tailwind CSS v4** (`@tailwindcss/vite`) | 通过覆写 Tailwind v4 CSS 变量实现 4 套全局即时切换主题 |
+| 图标库 | **lucide-react** | 统一线性图标风格 |
+| 本地数据库 | **SQLite** (`rusqlite` `bundled` 特性) | 内嵌编译，零外部 DLL 依赖，单文件便携存储 |
+| 进程监控 | **sysinfo** | 监控游戏及 Locale Emulator 子进程生命周期、支持主动停止游戏 |
+| 网络请求 | **reqwest** (`json` + `rustls-tls`) | 访问 VNDB API v2、Bangumi API v0 与下载封面图 |
+
+---
+
+## 2. 目录结构与文件职责索引
+
+```text
+管理器/
+├── data/                           # [便携数据目录，开发模式使用；已加入 .gitignore]
+│   ├── galmanager.db               # SQLite 单文件主数据库
+│   └── covers/                     # 本地缓存的封面图片
+├── src/                            # 前端 React + TypeScript 源码
+│   ├── main.tsx                    # React 入口
+│   ├── App.css                     # Tailwind v4 入口、4 套主题变量、柱状图动效、滚动条样式
+│   ├── types.ts                    # 前后端共享类型、STATUS_META、THEME_PRESETS
+│   ├── api.ts                      # Tauri invoke 封装、文件选择器、时长中文格式化工具
+│   ├── App.tsx                     # 顶层状态编排、全局右键屏蔽、多选逻辑、事件监听、弹窗托管
+│   └── components/
+│       ├── Sidebar.tsx             # 左侧导航、自定义收藏夹管理、运行中停止按钮、NSFW 快捷开关
+│       ├── HomeView.tsx            # 主页（Hero 沉浸大图、今/周/月/收藏速览、近期游玩、三档随机抽签）
+│       ├── GameGrid.tsx            # 海报墙 & 列表双视图、Ctrl+滚轮缩放、多选高亮、空状态引导
+│       ├── GameDetail.tsx          # 沉浸式详情页、启动/停止、LE/Magpie 开关、评分/笔记、手动补录游玩时段
+│       ├── GameModal.tsx           # 添加/编辑游戏弹窗 + VNDB(优先)/Bangumi 在线刮削面板
+│       ├── GameContextMenu.tsx     # 暗黑毛玻璃自定义右键菜单（支持单选与批量操作、边缘防裁切）
+│       ├── StatsView.tsx           # 周/月/年交互式柱状图、单列作品排行、26 周每日热力图、全库总览
+│       ├── SettingsView.tsx        # 主题配色卡、启动默认页、LE/Magpie 路径、自动补全封面开关
+│       ├── CustomSelect.tsx        # 通用毛玻璃自定义下拉组件（全应用替代原生 <select>）
+│       └── ConfirmDialog.tsx       # 暗黑自定义确认弹窗（全应用替代 window.confirm）
+├── src-tauri/                      # Rust 后端与 Tauri 配置
+│   ├── Cargo.toml                  # Rust 依赖（tauri protocol-asset、rusqlite、reqwest、sysinfo 等）
+│   ├── tauri.conf.json             # 窗口配置（1200x760）、开启 assetProtocol (scope: ["**"])
+│   ├── capabilities/default.json   # 权限声明（core:default、opener:default、dialog:default）
+│   └── src/
+│       ├── main.rs                 # Windows 桌面入口
+│       ├── lib.rs                  # Tauri Builder、便携目录解析、AppState、全部 #[tauri::command]
+│       ├── models.rs               # 前后端序列化数据结构（serde camelCase）
+│       ├── db.rs                   # SQLite 建表、增量迁移、CRUD、相对路径封面归一化/解析
+│       ├── launcher.rs             # 游戏启动（直启/LE/Steam）、Magpie 联动、进程监控计时与停止
+│       └── scraper.rs              # VNDB API v2、Bangumi API v0 刮削、按 ID 精准拉取封面与下载缓存
+└── ARCHITECTURE.md                 # 本文档
+```
+
+---
+
+## 3. 便携数据存储与数据库结构
+
+### 3.1 便携目录解析规则
+位于 `src-tauri/src/lib.rs` 的 `resolve_portable_data_dir()`：
+- **开发模式** (`#[cfg(debug_assertions)]`)：`<项目根目录>/data/`
+- **打包发布后** (`#[cfg(not(debug_assertions))]`)：`<GalManager.exe 所在目录>/data/`
+
+> 应用**不会**在 `%APPDATA%` 写入业务数据。整包搬迁只需拷走软件目录（或 `data/` 目录）即可。
+
+### 3.2 封面相对路径策略
+位于 `src-tauri/src/db.rs`：
+- **写入时** (`normalize_media_path`)：若封面路径位于 `data/` 下，自动剥离前缀存为 `covers/<filename>` 相对路径。
+- **读取时** (`resolve_media_path`)：若数据库存的是相对路径，自动拼上当前机器的 `data_dir` 返回给前端，前端通过 `convertFileSrc`（依赖 `tauri.conf.json` 中的 `assetProtocol`）渲染。
+- 即使搬迁时只拷了 `galmanager.db` 而丢了 `covers/`，启动后自动封面补全也会按 VNDB 优先重新下载回 `data/covers/`。
+
+### 3.3 SQLite 表结构（`data/galmanager.db`）
+
+1. **`games`**：游戏主表
+   - 基础信息：`id` (UUID)、`title`、`original_title`、`developer`、`release_date`、`description`、`cover_path`、`background_path`、`tags` (JSON 数组)、`notes`
+   - 启动与路径：`exe_path`、`save_dir`、`use_locale_emulator`、`le_profile`、`use_magpie`、`launch_type` (`'local' | 'steam'`)、`steam_app_id`
+   - 状态与统计：`status` (`'none' | 'unplayed' | 'playing' | 'completed' | 'shelved'`，默认 `'none'`)、`rating` (0–10)、`play_time_seconds`、`last_played_at`、`nsfw`、`created_at`
+   - 外部 ID：`vndb_id`、`bangumi_id`
+2. **`play_sessions`**：每次游玩会话明细（周/月/年统计与热力图的唯一数据源）
+   - `id`、`game_id`、`started_at` (RFC3339)、`ended_at` (RFC3339)、`duration_seconds`
+3. **`settings`**：键值配置表（`key TEXT PRIMARY KEY, value TEXT`）
+   - `le_path`、`magpie_path`、`default_magpie`、`nsfw_blur`、`auto_fetch_covers`、`theme` (`slate | sakura | forest | midnight`)、`startup_page` (`home | all`)
+4. **`collections`** & **`game_collections`**：自定义收藏夹（多对多）
+   - `collections`: `id`、`name`、`created_at`
+   - `game_collections`: `(collection_id, game_id)` 复合主键
+
+> 前端另有少量纯 UI 偏好存于 `localStorage`：`galmanager.cardWidth`（海报墙缩放宽度）、`galmanager.randomScope`（主页抽签范围）。
+
+---
+
+## 4. 前后端通信清单（IPC）
+
+### 4.1 Tauri Commands（前端 `src/api.ts` → 后端 `src-tauri/src/lib.rs`）
+
+| 分类 | Command 名称 | 作用 |
+| :--- | :--- | :--- |
+| 游戏库 | `list_games` / `save_game` / `delete_game` | 查询、新增/更新、删除游戏 |
+| 快捷与批量 | `update_game_quick` / `batch_update_games` | 快捷更新状态/评分/笔记/LE/Magpie/NSFW（单部或批量事务） |
+| 收藏夹 | `list_collections` / `create_collection` / `rename_collection` / `delete_collection` / `set_games_in_collection` | 自定义收藏夹全套 CRUD 与多对多关联 |
+| 游玩记录 | `list_play_sessions` / `list_all_play_sessions` / `list_daily_play_stats` / `add_manual_play_session` / `delete_play_session` | 单游戏/全量会话查询、手动补录与删除会话 |
+| 启动与停止 | `launch_game` / `stop_game` / `get_running_games` | 启动（含 LE/Magpie/Steam）、精准结束进程、查询运行态 |
+| 刮削与封面 | `scrape_metadata` / `download_cover_image` / `set_local_cover` / `refetch_game_cover` / `sync_missing_covers` | VNDB/Bangumi 搜索、封面下载归档、缺失封面后台批量补全 |
+| 系统与设置 | `get_settings` / `save_settings` / `open_folder` | 读写配置、调用 Windows `explorer` 打开目录 |
+
+### 4.2 后端主动推送事件（Tauri Events）
+- **`game-session-ended`**（`launcher.rs` → `App.tsx`）：游戏进程退出后推送 `{ gameId, durationSeconds, totalPlayTimeSeconds }`，前端刷新游戏库与统计并弹出 Toast。
+- **`cover-updated`**（`lib.rs::sync_missing_covers` → `App.tsx`）：后台每补完一张缺失封面即推送 `{ gameId, coverPath, current, total }`，前端实时替换对应卡片封面。
+
+---
+
+## 5. 核心机制与排错定位指南
+
+### 5.1 启动、转区、Magpie 与停止游戏（`src-tauri/src/launcher.rs`）
+- **LE 路径容错**：如果用户在设置里选了 `LEGUI.exe`，`resolve_le_executable()` 会自动探测同目录的 `LEProc.exe` 用于命令行静默拉起。
+- **转区子进程计时**：`LEProc.exe` 拉起目标游戏后会立刻退出，因此监控线程先 `wait()` 等待 `LEProc`，休眠 3 秒后按目标 `.exe` 文件名在 `sysinfo` 中每 2 秒轮询，直到目标游戏进程彻底退出才结算时长。
+- **停止游戏**：`stop_running_game()` 同时按记录的 `pid` 与 `exe_name_lower` 终止进程；终止后原有监控线程会自动完成时长入库与事件推送。
+- **Magpie 联动**：启动前通过 `sysinfo` 检查 `Magpie.exe` 是否已在运行，未运行则自动拉起。
+- **「未标记」状态保护**：`record_play_session` 仅在 `status = 'unplayed'` 时自动转为 `'playing'`；当 `status = 'none'`（未标记）时**不会**强行修改状态。
+
+### 5.2 元数据与缺失封面补全（`src-tauri/src/scraper.rs`）
+- 补全优先级严格为：**① VNDB ID 精准拉取 → ② VNDB 按原名/标题搜索（顺带回填 `vndb_id`） → ③ Bangumi ID 精准拉取 → ④ Bangumi 搜索兜底**。
+- `AppState.cover_syncing`（`AtomicBool`）防止启动静默补全与手动按钮并发冲突；每次请求间隔 `350ms` 防止触发 API 限流。
+
+### 5.3 主题配色系统（`src/App.css`）
+- 通过 `:root[data-theme="slate | sakura | forest | midnight"]` 覆写 Tailwind CSS v4 的 `--color-zinc-*`、`--color-fuchsia-*`、`--color-indigo-*` 变量实现零闪烁全局换肤。
+- **浅色主题注意**：在 `sakura` 浅色主题下，`zinc-100` 会反转为深色文字、`zinc-950/900` 反转为浅色背景。**切勿在普通卡片文字上硬编码 `text-white`**（应使用 `text-zinc-100`）；仅在彩色渐变按钮或深色大图蒙版上使用 `text-white`。
+
+### 5.4 已解决的 UI/WebView2 坑点（后续修改请勿破坏）
+1. **禁止使用 `window.confirm()` / `window.alert()`**：Tauri WebView2 下不仅样式为突兀的白色系统框，且存在异步/非阻塞误删风险。统一使用 `ConfirmDialog.tsx`。
+2. **禁止使用原生 `<select>`**：Windows 原生下拉菜单风格割裂。统一使用 `CustomSelect.tsx`（底部悬浮栏传 `openUp` 向上展开）。
+3. **全局右键屏蔽**：`App.tsx` 在 `window` 上拦截 `contextmenu`，仅放行 `INPUT` / `TEXTAREA` / `contentEditable`，其余区域禁止弹出浏览器默认菜单；游戏卡片上调用 `GameContextMenu.tsx`。
+4. **海报墙悬浮动画 1px 亚像素细缝**：`GameGrid.tsx` 中封面容器使用 `isolate` + `-bottom-1` 渐变遮罩，下方文字底栏使用 `relative z-20 -mt-px bg-zinc-900` 物理压住封面底边 1px，避免 Windows 小数 DPI（125%/150%）缩放时悬浮 `translateY` 产生合成层缝隙。
+5. **全应用时长单位**：`src/api.ts::formatPlayTime` 统一输出纯中文（`X 秒` / `X 分钟` / `X 小时 Y 分钟`），禁止混用 `h` / `m`。
+
+---
+
+## 6. 常用命令
+
+```powershell
+# 启动开发模式（热更新前端 + 自动编译 Rust 后端）
+npm run tauri dev
+
+# 仅检查前端 TypeScript 类型与 Vite 打包
+npm run build
+
+# 仅检查 Rust 后端编译与类型（需确保 ~/.cargo/bin 在 PATH 中）
+cargo check --manifest-path src-tauri/Cargo.toml
+
+# 打包正式发布版（产物位于 src-tauri/target/release/GalManager.exe 与 bundle/）
+npm run tauri build
+```
+
+> **提示**：若新开终端找不到 `cargo`，请确认 `C:\Users\<用户名>\.cargo\bin` 已在系统环境变量 `PATH` 中。

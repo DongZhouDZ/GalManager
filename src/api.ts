@@ -1,0 +1,196 @@
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import type {
+  AppSettings,
+  BatchImportItem,
+  BatchImportSummary,
+  Collection,
+  CoverSyncSummary,
+  DailyPlayStat,
+  EnrichMetadataSummary,
+  Game,
+  GameInput,
+  GameStatus,
+  PlaySession,
+  RunningGameInfo,
+  ScannedGameCandidate,
+  ScraperResult,
+} from "./types";
+
+export const api = {
+  listGames: () => invoke<Game[]>("list_games"),
+  saveGame: (input: GameInput) => invoke<Game>("save_game", { input }),
+  deleteGame: (id: string) => invoke<void>("delete_game", { id }),
+  listCollections: () => invoke<Collection[]>("list_collections"),
+  createCollection: (name: string) =>
+    invoke<Collection>("create_collection", { name }),
+  renameCollection: (id: string, name: string) =>
+    invoke<Collection>("rename_collection", { id, name }),
+  deleteCollection: (id: string) => invoke<void>("delete_collection", { id }),
+  setGamesInCollection: (params: {
+    collectionId: string;
+    gameIds: string[];
+    include: boolean;
+  }) => invoke<Collection>("set_games_in_collection", params),
+  reorderCollectionGames: (collectionId: string, orderedGameIds: string[]) =>
+    invoke<Collection>("reorder_collection_games", {
+      collectionId,
+      orderedGameIds,
+    }),
+  updateGameQuick: (params: {
+    id: string;
+    status?: GameStatus;
+    rating?: number;
+    notes?: string;
+    useLocaleEmulator?: boolean;
+    useMagpie?: boolean;
+    nsfw?: boolean;
+  }) => invoke<Game>("update_game_quick", params),
+  batchUpdateGames: (params: {
+    ids: string[];
+    status?: GameStatus;
+    useLocaleEmulator?: boolean;
+    useMagpie?: boolean;
+    nsfw?: boolean;
+  }) => invoke<number>("batch_update_games", params),
+  setLocalCover: (gameId: string, sourcePath: string) =>
+    invoke<Game>("set_local_cover", { gameId, sourcePath }),
+  refetchGameCover: (gameId: string) =>
+    invoke<Game>("refetch_game_cover", { gameId }),
+  listPlaySessions: (gameId: string) =>
+    invoke<PlaySession[]>("list_play_sessions", { gameId }),
+  listAllPlaySessions: () => invoke<PlaySession[]>("list_all_play_sessions"),
+  addManualPlaySession: (params: {
+    gameId: string;
+    startedAt: string;
+    endedAt: string;
+    durationSeconds: number;
+  }) => invoke<Game>("add_manual_play_session", params),
+  deletePlaySession: (sessionId: number) =>
+    invoke<Game>("delete_play_session", { sessionId }),
+  listDailyPlayStats: () => invoke<DailyPlayStat[]>("list_daily_play_stats"),
+  getSettings: () => invoke<AppSettings>("get_settings"),
+  saveSettings: (params: {
+    lePath: string;
+    magpiePath: string;
+    defaultMagpie: boolean;
+    nsfwBlur: boolean;
+    autoFetchCovers: boolean;
+    theme: string;
+    startupPage: string;
+  }) => invoke<AppSettings>("save_settings", params),
+  syncMissingCovers: () => invoke<CoverSyncSummary>("sync_missing_covers"),
+  getRunningGames: () => invoke<RunningGameInfo[]>("get_running_games"),
+  launchGame: (gameId: string) =>
+    invoke<RunningGameInfo>("launch_game", { gameId }),
+  stopGame: (gameId: string) => invoke<void>("stop_game", { gameId }),
+  scrapeMetadata: (source: "vndb" | "bangumi", query: string) =>
+    invoke<ScraperResult[]>("scrape_metadata", { source, query }),
+  downloadCoverImage: (url: string) =>
+    invoke<string>("download_cover_image", { url }),
+  openFolder: (path: string) => invoke<void>("open_folder", { path }),
+  scanLocalFolder: (rootDir: string) =>
+    invoke<ScannedGameCandidate[]>("scan_local_folder", { rootDir }),
+  scanSteamGames: () => invoke<ScannedGameCandidate[]>("scan_steam_games"),
+  batchImportGames: (items: BatchImportItem[]) =>
+    invoke<BatchImportSummary>("batch_import_games", { items }),
+  enrichGamesMetadata: (
+    gameIds: string[],
+    preferredSource: "vndb" | "bangumi"
+  ) =>
+    invoke<EnrichMetadataSummary>("enrich_games_metadata", {
+      gameIds,
+      preferredSource,
+    }),
+};
+
+export async function pickExeFile(title = "选择游戏可执行文件 (.exe)") {
+  const res = await open({
+    title,
+    multiple: false,
+    filters: [{ name: "可执行文件", extensions: ["exe", "bat", "lnk"] }],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickImageFile(title = "选择图片") {
+  const res = await open({
+    title,
+    multiple: false,
+    filters: [
+      { name: "图片文件", extensions: ["png", "jpg", "jpeg", "webp", "gif"] },
+    ],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickFolder(title = "选择文件夹") {
+  const res = await open({
+    title,
+    directory: true,
+    multiple: false,
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export function resolveImageSrc(path: string | undefined | null): string {
+  if (!path) return "";
+  if (
+    path.startsWith("http://") ||
+    path.startsWith("https://") ||
+    path.startsWith("data:")
+  ) {
+    return path;
+  }
+  return convertFileSrc(path);
+}
+
+export function formatPlayTime(seconds: number): string {
+  if (!seconds || seconds < 60) {
+    return seconds > 0 ? `${seconds} 秒` : "未游玩";
+  }
+  const hours = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  if (hours === 0) return `${mins} 分钟`;
+  if (mins === 0) return `${hours} 小时`;
+  return `${hours} 小时 ${mins} 分钟`;
+}
+
+export function formatDateShort(iso: string | null | undefined): string {
+  if (!iso) return "从未游玩";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function guessTitleFromExePath(exePath: string): string {
+  const normalized = exePath.replace(/\\/g, "/");
+  const parts = normalized.split("/").filter(Boolean);
+  if (parts.length >= 2) {
+    const folder = parts[parts.length - 2];
+    if (
+      !["bin", "game", "system", "release", "win64"].includes(
+        folder.toLowerCase()
+      )
+    ) {
+      return folder;
+    }
+  }
+  const file = parts[parts.length - 1] || "";
+  return file.replace(/\.[^.]+$/, "");
+}

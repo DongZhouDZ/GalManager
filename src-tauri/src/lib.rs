@@ -1,0 +1,990 @@
+mod db;
+mod launcher;
+mod models;
+mod scanner;
+mod scraper;
+
+use db::Database;
+use launcher::RunningMap;
+use models::{
+    AppSettings, BatchImportItem, BatchImportSummary, Collection, CoverSyncSummary,
+    CoverUpdatedPayload, DailyPlayStat, EnrichMetadataSummary, Game, GameInput,
+    MetadataUpdatedPayload, PlaySession, RunningGameInfo, ScannedGameCandidate, ScraperResult,
+};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WindowEvent};
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct WindowState {
+    width: u32,
+    height: u32,
+    x: i32,
+    y: i32,
+    maximized: bool,
+}
+
+fn load_window_state(path: &Path) -> Option<WindowState> {
+    let raw = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+fn save_window_state(path: &Path, state: &WindowState) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(state) {
+        let _ = std::fs::write(path, json);
+    }
+}
+
+fn is_position_on_any_monitor(window: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> bool {
+    let monitors = match window.available_monitors() {
+        Ok(m) if !m.is_empty() => m,
+        _ => return false,
+    };
+    let win_right = x.saturating_add(w as i32);
+    let win_bottom = y.saturating_add(h as i32);
+
+    monitors.iter().any(|m| {
+        let pos = m.position();
+        let size = m.size();
+        let m_left = pos.x;
+        let m_top = pos.y;
+        let m_right = pos.x.saturating_add(size.width as i32);
+        let m_bottom = pos.y.saturating_add(size.height as i32);
+
+        // 窗口至少有 120x80 的区域落在某个显示器内
+        let overlap_x = win_right.min(m_right) - x.max(m_left);
+        let overlap_y = win_bottom.min(m_bottom) - y.max(m_top);
+        overlap_x >= 120 && overlap_y >= 80
+    })
+}
+
+fn setup_window_state_persistence(window: tauri::WebviewWindow, state_path: PathBuf) {
+    let cached = Arc::new(Mutex::new(load_window_state(&state_path)));
+
+    if let Some(saved) = cached.lock().unwrap().clone() {
+        let w = saved.width.clamp(960, 7680);
+        let h = saved.height.clamp(640, 4320);
+        let _ = window.set_size(PhysicalSize::new(w, h));
+        if is_position_on_any_monitor(&window, saved.x, saved.y, w, h) {
+            let _ = window.set_position(PhysicalPosition::new(saved.x, saved.y));
+        } else {
+            let _ = window.center();
+        }
+        if saved.maximized {
+            let _ = window.maximize();
+        }
+    }
+
+    let win_for_event = window.clone();
+    window.on_window_event(move |event| {
+        match event {
+            WindowEvent::Resized(_) | WindowEvent::Moved(_) | WindowEvent::CloseRequested { .. } => {
+                if win_for_event.is_minimized().unwrap_or(false) {
+                    return;
+                }
+                let maximized = win_for_event.is_maximized().unwrap_or(false);
+                let mut guard = cached.lock().unwrap();
+
+                if maximized {
+                    if let Some(prev) = guard.as_mut() {
+                        prev.maximized = true;
+                        save_window_state(&state_path, prev);
+                    } else {
+                        let next = WindowState {
+                            width: 1200,
+                            height: 760,
+                            x: 100,
+                            y: 100,
+                            maximized: true,
+                        };
+                        save_window_state(&state_path, &next);
+                        *guard = Some(next);
+                    }
+                } else if let (Ok(size), Ok(pos)) =
+                    (win_for_event.inner_size(), win_for_event.outer_position())
+                {
+                    if size.width >= 960 && size.height >= 640 && pos.x > -10000 && pos.y > -10000 {
+                        let next = WindowState {
+                            width: size.width,
+                            height: size.height,
+                            x: pos.x,
+                            y: pos.y,
+                            maximized: false,
+                        };
+                        save_window_state(&state_path, &next);
+                        *guard = Some(next);
+                    }
+                }
+            }
+            _ => {}
+        }
+    });
+}
+
+fn resolve_portable_data_dir() -> PathBuf {
+    #[cfg(debug_assertions)]
+    {
+        // 开发模式下保存在项目根目录的 data/ 文件夹中
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        manifest_dir
+            .parent()
+            .unwrap_or(&manifest_dir)
+            .join("data")
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        // 打包发布后保存在软件 exe 同级的 data/ 文件夹中（绿色便携）
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("data")))
+            .unwrap_or_else(|| PathBuf::from("data"))
+    }
+}
+
+pub struct AppState {
+    pub db: Arc<Database>,
+    pub running: RunningMap,
+    pub cover_syncing: Arc<AtomicBool>,
+}
+
+fn is_cover_missing_locally(cover_path: &str) -> bool {
+    let trimmed = cover_path.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    // 在线 URL 也视为尚未缓存到本地，需要自动拉取缓存
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        return true;
+    }
+    !Path::new(trimmed).exists()
+}
+
+#[tauri::command]
+fn list_games(state: State<'_, AppState>) -> Result<Vec<Game>, String> {
+    state.db.list_games().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_game(state: State<'_, AppState>, input: GameInput) -> Result<Game, String> {
+    state.db.save_game(input).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_game(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    state.db.delete_game(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_collections(state: State<'_, AppState>) -> Result<Vec<Collection>, String> {
+    state.db.list_collections().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn create_collection(state: State<'_, AppState>, name: String) -> Result<Collection, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("收藏夹名称不能为空".to_string());
+    }
+    state.db.create_collection(trimmed).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn rename_collection(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+) -> Result<Collection, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("收藏夹名称不能为空".to_string());
+    }
+    state
+        .db
+        .rename_collection(&id, trimmed)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_collection(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    state.db.delete_collection(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_games_in_collection(
+    state: State<'_, AppState>,
+    collection_id: String,
+    game_ids: Vec<String>,
+    include: bool,
+) -> Result<Collection, String> {
+    state
+        .db
+        .set_games_in_collection(&collection_id, &game_ids, include)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn reorder_collection_games(
+    state: State<'_, AppState>,
+    collection_id: String,
+    ordered_game_ids: Vec<String>,
+) -> Result<Collection, String> {
+    state
+        .db
+        .reorder_collection_games(&collection_id, &ordered_game_ids)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_game_quick(
+    state: State<'_, AppState>,
+    id: String,
+    status: Option<String>,
+    rating: Option<i32>,
+    notes: Option<String>,
+    use_locale_emulator: Option<bool>,
+    use_magpie: Option<bool>,
+    nsfw: Option<bool>,
+) -> Result<Game, String> {
+    state
+        .db
+        .update_quick_fields(
+            &id,
+            status,
+            rating,
+            notes,
+            use_locale_emulator,
+            use_magpie,
+            nsfw,
+        )
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn batch_update_games(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+    status: Option<String>,
+    use_locale_emulator: Option<bool>,
+    use_magpie: Option<bool>,
+    nsfw: Option<bool>,
+) -> Result<usize, String> {
+    state
+        .db
+        .batch_update_games(&ids, status, use_locale_emulator, use_magpie, nsfw)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_local_cover(
+    state: State<'_, AppState>,
+    game_id: String,
+    source_path: String,
+) -> Result<Game, String> {
+    let src = Path::new(&source_path);
+    if !src.exists() {
+        return Err("所选图片文件不存在".to_string());
+    }
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| matches!(e.to_lowercase().as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif"))
+        .unwrap_or("jpg");
+    let covers_dir = state.db.covers_dir();
+    std::fs::create_dir_all(&covers_dir).map_err(|e| format!("创建封面目录失败: {}", e))?;
+    let dst = covers_dir.join(format!("{}.{}", uuid::Uuid::new_v4(), ext));
+    std::fs::copy(src, &dst).map_err(|e| format!("复制封面图片失败: {}", e))?;
+    let dst_str = dst.to_string_lossy().to_string();
+    state
+        .db
+        .update_cover_path(&game_id, &dst_str, None)
+        .map_err(|e| e.to_string())?;
+    state
+        .db
+        .get_game(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "未找到该游戏".to_string())
+}
+
+#[tauri::command]
+async fn refetch_game_cover(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<Game, String> {
+    let game = state
+        .db
+        .get_game(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "未找到该游戏".to_string())?;
+
+    let (url, vid) = scraper::resolve_best_cover_url(
+        &game.vndb_id,
+        &game.bangumi_id,
+        &game.title,
+        &game.original_title,
+    )
+    .await
+    .ok_or_else(|| "未在 VNDB / Bangumi 找到匹配的封面".to_string())?;
+
+    let local_path = scraper::download_cover(&url, state.db.covers_dir()).await?;
+    state
+        .db
+        .update_cover_path(&game_id, &local_path, vid.as_deref())
+        .map_err(|e| e.to_string())?;
+    state
+        .db
+        .get_game(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "未找到该游戏".to_string())
+}
+
+#[tauri::command]
+fn list_play_sessions(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<Vec<PlaySession>, String> {
+    state
+        .db
+        .list_play_sessions(&game_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_all_play_sessions(state: State<'_, AppState>) -> Result<Vec<PlaySession>, String> {
+    state.db.list_all_play_sessions().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn add_manual_play_session(
+    state: State<'_, AppState>,
+    game_id: String,
+    started_at: String,
+    ended_at: String,
+    duration_seconds: i64,
+) -> Result<Game, String> {
+    if duration_seconds <= 0 {
+        return Err("游玩时长必须大于 0".to_string());
+    }
+    state
+        .db
+        .add_manual_play_session(&game_id, &started_at, &ended_at, duration_seconds)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_play_session(state: State<'_, AppState>, session_id: i64) -> Result<Game, String> {
+    state
+        .db
+        .delete_play_session(session_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_daily_play_stats(state: State<'_, AppState>) -> Result<Vec<DailyPlayStat>, String> {
+    state.db.list_daily_play_stats().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
+    state.db.get_settings().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_settings(
+    state: State<'_, AppState>,
+    le_path: String,
+    magpie_path: String,
+    default_magpie: bool,
+    nsfw_blur: bool,
+    auto_fetch_covers: bool,
+    theme: String,
+    startup_page: String,
+) -> Result<AppSettings, String> {
+    state
+        .db
+        .save_settings(
+            &le_path,
+            &magpie_path,
+            default_magpie,
+            nsfw_blur,
+            auto_fetch_covers,
+            &theme,
+            &startup_page,
+        )
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn sync_missing_covers(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CoverSyncSummary, String> {
+    if state
+        .cover_syncing
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("正在后台补全封面中，请稍候".to_string());
+    }
+
+    struct ResetGuard(Arc<AtomicBool>);
+    impl Drop for ResetGuard {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::SeqCst);
+        }
+    }
+    let _guard = ResetGuard(state.cover_syncing.clone());
+
+    let games = state.db.list_games().map_err(|e| e.to_string())?;
+    let missing_games: Vec<Game> = games
+        .into_iter()
+        .filter(|g| is_cover_missing_locally(&g.cover_path))
+        .collect();
+
+    let total = missing_games.len();
+    let mut updated = 0usize;
+    let mut failed = 0usize;
+    let covers_dir = state.db.covers_dir();
+
+    for (idx, game) in missing_games.into_iter().enumerate() {
+        let mut downloaded_local: Option<String> = None;
+        let mut matched_vndb_id: Option<String> = None;
+
+        // 若 cover_path 本身已是有效在线链接，优先直接下载缓存
+        if game.cover_path.starts_with("http://") || game.cover_path.starts_with("https://") {
+            if let Ok(local) = scraper::download_cover(&game.cover_path, covers_dir.clone()).await {
+                downloaded_local = Some(local);
+            }
+        }
+
+        // 否则按 VNDB 优先 -> Bangumi 兜底自动刮削封面
+        if downloaded_local.is_none() {
+            if let Some((url, vid)) = scraper::resolve_best_cover_url(
+                &game.vndb_id,
+                &game.bangumi_id,
+                &game.title,
+                &game.original_title,
+            )
+            .await
+            {
+                if let Ok(local) = scraper::download_cover(&url, covers_dir.clone()).await {
+                    downloaded_local = Some(local);
+                    matched_vndb_id = vid;
+                }
+            }
+        }
+
+        if let Some(local_path) = downloaded_local {
+            if state
+                .db
+                .update_cover_path(&game.id, &local_path, matched_vndb_id.as_deref())
+                .is_ok()
+            {
+                updated += 1;
+                let _ = app.emit(
+                    "cover-updated",
+                    CoverUpdatedPayload {
+                        game_id: game.id,
+                        cover_path: local_path,
+                        current: idx + 1,
+                        total,
+                    },
+                );
+            } else {
+                failed += 1;
+            }
+        } else {
+            failed += 1;
+        }
+
+        // 礼貌限速，避免触发 VNDB API 频率限制
+        tokio::time::sleep(Duration::from_millis(350)).await;
+    }
+
+    Ok(CoverSyncSummary {
+        missing: total,
+        updated,
+        failed,
+    })
+}
+
+#[tauri::command]
+fn get_running_games(state: State<'_, AppState>) -> Vec<RunningGameInfo> {
+    state
+        .running
+        .lock()
+        .unwrap()
+        .values()
+        .map(|t| t.info.clone())
+        .collect()
+}
+
+#[tauri::command]
+fn launch_game(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<RunningGameInfo, String> {
+    launcher::launch_and_track(app, state.db.clone(), state.running.clone(), game_id)
+}
+
+#[tauri::command]
+fn stop_game(state: State<'_, AppState>, game_id: String) -> Result<(), String> {
+    launcher::stop_running_game(state.running.clone(), &game_id)
+}
+
+#[tauri::command]
+async fn scrape_metadata(source: String, query: String) -> Result<Vec<ScraperResult>, String> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Err("请输入要搜索的游戏名称".to_string());
+    }
+    match source.as_str() {
+        "vndb" => scraper::search_vndb(trimmed).await,
+        "bangumi" => scraper::search_bangumi(trimmed).await,
+        _ => Err(format!("不支持的数据源: {}", source)),
+    }
+}
+
+#[tauri::command]
+async fn download_cover_image(state: State<'_, AppState>, url: String) -> Result<String, String> {
+    scraper::download_cover(&url, state.db.covers_dir()).await
+}
+
+#[tauri::command]
+fn open_folder(path: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    let target = if p.is_file() {
+        p.parent().unwrap_or(p)
+    } else {
+        p
+    };
+    if !target.exists() {
+        return Err(format!("路径不存在: {}", target.display()));
+    }
+    Command::new("explorer")
+        .arg(target)
+        .spawn()
+        .map_err(|e| format!("打开文件夹失败: {}", e))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn scan_local_folder(
+    state: State<'_, AppState>,
+    root_dir: String,
+) -> Result<Vec<ScannedGameCandidate>, String> {
+    let existing = state.db.list_games().map_err(|e| e.to_string())?;
+    scanner::scan_local_folder(&root_dir, &existing)
+}
+
+#[tauri::command]
+fn scan_steam_games(state: State<'_, AppState>) -> Result<Vec<ScannedGameCandidate>, String> {
+    let existing = state.db.list_games().map_err(|e| e.to_string())?;
+    scanner::scan_steam_games(&existing)
+}
+
+#[tauri::command]
+async fn batch_import_games(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    items: Vec<BatchImportItem>,
+) -> Result<BatchImportSummary, String> {
+    let existing = state.db.list_games().map_err(|e| e.to_string())?;
+    let mut existing_exes: std::collections::HashSet<String> = existing
+        .iter()
+        .filter(|g| !g.exe_path.trim().is_empty())
+        .map(|g| g.exe_path.trim().replace('/', "\\").to_lowercase())
+        .collect();
+    let mut existing_steams: std::collections::HashSet<String> = existing
+        .iter()
+        .filter(|g| !g.steam_app_id.trim().is_empty())
+        .map(|g| g.steam_app_id.trim().to_string())
+        .collect();
+
+    let mut imported = Vec::new();
+    let mut pending_covers: Vec<(String, String, String)> = Vec::new();
+    let mut skipped = 0usize;
+
+    for item in items {
+        let title = item.title.trim().to_string();
+        if title.is_empty() {
+            skipped += 1;
+            continue;
+        }
+        let exe_key = item.exe_path.trim().replace('/', "\\").to_lowercase();
+        let steam_key = item.steam_app_id.trim().to_string();
+
+        if !item.allow_duplicate
+            && ((!steam_key.is_empty() && existing_steams.contains(&steam_key))
+                || (steam_key.is_empty()
+                    && !exe_key.is_empty()
+                    && existing_exes.contains(&exe_key)))
+        {
+            skipped += 1;
+            continue;
+        }
+
+        // 秒入库：先直接保存封面链接（前端立刻显示），后台再并行缓存到本地
+        let mut initial_cover = item.cover_url.trim().to_string();
+        if initial_cover.is_empty() && !steam_key.is_empty() {
+            initial_cover = format!(
+                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{}/library_600x900_2x.jpg",
+                steam_key
+            );
+        }
+
+        let input = GameInput {
+            id: None,
+            title,
+            original_title: item.original_title.trim().to_string(),
+            developer: item.developer.trim().to_string(),
+            release_date: item.release_date.trim().to_string(),
+            description: item.description.trim().to_string(),
+            cover_path: initial_cover.clone(),
+            background_path: String::new(),
+            exe_path: item.exe_path.trim().to_string(),
+            save_dir: String::new(),
+            status: if item.status.trim().is_empty() {
+                "none".to_string()
+            } else {
+                item.status.trim().to_string()
+            },
+            rating: 0,
+            tags: item.tags,
+            use_locale_emulator: item.launch_type != "steam" && item.use_locale_emulator,
+            le_profile: String::new(),
+            use_magpie: item.use_magpie,
+            launch_type: if item.launch_type == "steam" {
+                "steam".to_string()
+            } else {
+                "local".to_string()
+            },
+            steam_app_id: steam_key.clone(),
+            vndb_id: item.vndb_id.trim().to_string(),
+            bangumi_id: item.bangumi_id.trim().to_string(),
+            nsfw: item.nsfw,
+            notes: String::new(),
+        };
+
+        match state.db.save_game(input) {
+            Ok(saved) => {
+                if !exe_key.is_empty() {
+                    existing_exes.insert(exe_key);
+                }
+                if !steam_key.is_empty() {
+                    existing_steams.insert(steam_key.clone());
+                }
+                if initial_cover.starts_with("http://") || initial_cover.starts_with("https://") {
+                    pending_covers.push((saved.id.clone(), initial_cover, steam_key));
+                }
+                imported.push(saved);
+            }
+            Err(_) => {
+                skipped += 1;
+            }
+        }
+    }
+
+    // 后台 4 路并行静默缓存封面到本地（含 Steam 多级兜底），不阻塞导入弹窗
+    if !pending_covers.is_empty() {
+        let db = state.db.clone();
+        let covers_dir = state.db.covers_dir();
+        let total = pending_covers.len();
+        tauri::async_runtime::spawn(async move {
+            let sem = Arc::new(tokio::sync::Semaphore::new(4));
+            let mut handles = Vec::with_capacity(total);
+            for (idx, (game_id, url, steam_id)) in pending_covers.into_iter().enumerate() {
+                let permit = match sem.clone().acquire_owned().await {
+                    Ok(p) => p,
+                    Err(_) => break,
+                };
+                let db_c = db.clone();
+                let dir_c = covers_dir.clone();
+                let app_c = app.clone();
+                handles.push(tauri::async_runtime::spawn(async move {
+                    let _permit = permit;
+                    let mut candidate_urls = vec![url];
+                    if !steam_id.is_empty() {
+                        candidate_urls.push(format!(
+                            "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{}/library_600x900.jpg",
+                            steam_id
+                        ));
+                        candidate_urls.push(format!(
+                            "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{}/header.jpg",
+                            steam_id
+                        ));
+                    }
+
+                    let mut downloaded: Option<String> = None;
+                    for u in candidate_urls {
+                        if let Ok(local_path) = scraper::download_cover(&u, dir_c.clone()).await {
+                            downloaded = Some(local_path);
+                            break;
+                        }
+                    }
+
+                    if let Some(local_path) = downloaded {
+                        if db_c.update_cover_path(&game_id, &local_path, None).is_ok() {
+                            let _ = app_c.emit(
+                                "cover-updated",
+                                CoverUpdatedPayload {
+                                    game_id,
+                                    cover_path: local_path,
+                                    current: idx + 1,
+                                    total,
+                                },
+                            );
+                        }
+                    }
+                }));
+            }
+            for h in handles {
+                let _ = h.await;
+            }
+        });
+    }
+
+    Ok(BatchImportSummary { imported, skipped })
+}
+
+#[tauri::command]
+async fn enrich_games_metadata(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_ids: Vec<String>,
+    preferred_source: String,
+) -> Result<EnrichMetadataSummary, String> {
+    let total = game_ids.len();
+    let mut matched = 0usize;
+    let mut failed = 0usize;
+    let covers_dir = state.db.covers_dir();
+
+    let sources: [&str; 2] = if preferred_source == "bangumi" {
+        ["bangumi", "vndb"]
+    } else {
+        ["vndb", "bangumi"]
+    };
+
+    for (idx, game_id) in game_ids.into_iter().enumerate() {
+        let game = match state.db.get_game(&game_id) {
+            Ok(Some(g)) => g,
+            _ => {
+                failed += 1;
+                continue;
+            }
+        };
+
+        let query = scanner::clean_folder_title(&game.title);
+        let mut best: Option<ScraperResult> = None;
+
+        if !query.is_empty() {
+            for src in sources {
+                let res = match src {
+                    "bangumi" => scraper::search_bangumi(&query).await,
+                    _ => scraper::search_vndb(&query).await,
+                };
+                if let Ok(list) = res {
+                    if let Some(first) = list.into_iter().next() {
+                        best = Some(first);
+                        break;
+                    }
+                }
+            }
+        }
+
+        let mut next_cover = game.cover_path.clone();
+        let mut changed = false;
+
+        if let Some(item) = best {
+            if !item.cover_url.is_empty() {
+                if let Ok(local) = scraper::download_cover(&item.cover_url, covers_dir.clone()).await
+                {
+                    next_cover = local;
+                }
+            }
+            // Steam 游戏若刮削结果无封面，尝试拉取 Steam 官方竖版高清封面兜底
+            if next_cover.is_empty() && !game.steam_app_id.trim().is_empty() {
+                let steam_cover_url = format!(
+                    "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{}/library_600x900_2x.jpg",
+                    game.steam_app_id.trim()
+                );
+                if let Ok(local) =
+                    scraper::download_cover(&steam_cover_url, covers_dir.clone()).await
+                {
+                    next_cover = local;
+                }
+            }
+
+            let next_title = if !item.title.trim().is_empty() {
+                item.title.trim().to_string()
+            } else {
+                game.title.clone()
+            };
+
+            let input = GameInput {
+                id: Some(game.id.clone()),
+                title: next_title,
+                original_title: if !item.original_title.trim().is_empty() {
+                    item.original_title.trim().to_string()
+                } else {
+                    game.original_title.clone()
+                },
+                developer: if !item.developer.trim().is_empty() {
+                    item.developer.trim().to_string()
+                } else {
+                    game.developer.clone()
+                },
+                release_date: if !item.release_date.trim().is_empty() {
+                    item.release_date.trim().to_string()
+                } else {
+                    game.release_date.clone()
+                },
+                description: if !item.description.trim().is_empty() {
+                    item.description.trim().to_string()
+                } else {
+                    game.description.clone()
+                },
+                cover_path: next_cover,
+                background_path: game.background_path.clone(),
+                exe_path: game.exe_path.clone(),
+                save_dir: game.save_dir.clone(),
+                status: game.status.clone(),
+                rating: game.rating,
+                tags: if !item.tags.is_empty() {
+                    item.tags
+                } else {
+                    game.tags.clone()
+                },
+                use_locale_emulator: game.use_locale_emulator,
+                le_profile: game.le_profile.clone(),
+                use_magpie: game.use_magpie,
+                launch_type: game.launch_type.clone(),
+                steam_app_id: game.steam_app_id.clone(),
+                vndb_id: if item.source == "vndb" && !item.source_id.is_empty() {
+                    item.source_id.clone()
+                } else {
+                    game.vndb_id.clone()
+                },
+                bangumi_id: if item.source == "bangumi" && !item.source_id.is_empty() {
+                    item.source_id.clone()
+                } else {
+                    game.bangumi_id.clone()
+                },
+                nsfw: item.nsfw || game.nsfw,
+                notes: game.notes.clone(),
+            };
+
+            if let Ok(updated) = state.db.save_game(input) {
+                changed = true;
+                matched += 1;
+                let _ = app.emit(
+                    "game-metadata-updated",
+                    MetadataUpdatedPayload {
+                        game: updated,
+                        current: idx + 1,
+                        total,
+                    },
+                );
+            }
+        } else if next_cover.is_empty() && !game.steam_app_id.trim().is_empty() {
+            // 未命中 VNDB/Bangumi 但属于 Steam 游戏，仍自动拉取 Steam 官方竖版封面
+            let steam_cover_url = format!(
+                "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{}/library_600x900_2x.jpg",
+                game.steam_app_id.trim()
+            );
+            if let Ok(local) = scraper::download_cover(&steam_cover_url, covers_dir.clone()).await {
+                if state.db.update_cover_path(&game.id, &local, None).is_ok() {
+                    if let Ok(Some(updated)) = state.db.get_game(&game.id) {
+                        changed = true;
+                        matched += 1;
+                        let _ = app.emit(
+                            "game-metadata-updated",
+                            MetadataUpdatedPayload {
+                                game: updated,
+                                current: idx + 1,
+                                total,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+
+        if !changed {
+            failed += 1;
+        }
+
+        tokio::time::sleep(Duration::from_millis(350)).await;
+    }
+
+    Ok(EnrichMetadataSummary {
+        total,
+        matched,
+        failed,
+    })
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let data_dir = resolve_portable_data_dir();
+            let window_state_path = data_dir.join("window-state.json");
+            let db = Arc::new(Database::new(data_dir).expect("Failed to initialize SQLite DB"));
+            let running = Arc::new(Mutex::new(HashMap::new()));
+            let cover_syncing = Arc::new(AtomicBool::new(false));
+            app.manage(AppState {
+                db,
+                running,
+                cover_syncing,
+            });
+            if let Some(main_win) = app.get_webview_window("main") {
+                setup_window_state_persistence(main_win, window_state_path);
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            list_games,
+            save_game,
+            delete_game,
+            list_collections,
+            create_collection,
+            rename_collection,
+            delete_collection,
+            set_games_in_collection,
+            reorder_collection_games,
+            update_game_quick,
+            batch_update_games,
+            set_local_cover,
+            refetch_game_cover,
+            list_play_sessions,
+            list_all_play_sessions,
+            add_manual_play_session,
+            delete_play_session,
+            list_daily_play_stats,
+            get_settings,
+            save_settings,
+            sync_missing_covers,
+            get_running_games,
+            launch_game,
+            stop_game,
+            scrape_metadata,
+            download_cover_image,
+            open_folder,
+            scan_local_folder,
+            scan_steam_games,
+            batch_import_games,
+            enrich_games_metadata,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

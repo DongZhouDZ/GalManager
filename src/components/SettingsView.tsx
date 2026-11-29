@@ -1,0 +1,463 @@
+import { useEffect, useState } from "react";
+import {
+  BookOpen,
+  Check,
+  Database,
+  FolderOpen,
+  Globe,
+  Home,
+  ImageDown,
+  Loader2,
+  Maximize2,
+  Palette,
+  Save,
+  Shield,
+  Sparkles,
+} from "lucide-react";
+import { api, pickExeFile } from "../api";
+import {
+  THEME_PRESETS,
+  type AppSettings,
+  type StartupPage,
+  type ThemeId,
+} from "../types";
+import { RippleButton } from "./RippleButton";
+
+interface SettingsViewProps {
+  settings: AppSettings;
+  syncingCovers: boolean;
+  reducedMotion: boolean;
+  onToggleReducedMotion: (val: boolean) => void;
+  onSettingsUpdated: (next: AppSettings) => void;
+  onPreviewTheme: (
+    theme: ThemeId,
+    origin?: { clientX: number; clientY: number }
+  ) => void;
+  onSyncMissingCovers: () => void;
+  onOpenOnboarding: () => void;
+  onNotify: (msg: string, isError?: boolean) => void;
+}
+
+export function SettingsView({
+  settings,
+  syncingCovers,
+  reducedMotion,
+  onToggleReducedMotion,
+  onSettingsUpdated,
+  onPreviewTheme,
+  onSyncMissingCovers,
+  onOpenOnboarding,
+  onNotify,
+}: SettingsViewProps) {
+  const [lePath, setLePath] = useState(settings.lePath);
+  const [magpiePath, setMagpiePath] = useState(settings.magpiePath);
+  const [defaultMagpie, setDefaultMagpie] = useState(settings.defaultMagpie);
+  const [nsfwBlur, setNsfwBlur] = useState(settings.nsfwBlur);
+  const [autoFetchCovers, setAutoFetchCovers] = useState(
+    settings.autoFetchCovers
+  );
+  const [theme, setTheme] = useState<ThemeId>(settings.theme);
+  const [startupPage, setStartupPage] = useState<StartupPage>(
+    settings.startupPage
+  );
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setLePath(settings.lePath);
+    setMagpiePath(settings.magpiePath);
+    setDefaultMagpie(settings.defaultMagpie);
+    setNsfwBlur(settings.nsfwBlur);
+    setAutoFetchCovers(settings.autoFetchCovers);
+    setTheme(settings.theme);
+    setStartupPage(settings.startupPage);
+  }, [settings]);
+
+  async function handlePickLe() {
+    const picked = await pickExeFile("选择 Locale Emulator (LEProc.exe)");
+    if (picked) setLePath(picked);
+  }
+
+  async function handlePickMagpie() {
+    const picked = await pickExeFile("选择 Magpie (Magpie.exe)");
+    if (picked) setMagpiePath(picked);
+  }
+
+  async function handleSelectTheme(
+    nextTheme: ThemeId,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) {
+    setTheme(nextTheme);
+    onPreviewTheme(
+      nextTheme,
+      e ? { clientX: e.clientX, clientY: e.clientY } : undefined
+    );
+    try {
+      const updated = await api.saveSettings({
+        lePath: lePath.trim(),
+        magpiePath: magpiePath.trim(),
+        defaultMagpie,
+        nsfwBlur,
+        autoFetchCovers,
+        theme: nextTheme,
+        startupPage,
+      });
+      onSettingsUpdated(updated);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const updated = await api.saveSettings({
+        lePath: lePath.trim(),
+        magpiePath: magpiePath.trim(),
+        defaultMagpie,
+        nsfwBlur,
+        autoFetchCovers,
+        theme,
+        startupPage,
+      });
+      onSettingsUpdated(updated);
+      onNotify("设置已保存");
+    } catch (err) {
+      onNotify(`保存设置失败: ${String(err)}`, true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleOpenDataDir() {
+    try {
+      await api.openFolder(settings.dataDir);
+    } catch (err) {
+      onNotify(`打开数据目录失败: ${String(err)}`, true);
+    }
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto px-8 py-6">
+      <div className="max-w-2xl space-y-6 pb-10">
+        <div>
+          <h2 className="text-2xl font-bold text-zinc-100">系统设置</h2>
+          <p className="text-sm text-zinc-500 mt-1">
+            配置界面主题、启动页、转区超分联动与本地数据存储
+          </p>
+        </div>
+
+        {/* 主题配色预设 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Palette className="h-5 w-5 text-fuchsia-400" />
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-100">
+                界面主题配色
+              </h3>
+              <p className="text-xs text-zinc-500">
+                点击色卡即时切换，支持多套护眼深色与日间浅色主题
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {THEME_PRESETS.map((preset) => {
+              const active = theme === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={(e) => handleSelectTheme(preset.id, e)}
+                  className={`flex items-center justify-between rounded-2xl border p-3.5 text-left transition active:scale-[0.99] cursor-pointer ${
+                    active
+                      ? "border-fuchsia-500 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/40"
+                      : "border-zinc-800 bg-zinc-950/60 hover:border-zinc-700"
+                  }`}
+                >
+                  <div className="min-w-0 pr-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                      {preset.name}
+                      {active && (
+                        <Check className="h-3.5 w-3.5 text-fuchsia-400" />
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-zinc-500">
+                      {preset.desc}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center -space-x-1.5">
+                    {preset.swatches.map((hex, i) => (
+                      <span
+                        key={i}
+                        style={{ backgroundColor: hex }}
+                        className="h-5 w-5 rounded-full border border-white/20 shadow"
+                      />
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 启动默认页面 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <Home className="h-5 w-5 text-indigo-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  启动默认页面
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  选择打开软件时默认进入「主页」还是直接进入「全部游戏」库
+                </p>
+              </div>
+            </div>
+            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+              {(
+                [
+                  { id: "home", label: "主页" },
+                  { id: "all", label: "全部游戏" },
+                ] as const
+              ).map((opt) => {
+                const active = startupPage === opt.id;
+                return (
+                  <RippleButton
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setStartupPage(opt.id)}
+                    className={`rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                      active
+                        ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_14px_-4px_rgba(217,70,239,0.35)]"
+                        : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                    }`}
+                  >
+                    <span className="relative z-10">{opt.label}</span>
+                  </RippleButton>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* 界面动效偏好 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="h-5 w-5 text-fuchsia-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  精简界面动效
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  关闭过渡缩放、卡片微光倾角、波纹切主题与抽签动画，切换为极简静谧模式（也会自动尊重系统“减弱动态效果”设置）
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={reducedMotion}
+              onChange={(e) => onToggleReducedMotion(e.target.checked)}
+              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* 快速上手引导 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <BookOpen className="h-5 w-5 text-indigo-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  使用引导教程
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  随时重新查看批量扫描导入、快捷手势与隐私保护等上手介绍
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenOnboarding}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-200 hover:border-fuchsia-500/40 hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-fuchsia-400" />
+              查看使用引导
+            </button>
+          </div>
+        </div>
+
+        {/* 转区工具配置 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Globe className="h-5 w-5 text-indigo-400" />
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-100">
+                Locale Emulator (LE) 路径
+              </h3>
+              <p className="text-xs text-zinc-500">
+                用于以日区环境启动日文 Galgame，建议选择 LEProc.exe（若选 LEGUI.exe 会自动切换同目录 LEProc.exe）
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              value={lePath}
+              onChange={(e) => setLePath(e.target.value)}
+              placeholder="例如 C:\gal\Locale.Emulator.2.5.0.1\LEProc.exe"
+              className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+            />
+            <button
+              onClick={handlePickLe}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+            >
+              <FolderOpen className="h-4 w-4 text-fuchsia-400" />
+              选择文件
+            </button>
+          </div>
+        </div>
+
+        {/* Magpie 超分联动 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Maximize2 className="h-5 w-5 text-fuchsia-400" />
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-100">
+                Magpie 超分辨率联动
+              </h3>
+              <p className="text-xs text-zinc-500">
+                启动游戏时自动检测并拉起 Magpie.exe
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              value={magpiePath}
+              onChange={(e) => setMagpiePath(e.target.value)}
+              placeholder="例如 C:\gal\magpie\Magpie.exe"
+              className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+            />
+            <button
+              onClick={handlePickMagpie}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+            >
+              <FolderOpen className="h-4 w-4 text-fuchsia-400" />
+              选择文件
+            </button>
+          </div>
+
+          <label className="inline-flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={defaultMagpie}
+              onChange={(e) => setDefaultMagpie(e.target.checked)}
+              className="h-4 w-4 accent-fuchsia-500"
+            />
+            默认所有游戏启动时自动联动开启 Magpie
+          </label>
+        </div>
+
+        {/* 自动封面补全（优先 VNDB） */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <ImageDown className="h-5 w-5 text-indigo-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  自动补全缺失封面（优先 VNDB）
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  启动时自动检测本地缺失或未缓存的封面，优先通过 VNDB（其次 Bangumi）下载到 data/covers/
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={autoFetchCovers}
+              onChange={(e) => setAutoFetchCovers(e.target.checked)}
+              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+            />
+          </div>
+
+          <button
+            onClick={onSyncMissingCovers}
+            disabled={syncingCovers}
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/15 px-4 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 transition disabled:opacity-50 cursor-pointer"
+          >
+            {syncingCovers ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ImageDown className="h-4 w-4" />
+            )}
+            {syncingCovers ? "正在后台补全封面..." : "立即扫描并补全缺失封面"}
+          </button>
+        </div>
+
+        {/* 隐私设置 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <Shield className="h-5 w-5 text-fuchsia-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  默认开启 NSFW 封面模糊
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  自动模糊标记为 NSFW 的游戏封面，防止屏幕共享或旁人路过社死
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={nsfwBlur}
+              onChange={(e) => setNsfwBlur(e.target.checked)}
+              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* 本地数据库信息 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <Database className="h-5 w-5 text-emerald-400" />
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-100">
+                本地数据与封面缓存
+              </h3>
+              <p className="text-xs text-zinc-500">
+                所有游戏数据保存在便携目录下的 SQLite 数据库（galmanager.db）中
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-950/80 px-3.5 py-2.5">
+            <code className="truncate text-xs text-zinc-400">
+              {settings.dataDir}
+            </code>
+            <button
+              onClick={handleOpenDataDir}
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              打开目录
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-6 py-2.5 text-sm font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 transition disabled:opacity-50 cursor-pointer"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? "保存中..." : "保存设置"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

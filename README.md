@@ -1,0 +1,51 @@
+# GalManager
+
+一款轻量、高颜值、纯本地绿色便携的 Windows Galgame / 视觉小说游戏管理器，基于 **Tauri 2 + Rust + React 19 + TypeScript + Tailwind CSS v4** 构建。
+
+## 核心特性
+
+- **绿色便携、零残留**：单文件 `.exe`（约 8 MB），内置 SQLite 数据库，全部数据与封面自动保存在程序同级的 `data/` 目录中，不写入系统注册表或 `%APPDATA%`，拷贝文件夹即可整库迁移。
+- **元数据与封面刮削**：支持从 **VNDB**（优先）与 **Bangumi** 自动搜索并刮削游戏标题、社团、发售日、简介、标签与封面图，并支持后台自动补全缺失封面。
+- **一站式启动与时长统计**：
+  - 支持本地直接启动、**Locale Emulator (LE)** 自动转区启动、**Steam** 协议启动。
+  - 支持联动 **Magpie** 缩放工具自动拉起。
+  - 后台进程监控自动记录每次游玩时段与总时长，支持主动停止游戏及手动补录游玩记录。
+- **多视图与个性化管理**：
+  - 主页沉浸式 Hero 展示、今日/本周/本月游玩速览、随机抽签选游戏。
+  - 海报墙 / 列表双视图、自定义收藏夹、多选批量操作、NSFW 封面模糊快捷开关。
+  - 周/月/年游玩统计柱状图、作品排行与 26 周每日热力图。
+  - 内置 4 套全局即时切换主题（Slate / Sakura / Forest / Midnight）。
+
+## 快速使用（普通用户）
+
+1. 前往右侧 **[Releases](../../releases)** 页面下载最新的 `GalManager.exe`（或便携版压缩包）。
+2. 解压或放置到任意有读写权限的文件夹（**请勿放在 `C:\Program Files`**）。
+3. 双击 `GalManager.exe` 即可运行，数据会自动生成在同级 `data/` 文件夹下。
+
+> **提示**：由于独立开发软件未购买商业代码签名证书，Windows 首次运行时可能会弹出 SmartScreen 安全提示，点击 **「更多信息」→「仍要运行」** 即可。
+
+## 本地开发与编译
+
+### 环境要求
+- [Node.js](https://nodejs.org/) (推荐 v20+)
+- [Rust](https://www.rust-lang.org/) (Edition 2024)
+- Windows WebView2 Runtime（Windows 10/11 通常已自带）
+
+### 常用命令
+
+```powershell
+# 安装前端依赖
+npm install
+
+# 启动开发模式（前端热更新 + Rust 后端自动编译）
+npm run tauri dev
+
+# 编译绿色单文件 Release 可执行程序
+npm run tauri build -- --no-bundle
+```
+
+编译产物位于 `src-tauri/target/release/GalManager.exe`。
+
+## 项目架构
+
+更多模块划分、数据库表结构与前后端 IPC 接口说明，请参阅 [ARCHITECTURE.md](./ARCHITECTURE.md)。

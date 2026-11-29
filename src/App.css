@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+/* =========================================================
+   多套护眼主题预设（覆盖 Tailwind v4 CSS 变量，全局即时生效）
+   ========================================================= */
+
+/* 1. 柔和暮蓝（默认护眼深色） */
+:root[data-theme="slate"],
+:root:not([data-theme]) {
+  --color-zinc-950: #13161f;
+  --color-zinc-900: #1b202d;
+  --color-zinc-800: #282f42;
+  --color-zinc-700: #38415a;
+  --color-zinc-600: #505b78;
+  --color-zinc-500: #808dab;
+  --color-zinc-400: #a5b0cc;
+  --color-zinc-300: #cbd3e6;
+  --color-zinc-200: #e2e7f4;
+  --color-zinc-100: #f1f4fb;
+  --color-fuchsia-500: #818cf8;
+  --color-fuchsia-400: #a5b4fc;
+  --color-fuchsia-300: #c7d2fe;
+  --color-fuchsia-200: #e0e7ff;
+  --color-indigo-500: #6366f1;
+}
+
+/* 2. 暗夜霓虹（原版纯黑高对比） */
+:root[data-theme="midnight"] {
+  --color-zinc-950: #09090b;
+  --color-zinc-900: #18181b;
+  --color-zinc-800: #27272a;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-600: #52525b;
+  --color-zinc-500: #71717a;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-100: #f4f4f5;
+}
+
+/* 3. 森影墨绿（护眼暗调） */
+:root[data-theme="forest"] {
+  --color-zinc-950: #0e1613;
+  --color-zinc-900: #15221d;
+  --color-zinc-800: #21342d;
+  --color-zinc-700: #2f4940;
+  --color-zinc-600: #486b5e;
+  --color-zinc-500: #739689;
+  --color-zinc-400: #9ab8ad;
+  --color-zinc-300: #c4d9d1;
+  --color-zinc-200: #deebe6;
+  --color-zinc-100: #eff6f3;
+  --color-fuchsia-500: #10b981;
+  --color-fuchsia-400: #34d399;
+  --color-fuchsia-300: #6ee7b7;
+  --color-fuchsia-200: #a7f3d0;
+  --color-indigo-500: #14b8a6;
+}
+
+/* 4. 樱雪浅色（日间清爽） */
+:root[data-theme="sakura"] {
+  --color-zinc-950: #faf6f8;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #ece1e6;
+  --color-zinc-700: #dcccd4;
+  --color-zinc-600: #b59fa9;
+  --color-zinc-500: #7a6872;
+  --color-zinc-400: #594a53;
+  --color-zinc-300: #3d3138;
+  --color-zinc-200: #261e23;
+  --color-zinc-100: #181216;
+  --color-fuchsia-500: #ec4899;
+  --color-fuchsia-400: #f472b6;
+  --color-fuchsia-300: #db2777;
+  --color-fuchsia-200: #be185d;
+  --color-indigo-500: #a855f7;
+  color-scheme: light;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--color-zinc-950);
+    color: var(--color-zinc-100);
+    font-family: "Inter", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+/* 统计柱状图自底向上生长动效 */
+@keyframes barGrow {
+  0% {
+    transform: scaleY(0);
+    opacity: 0.25;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-bar-grow {
+  transform-origin: bottom;
+  animation: barGrow 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Toast 倒计时进度条 */
+@keyframes toastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-toast-progress {
+  transform-origin: left;
+  animation: toastProgress 4s linear forwards;
+}
+
+/* 方案 C：按钮指尖微光波纹 */
+@keyframes rippleWave {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.animate-ripple-wave {
+  animation: rippleWave 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* View Transitions API：圆形波纹切换主题 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* 精简动效模式兜底 */
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* 自定义滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.45);
+}
