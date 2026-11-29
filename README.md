@@ -43,9 +43,10 @@
 
 ## 快速使用（普通用户）
 
-1. 前往右侧 **[Releases](../../releases)** 页面下载最新的 `GalManager.exe`（或便携版压缩包）。
-2. 解压或放置到任意有读写权限的文件夹（**请勿放在 `C:\Program Files`**）。
-3. 双击 `GalManager.exe` 即可运行，数据会自动生成在同级 `data/` 文件夹下。
+前往右侧 **[Releases](../../releases)** 页面，按需选择其一：
+
+- **安装版（推荐小白）**：下载 `GalManager_x.x.x_x64-setup.exe`，双击一键安装，自动生成桌面与开始菜单快捷方式；数据保存在 `%APPDATA%\GalManager\data\`，卸载升级不丢记录。
+- **绿色便携版**：下载 `GalManager.exe`，放入任意独立文件夹双击即可运行，数据自动保存在同级 `data/` 目录中（如果直接放在桌面或下载目录双击，软件会自动将数据存到 `%APPDATA%\GalManager\data\`，避免污染桌面）。
 
 > **提示**：由于独立开发软件未购买商业代码签名证书，Windows 首次运行时可能会弹出 SmartScreen 安全提示，点击 **「更多信息」→「仍要运行」** 即可。
 

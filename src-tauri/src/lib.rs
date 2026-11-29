@@ -128,6 +128,42 @@ fn setup_window_state_persistence(window: tauri::WebviewWindow, state_path: Path
     });
 }
 
+#[cfg(not(debug_assertions))]
+fn is_dir_writable(dir: &Path) -> bool {
+    let probe = dir.join(format!(".galmanager_write_test_{}", std::process::id()));
+    if std::fs::write(&probe, b"").is_ok() {
+        let _ = std::fs::remove_file(&probe);
+        true
+    } else {
+        false
+    }
+}
+
+#[cfg(not(debug_assertions))]
+fn should_use_appdata_dir(exe_dir: &Path) -> bool {
+    // 若同级已存在 data/ 文件夹，优先沿用绿色便携数据（兼容已有便携用户）
+    if exe_dir.join("data").is_dir() {
+        return false;
+    }
+
+    // 安装版目录通常包含 uninstall.exe，数据统一存放到 %APPDATA% 避免卸载误删
+    if exe_dir.join("uninstall.exe").exists() {
+        return true;
+    }
+
+    // 直接放在桌面、下载、Program Files 或 AppData\Local 时，避免污染目录或无写权限
+    let normalized = exe_dir.to_string_lossy().to_lowercase().replace('/', "\\");
+    if normalized.ends_with("\\desktop")
+        || normalized.ends_with("\\downloads")
+        || normalized.contains("\\program files")
+        || normalized.contains("\\appdata\\local\\")
+    {
+        return true;
+    }
+
+    !is_dir_writable(exe_dir)
+}
+
 fn resolve_portable_data_dir() -> PathBuf {
     #[cfg(debug_assertions)]
     {
@@ -140,11 +176,20 @@ fn resolve_portable_data_dir() -> PathBuf {
     }
     #[cfg(not(debug_assertions))]
     {
-        // 打包发布后保存在软件 exe 同级的 data/ 文件夹中（绿色便携）
-        std::env::current_exe()
+        let exe_dir = std::env::current_exe()
             .ok()
-            .and_then(|p| p.parent().map(|d| d.join("data")))
-            .unwrap_or_else(|| PathBuf::from("data"))
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+
+        if let Some(dir) = exe_dir {
+            if should_use_appdata_dir(&dir) {
+                if let Some(appdata) = std::env::var_os("APPDATA") {
+                    return PathBuf::from(appdata).join("GalManager").join("data");
+                }
+            }
+            return dir.join("data");
+        }
+
+        PathBuf::from("data")
     }
 }
 
