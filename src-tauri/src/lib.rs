@@ -18,6 +18,8 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WindowEvent};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -66,6 +68,60 @@ fn is_position_on_any_monitor(window: &tauri::WebviewWindow, x: i32, y: i32, w: 
     })
 }
 
+fn restore_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.unminimize();
+        }
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
+    let show_item = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "退出 GalManager", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+
+    let mut builder = TrayIconBuilder::with_id("main-tray")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .tooltip("GalManager")
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => restore_main_window(app),
+            "quit" => {
+                let has_running = app
+                    .try_state::<AppState>()
+                    .map(|st| !st.running.lock().unwrap().is_empty())
+                    .unwrap_or(false);
+                if has_running {
+                    restore_main_window(app);
+                    let _ = app.emit("app-close-requested", "tray-quit");
+                } else {
+                    app.exit(0);
+                }
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                restore_main_window(tray.app_handle());
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+
+    builder.build(app)?;
+    Ok(())
+}
+
 fn setup_window_state_persistence(window: tauri::WebviewWindow, state_path: PathBuf) {
     let cached = Arc::new(Mutex::new(load_window_state(&state_path)));
 
@@ -85,6 +141,11 @@ fn setup_window_state_persistence(window: tauri::WebviewWindow, state_path: Path
 
     let win_for_event = window.clone();
     window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            // 拦截窗口关闭，交由前端根据关闭偏好与运行中游戏状态决定最小化到托盘或确认退出
+            api.prevent_close();
+            let _ = win_for_event.app_handle().emit("app-close-requested", "window-close");
+        }
         match event {
             WindowEvent::Resized(_) | WindowEvent::Moved(_) | WindowEvent::CloseRequested { .. } => {
                 if win_for_event.is_minimized().unwrap_or(false) {
@@ -501,8 +562,17 @@ fn save_settings(
     preferred_source: Option<String>,
     theme: String,
     startup_page: String,
+    close_action: Option<String>,
 ) -> Result<AppSettings, String> {
     let source = preferred_source.unwrap_or_else(|| "vndb".to_string());
+    let resolved_close = match close_action {
+        Some(v) => v,
+        None => state
+            .db
+            .get_settings()
+            .map(|s| s.close_action)
+            .unwrap_or_else(|_| "ask".to_string()),
+    };
     state
         .db
         .save_settings(
@@ -514,8 +584,22 @@ fn save_settings(
             &source,
             &theme,
             &startup_page,
+            &resolved_close,
         )
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn hide_to_tray(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        window.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn exit_app(app: AppHandle) {
+    app.exit(0);
 }
 
 #[tauri::command]
@@ -1129,13 +1213,7 @@ async fn download_and_install_update(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                if window.is_minimized().unwrap_or(false) {
-                    let _ = window.unminimize();
-                }
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            restore_main_window(app);
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -1153,6 +1231,7 @@ pub fn run() {
             if let Some(main_win) = app.get_webview_window("main") {
                 setup_window_state_persistence(main_win, window_state_path);
             }
+            setup_system_tray(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1176,6 +1255,8 @@ pub fn run() {
             list_daily_play_stats,
             get_settings,
             save_settings,
+            hide_to_tray,
+            exit_app,
             sync_missing_covers,
             get_running_games,
             launch_game,

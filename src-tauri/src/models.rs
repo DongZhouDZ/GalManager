@@ -92,8 +92,9 @@ pub struct AppSettings {
     pub nsfw_blur: bool,
     pub auto_fetch_covers: bool,
     pub preferred_source: String, // vndb | bangumi
-    pub theme: String,            // slate | sakura | forest | midnight
+    pub theme: String,            // system | slate | sakura | forest | midnight
     pub startup_page: String,     // home | all
+    pub close_action: String,     // ask | tray | exit
     pub data_dir: String,
 }
 

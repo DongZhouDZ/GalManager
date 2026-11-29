@@ -1,5 +1,5 @@
 import type { Transition } from "motion/react";
-import type { ThemeId } from "./types";
+import type { ResolvedThemeId, ThemeId } from "./types";
 
 /** 克制且顺滑的标准缓动曲线（类 Apple / Linear） */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -63,6 +63,26 @@ export function isReducedMotionActive(): boolean {
 }
 
 /**
+ * 将主题 ID 解析为实际生效的 CSS 主题名；
+ * 当选择 "system" 时，随系统深色/浅色模式自动映射到 slate / sakura。
+ */
+export function resolveEffectiveTheme(theme: ThemeId | string | undefined): ResolvedThemeId {
+  if (theme === "sakura" || theme === "forest" || theme === "midnight" || theme === "slate") {
+    return theme;
+  }
+  if (theme === "system") {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-color-scheme: light)").matches
+    ) {
+      return "sakura";
+    }
+    return "slate";
+  }
+  return "slate";
+}
+
+/**
  * 使用 View Transitions API 从点击位置圆形扩散切换主题；
  * 不支持或开启精简动效时平滑降级为即时切换。
  */
@@ -70,8 +90,9 @@ export function applyThemeWithRipple(
   theme: ThemeId,
   origin?: { clientX: number; clientY: number }
 ): void {
+  const effective = resolveEffectiveTheme(theme);
   const apply = () => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = effective;
   };
 
   type DocWithVT = Document & {

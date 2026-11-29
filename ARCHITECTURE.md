@@ -46,19 +46,20 @@ GalManager/
 │       ├── UpdateModal.tsx         # 联网检查更新弹窗（版本对比、更新日志、进度条直下与自动升级）
 │       ├── GameContextMenu.tsx     # 暗黑毛玻璃自定义右键菜单（支持单选与批量操作、边缘防裁切）
 │       ├── StatsView.tsx           # 周/月/年交互式柱状图、单列作品排行、26 周每日热力图、全库总览
-│       ├── SettingsView.tsx        # 主题配色卡、启动默认页、LE/Magpie 路径、自动补全封面开关
+│       ├── SettingsView.tsx        # 主题配色卡（含跟随系统）、启动默认页、关闭主窗口行为、LE/Magpie 路径、自动补全封面开关
+│       ├── CloseConfirmModal.tsx   # 关闭窗口行为选择弹窗（托盘/退出 + 不再提醒）与游戏运行中退出二次确认弹窗
 │       ├── CustomSelect.tsx        # 通用毛玻璃自定义下拉组件（全应用替代原生 <select>）
 │       ├── ConfirmDialog.tsx       # 暗黑自定义确认弹窗（全应用替代 window.confirm）
 │       ├── TiltCard.tsx            # 3D 视差倾斜交互卡片容器
 │       ├── FadeImage.tsx           # 图片渐显加载封装组件
 │       └── RippleButton.tsx        # 点击水波纹反馈按钮组件
 ├── src-tauri/                      # Rust 后端与 Tauri 配置
-│   ├── Cargo.toml                  # Rust 依赖（含 tauri-plugin-single-instance）与 [[bin]] GalManager、release 体积优化配置
+│   ├── Cargo.toml                  # Rust 依赖（含 tauri-plugin-single-instance、tray-icon）与 [[bin]] GalManager、release 体积优化配置
 │   ├── tauri.conf.json             # 窗口配置（1200x760）、开启 assetProtocol (scope: ["**"])
 │   ├── capabilities/default.json   # 权限声明（core:default、opener:default、dialog:default）
 │   └── src/
 │       ├── main.rs                 # Windows 桌面入口（调用 gal_manager_lib::run）
-│       ├── lib.rs                  # Tauri Builder（含单实例置顶唤醒）、便携目录解析、窗口状态持久化、AppState、全部命令
+│       ├── lib.rs                  # Tauri Builder（单实例置顶、系统托盘、关闭拦截）、便携目录解析、窗口状态持久化、AppState、全部命令
 │       ├── models.rs               # 前后端序列化数据结构（serde camelCase）
 │       ├── db.rs                   # SQLite 建表、增量迁移、CRUD、相对路径封面归一化/解析
 │       ├── launcher.rs             # 游戏启动（直启/LE/Steam）、Magpie 联动、进程监控计时与停止
@@ -100,7 +101,7 @@ GalManager/
 2. **`play_sessions`**：每次游玩会话明细（周/月/年统计与热力图的唯一数据源）
    - `id`、`game_id`、`started_at` (RFC3339)、`ended_at` (RFC3339)、`duration_seconds`
 3. **`settings`**：键值配置表（`key TEXT PRIMARY KEY, value TEXT`）
-   - `le_path`、`magpie_path`、`default_magpie`、`nsfw_blur`（默认 `false`）、`auto_fetch_covers`、`preferred_source` (`vndb | bangumi`)、`theme` (`slate | sakura | forest | midnight`)、`startup_page` (`home | all`)
+   - `le_path`、`magpie_path`、`default_magpie`、`nsfw_blur`（默认 `false`）、`auto_fetch_covers`、`preferred_source` (`vndb | bangumi`)、`theme` (`system | slate | sakura | forest | midnight`)、`startup_page` (`home | all`)、`close_action` (`ask | tray | exit`，默认 `ask`)
 4. **`collections`** & **`game_collections`**：自定义收藏夹（多对多，支持自定义排序）
    - `collections`: `id`、`name`、`created_at`
    - `game_collections`: `(collection_id, game_id)` 复合主键
@@ -122,7 +123,7 @@ GalManager/
 | 游玩记录 | `list_play_sessions` / `list_all_play_sessions` / `list_daily_play_stats` / `add_manual_play_session` / `delete_play_session` | 单游戏/全量会话查询、手动补录与删除会话 |
 | 启动与停止 | `launch_game` / `stop_game` / `get_running_games` | 启动（含 LE/Magpie/Steam）、精准结束进程、查询运行态 |
 | 刮削与封面 | `scrape_metadata` / `download_cover_image` / `set_local_cover` / `refetch_game_cover` / `sync_missing_covers` / `enrich_games_metadata` | VNDB/Bangumi 搜索、封面下载归档、缺失封面补全与批量元数据补全 |
-| 系统与设置 | `get_settings` / `save_settings` / `open_folder` / `change_data_dir` | 读写配置、调用 Windows `explorer` 打开目录、自定义数据目录热切换与迁移 |
+| 系统与设置 | `get_settings` / `save_settings` / `open_folder` / `change_data_dir` / `hide_to_tray` / `exit_app` | 读写配置、调用 Windows `explorer` 打开目录、自定义数据目录热切换与迁移、隐藏到系统托盘与退出应用 |
 | 联网更新 | `get_app_version` / `check_for_updates` / `download_and_install_update` | 获取版本与运行模式、请求 GitHub Releases、软件内进度条下载并自动安装/替换 |
 
 ### 4.2 后端主动推送事件（Tauri Events）
@@ -130,6 +131,7 @@ GalManager/
 - **`cover-updated`**（`lib.rs` → `App.tsx`）：后台每补完一张缺失封面即推送 `{ gameId, coverPath, current, total }`，前端实时替换对应卡片封面。
 - **`game-metadata-updated`**（`lib.rs::enrich_games_metadata` → `App.tsx`）：批量补全元数据或 Steam 官方竖版封面时，逐条推送 `{ game, current, total }` 供前端实时更新进度与卡片信息。
 - **`update-download-progress`**（`updater.rs` → `UpdateModal.tsx`）：软件内下载更新包时实时推送 `{ downloaded, total, percent, stage }` 驱动进度条与状态提示。
+- **`app-close-requested`**（`lib.rs` → `App.tsx`）：窗口点击关闭按钮（`"window-close"`）或系统托盘右键退出且有游戏运行时（`"tray-quit"`）推送，由前端按 `closeAction` 与 `runningGames` 决定直接隐藏到托盘、直接退出或弹出 `CloseConfirmModal.tsx`。
 
 ---
 
@@ -148,6 +150,7 @@ GalManager/
 
 ### 5.3 主题配色系统（`src/App.css`）
 - 通过 `:root[data-theme="slate | sakura | forest | midnight"]` 覆写 Tailwind CSS v4 的 `--color-zinc-*`、`--color-fuchsia-*`、`--color-indigo-*` 变量实现零闪烁全局换肤。
+- **跟随系统 (`system`)**：`src/motion.ts::resolveEffectiveTheme()` 结合 `window.matchMedia("(prefers-color-scheme: light)")` 将 `"system"` 实时映射为 `sakura`（浅色）或 `slate`（深色），并在 `App.tsx` 中监听系统模式变更即时同步。
 - **浅色主题注意**：在 `sakura` 浅色主题下，`zinc-100` 会反转为深色文字、`zinc-950/900` 反转为浅色背景。**切勿在普通卡片文字上硬编码 `text-white`**（应使用 `text-zinc-100`）；仅在彩色渐变按钮或深色大图蒙版上使用 `text-white`。
 
 ### 5.4 已解决的 UI/WebView2 坑点（后续修改请勿破坏）
@@ -156,7 +159,7 @@ GalManager/
 3. **全局右键屏蔽与卡片快捷菜单**：`App.tsx` 在 `window` 上拦截 `contextmenu`，仅放行 `INPUT` / `TEXTAREA` / `contentEditable`，其余区域禁止弹出浏览器默认菜单；游戏卡片右键及右上角/列表右侧 `···` 按钮统一复用 `GameContextMenu.tsx`。
 4. **海报墙悬浮动画 1px 亚像素细缝**：`GameGrid.tsx` 中封面容器使用 `isolate` + `-bottom-1` 渐变遮罩，下方文字底栏使用 `relative z-20 -mt-px bg-zinc-900` 物理压住封面底边 1px，避免 Windows 小数 DPI（125%/150%）缩放时悬浮 `translateY` 产生合成层缝隙。
 5. **全应用时长单位**：`src/api.ts::formatPlayTime` 统一输出纯中文（`X 秒` / `X 分钟` / `X 小时 Y 分钟`），禁止混用 `h` / `m`。
-6. **单实例防多开**：`src-tauri/src/lib.rs` 在 `tauri::Builder` 最前面注册 `tauri-plugin-single-instance`，重复启动时自动取消最小化、显示并聚焦 `main` 窗口，防止多实例并发读写 SQLite 或导致 `RunningMap` 游玩计时冲突。
+6. **单实例防多开与系统托盘**：`src-tauri/src/lib.rs` 在 `tauri::Builder` 最前面注册 `tauri-plugin-single-instance`，重复启动时自动取消最小化、显示并聚焦 `main` 窗口，防止多实例并发读写 SQLite 或导致 `RunningMap` 游玩计时冲突；同时通过 Tauri 内置 `tray-icon` 提供系统托盘图标（左键还原窗口、右键显示/退出），并在 `CloseRequested` 拦截窗口关闭交由前端按 `closeAction`（`ask | tray | exit`）与游戏运行状态处理。
 
 ---
 

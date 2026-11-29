@@ -81,7 +81,10 @@ export const api = {
     preferredSource?: "vndb" | "bangumi";
     theme: string;
     startupPage: string;
+    closeAction?: "ask" | "tray" | "exit";
   }) => invoke<AppSettings>("save_settings", params),
+  hideToTray: () => invoke<void>("hide_to_tray"),
+  exitApp: () => invoke<void>("exit_app"),
   syncMissingCovers: () => invoke<CoverSyncSummary>("sync_missing_covers"),
   getRunningGames: () => invoke<RunningGameInfo[]>("get_running_games"),
   launchGame: (gameId: string) =>

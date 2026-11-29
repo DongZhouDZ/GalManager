@@ -23,6 +23,10 @@ import {
 import { api, formatPlayTime, pickImageFile } from "./api";
 import { AddToCollectionModal } from "./components/AddToCollectionModal";
 import { BatchImportModal } from "./components/BatchImportModal";
+import {
+  CloseConfirmModal,
+  type CloseModalMode,
+} from "./components/CloseConfirmModal";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { CustomSelect } from "./components/CustomSelect";
 import {
@@ -51,6 +55,7 @@ import {
   SPRING_GENTLE,
   applyThemeWithRipple,
   loadReducedMotion,
+  resolveEffectiveTheme,
   saveReducedMotion,
 } from "./motion";
 import {
@@ -111,9 +116,17 @@ function App() {
     preferredSource: "vndb",
     theme: "slate",
     startupPage: "home",
+    closeAction: "ask",
     dataDir: "",
   });
   const [runningGames, setRunningGames] = useState<RunningGameInfo[]>([]);
+  const [closeModalMode, setCloseModalMode] = useState<CloseModalMode | null>(
+    null
+  );
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const runningGamesRef = useRef(runningGames);
+  runningGamesRef.current = runningGames;
   const [activeNav, setActiveNav] = useState<NavSection>("home");
   const [statsPeriod, setStatsPeriod] = useState<StatsPeriodMode>("month");
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
@@ -266,10 +279,19 @@ function App() {
   }, [reducedMotion]);
 
   useEffect(() => {
-    const nextTheme = settings.theme || "slate";
-    if (document.documentElement.dataset.theme !== nextTheme) {
-      document.documentElement.dataset.theme = nextTheme;
-    }
+    const syncTheme = () => {
+      const effective = resolveEffectiveTheme(settings.theme || "slate");
+      if (document.documentElement.dataset.theme !== effective) {
+        document.documentElement.dataset.theme = effective;
+      }
+    };
+    syncTheme();
+
+    if (settings.theme !== "system" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const handleChange = () => syncTheme();
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
   }, [settings.theme]);
 
   useEffect(() => {
@@ -286,7 +308,9 @@ function App() {
         setSettings(st);
         setRunningGames(running);
         setActiveNav(st.startupPage === "all" ? "all" : "home");
-        document.documentElement.dataset.theme = st.theme || "slate";
+        document.documentElement.dataset.theme = resolveEffectiveTheme(
+          st.theme || "slate"
+        );
         if (st.autoFetchCovers) {
           runCoverSync(true);
         }
@@ -324,11 +348,42 @@ function App() {
       }
     );
 
+    const unlistenClose = listen<string>("app-close-requested", (event) => {
+      const source = event.payload;
+      const curSettings = settingsRef.current;
+      const hasRunning = runningGamesRef.current.length > 0;
+
+      if (source === "tray-quit") {
+        if (hasRunning) {
+          setCloseModalMode("running-exit");
+        } else {
+          api.exitApp().catch(() => {});
+        }
+        return;
+      }
+
+      if (curSettings.closeAction === "tray") {
+        api.hideToTray().catch(() => {});
+        return;
+      }
+      if (curSettings.closeAction === "exit") {
+        if (hasRunning) {
+          setCloseModalMode("running-exit");
+        } else {
+          api.exitApp().catch(() => {});
+        }
+        return;
+      }
+      // closeAction === "ask"：首次点叉弹出选择框
+      setCloseModalMode("ask");
+    });
+
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       unlistenSession.then((fn) => fn());
       unlistenCover.then((fn) => fn());
       unlistenMetadata.then((fn) => fn());
+      unlistenClose.then((fn) => fn());
     };
   }, []);
 
@@ -345,6 +400,10 @@ function App() {
     };
 
     const stepBackOneLevel = () => {
+      if (closeModalMode) {
+        setCloseModalMode(null);
+        return;
+      }
       if (contextMenu) {
         setContextMenu(null);
         return;
@@ -402,6 +461,7 @@ function App() {
       // 如果已被子弹窗（如补录时长、编辑弹窗、确认弹窗、右键菜单）优先拦截处理，则不再穿透退一级
       if (e.defaultPrevented) return;
       if (
+        closeModalMode ||
         contextMenu ||
         deletingGame ||
         deletingCollection ||
@@ -441,6 +501,7 @@ function App() {
       window.removeEventListener("mouseup", handleMouseBackButton);
     };
   }, [
+    closeModalMode,
     contextMenu,
     deletingGame,
     deletingCollection,
@@ -1074,6 +1135,46 @@ function App() {
     } catch (err) {
       notify(`添加失败: ${String(err)}`, true);
     }
+  }
+
+  async function persistCloseAction(nextAction: "tray" | "exit") {
+    const cur = settingsRef.current;
+    try {
+      const updated = await api.saveSettings({
+        lePath: cur.lePath,
+        magpiePath: cur.magpiePath,
+        defaultMagpie: cur.defaultMagpie,
+        nsfwBlur: cur.nsfwBlur,
+        autoFetchCovers: cur.autoFetchCovers,
+        preferredSource: cur.preferredSource,
+        theme: cur.theme,
+        startupPage: cur.startupPage,
+        closeAction: nextAction,
+      });
+      setSettings(updated);
+    } catch {
+      // ignore persistence error and still execute requested action
+    }
+  }
+
+  async function handleCloseToTray(remember: boolean) {
+    setCloseModalMode(null);
+    if (remember) {
+      await persistCloseAction("tray");
+    }
+    try {
+      await api.hideToTray();
+    } catch (err) {
+      notify(`最小化到托盘失败: ${String(err)}`, true);
+    }
+  }
+
+  async function handleCloseExitApp(remember: boolean) {
+    setCloseModalMode(null);
+    if (remember) {
+      await persistCloseAction("exit");
+    }
+    await api.exitApp();
   }
 
   async function handleOpenExternalUrl(url: string) {
@@ -1862,6 +1963,18 @@ function App() {
               confirmText={`确认移出 (${batchDeletingIds.length} 部)`}
               onConfirm={handleConfirmBatchDeleteGames}
               onCancel={() => setBatchDeletingIds(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {closeModalMode && (
+            <CloseConfirmModal
+              mode={closeModalMode}
+              runningGames={runningGames}
+              onMinimizeToTray={handleCloseToTray}
+              onExitApp={handleCloseExitApp}
+              onCancel={() => setCloseModalMode(null)}
             />
           )}
         </AnimatePresence>

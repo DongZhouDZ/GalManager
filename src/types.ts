@@ -1,7 +1,9 @@
 export type GameStatus = "none" | "unplayed" | "playing" | "completed" | "shelved";
 export type LaunchType = "local" | "steam";
-export type ThemeId = "slate" | "sakura" | "forest" | "midnight";
+export type ResolvedThemeId = "slate" | "sakura" | "forest" | "midnight";
+export type ThemeId = "system" | ResolvedThemeId;
 export type StartupPage = "home" | "all";
+export type CloseAction = "ask" | "tray" | "exit";
 export type MetadataSource = "vndb" | "bangumi";
 
 export const THEME_PRESETS: {
@@ -10,6 +12,12 @@ export const THEME_PRESETS: {
   desc: string;
   swatches: [string, string, string];
 }[] = [
+  {
+    id: "system",
+    name: "跟随系统",
+    desc: "自动随系统浅色 / 深色模式切换配色",
+    swatches: ["#faf6f8", "#13161f", "#818cf8"],
+  },
   {
     id: "slate",
     name: "柔和暮蓝",
@@ -118,6 +126,7 @@ export interface AppSettings {
   preferredSource: MetadataSource;
   theme: ThemeId;
   startupPage: StartupPage;
+  closeAction: CloseAction;
   dataDir: string;
 }
 

@@ -711,11 +711,19 @@ impl Database {
             .filter(|s| matches!(s.as_str(), "vndb" | "bangumi"))
             .unwrap_or_else(|| "vndb".to_string());
         let theme = get_val("theme")
-            .filter(|s| matches!(s.as_str(), "slate" | "sakura" | "forest" | "midnight"))
+            .filter(|s| {
+                matches!(
+                    s.as_str(),
+                    "system" | "slate" | "sakura" | "forest" | "midnight"
+                )
+            })
             .unwrap_or_else(|| "slate".to_string());
         let startup_page = get_val("startup_page")
             .filter(|s| matches!(s.as_str(), "home" | "all"))
             .unwrap_or_else(|| "home".to_string());
+        let close_action = get_val("close_action")
+            .filter(|s| matches!(s.as_str(), "ask" | "tray" | "exit"))
+            .unwrap_or_else(|| "ask".to_string());
 
         Ok(AppSettings {
             le_path,
@@ -726,6 +734,7 @@ impl Database {
             preferred_source,
             theme,
             startup_page,
+            close_action,
             data_dir: self.current_data_dir().to_string_lossy().to_string(),
         })
     }
@@ -740,12 +749,18 @@ impl Database {
         preferred_source: &str,
         theme: &str,
         startup_page: &str,
+        close_action: &str,
     ) -> Result<AppSettings> {
         let conn = self.connect()?;
         let normalized_source = if preferred_source == "bangumi" {
             "bangumi"
         } else {
             "vndb"
+        };
+        let normalized_close = match close_action {
+            "tray" => "tray",
+            "exit" => "exit",
+            _ => "ask",
         };
         let pairs = [
             ("le_path", le_path.to_string()),
@@ -765,6 +780,7 @@ impl Database {
             ("preferred_source", normalized_source.to_string()),
             ("theme", theme.to_string()),
             ("startup_page", startup_page.to_string()),
+            ("close_action", normalized_close.to_string()),
         ];
         for (k, v) in pairs {
             conn.execute(

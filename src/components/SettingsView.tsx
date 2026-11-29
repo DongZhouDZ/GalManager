@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpCircle,
   BookOpen,
@@ -12,9 +12,9 @@ import {
   Loader2,
   Maximize2,
   Palette,
+  Power,
   RefreshCw,
   RotateCcw,
-  Save,
   Shield,
   Sparkles,
 } from "lucide-react";
@@ -22,6 +22,7 @@ import { api, openExternalUrl, pickExeFile, pickFolder } from "../api";
 import {
   THEME_PRESETS,
   type AppSettings,
+  type CloseAction,
   type MetadataSource,
   type StartupPage,
   type ThemeId,
@@ -83,8 +84,11 @@ export function SettingsView({
   const [startupPage, setStartupPage] = useState<StartupPage>(
     settings.startupPage
   );
-  const [saving, setSaving] = useState(false);
+  const [closeAction, setCloseAction] = useState<CloseAction>(
+    settings.closeAction || "ask"
+  );
   const [migratingDir, setMigratingDir] = useState(false);
+  const pathSaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setLePath(settings.lePath);
@@ -95,16 +99,72 @@ export function SettingsView({
     setPreferredSource(settings.preferredSource || "vndb");
     setTheme(settings.theme);
     setStartupPage(settings.startupPage);
+    setCloseAction(settings.closeAction || "ask");
   }, [settings]);
+
+  useEffect(() => {
+    return () => {
+      if (pathSaveTimerRef.current) {
+        window.clearTimeout(pathSaveTimerRef.current);
+      }
+    };
+  }, []);
+
+  async function persistSettings(
+    patch: Partial<{
+      lePath: string;
+      magpiePath: string;
+      defaultMagpie: boolean;
+      nsfwBlur: boolean;
+      autoFetchCovers: boolean;
+      preferredSource: MetadataSource;
+      theme: ThemeId;
+      startupPage: StartupPage;
+      closeAction: CloseAction;
+    }>
+  ) {
+    try {
+      const updated = await api.saveSettings({
+        lePath: (patch.lePath ?? lePath).trim(),
+        magpiePath: (patch.magpiePath ?? magpiePath).trim(),
+        defaultMagpie: patch.defaultMagpie ?? defaultMagpie,
+        nsfwBlur: patch.nsfwBlur ?? nsfwBlur,
+        autoFetchCovers: patch.autoFetchCovers ?? autoFetchCovers,
+        preferredSource: patch.preferredSource ?? preferredSource,
+        theme: patch.theme ?? theme,
+        startupPage: patch.startupPage ?? startupPage,
+        closeAction: patch.closeAction ?? closeAction,
+      });
+      onSettingsUpdated(updated);
+    } catch (err) {
+      onNotify(`保存设置失败: ${String(err)}`, true);
+    }
+  }
+
+  function schedulePathPersist(patch: { lePath?: string; magpiePath?: string }) {
+    if (pathSaveTimerRef.current) {
+      window.clearTimeout(pathSaveTimerRef.current);
+    }
+    pathSaveTimerRef.current = window.setTimeout(() => {
+      pathSaveTimerRef.current = null;
+      void persistSettings(patch);
+    }, 450);
+  }
 
   async function handlePickLe() {
     const picked = await pickExeFile("选择 Locale Emulator (LEProc.exe)");
-    if (picked) setLePath(picked);
+    if (picked) {
+      setLePath(picked);
+      await persistSettings({ lePath: picked });
+    }
   }
 
   async function handlePickMagpie() {
     const picked = await pickExeFile("选择 Magpie (Magpie.exe)");
-    if (picked) setMagpiePath(picked);
+    if (picked) {
+      setMagpiePath(picked);
+      await persistSettings({ magpiePath: picked });
+    }
   }
 
   async function handleSelectTheme(
@@ -116,43 +176,7 @@ export function SettingsView({
       nextTheme,
       e ? { clientX: e.clientX, clientY: e.clientY } : undefined
     );
-    try {
-      const updated = await api.saveSettings({
-        lePath: lePath.trim(),
-        magpiePath: magpiePath.trim(),
-        defaultMagpie,
-        nsfwBlur,
-        autoFetchCovers,
-        preferredSource,
-        theme: nextTheme,
-        startupPage,
-      });
-      onSettingsUpdated(updated);
-    } catch {
-      // ignore
-    }
-  }
-
-  async function handleSave() {
-    setSaving(true);
-    try {
-      const updated = await api.saveSettings({
-        lePath: lePath.trim(),
-        magpiePath: magpiePath.trim(),
-        defaultMagpie,
-        nsfwBlur,
-        autoFetchCovers,
-        preferredSource,
-        theme,
-        startupPage,
-      });
-      onSettingsUpdated(updated);
-      onNotify("设置已保存");
-    } catch (err) {
-      onNotify(`保存设置失败: ${String(err)}`, true);
-    } finally {
-      setSaving(false);
-    }
+    await persistSettings({ theme: nextTheme });
   }
 
   async function handleOpenDataDir() {
@@ -226,6 +250,8 @@ export function SettingsView({
                   type="button"
                   onClick={(e) => handleSelectTheme(preset.id, e)}
                   className={`flex items-center justify-between rounded-2xl border p-3.5 text-left transition active:scale-[0.99] cursor-pointer ${
+                    preset.id === "system" ? "sm:col-span-2" : ""
+                  } ${
                     active
                       ? "border-fuchsia-500 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/40"
                       : "border-zinc-800 bg-zinc-950/60 hover:border-zinc-700"
@@ -283,8 +309,56 @@ export function SettingsView({
                   <RippleButton
                     key={opt.id}
                     type="button"
-                    onClick={() => setStartupPage(opt.id)}
+                    onClick={() => {
+                      setStartupPage(opt.id);
+                      void persistSettings({ startupPage: opt.id });
+                    }}
                     className={`rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                      active
+                        ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_14px_-4px_rgba(217,70,239,0.35)]"
+                        : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                    }`}
+                  >
+                    <span className="relative z-10">{opt.label}</span>
+                  </RippleButton>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* 关闭主窗口行为 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <Power className="h-5 w-5 text-fuchsia-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  关闭主窗口时
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  控制点击窗口右上角关闭按钮后的行为；最小化到托盘可在后台持续统计游玩时长
+                </p>
+              </div>
+            </div>
+            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+              {(
+                [
+                  { id: "ask", label: "每次询问" },
+                  { id: "tray", label: "最小化到托盘" },
+                  { id: "exit", label: "直接退出" },
+                ] as const
+              ).map((opt) => {
+                const active = closeAction === opt.id;
+                return (
+                  <RippleButton
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setCloseAction(opt.id);
+                      void persistSettings({ closeAction: opt.id });
+                    }}
+                    className={`rounded-lg border px-3 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
                         ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_14px_-4px_rgba(217,70,239,0.35)]"
                         : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
@@ -363,7 +437,16 @@ export function SettingsView({
           <div className="flex gap-2">
             <input
               value={lePath}
-              onChange={(e) => setLePath(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setLePath(val);
+                schedulePathPersist({ lePath: val });
+              }}
+              onBlur={() => {
+                if (lePath.trim() !== settings.lePath) {
+                  void persistSettings({ lePath });
+                }
+              }}
               placeholder="例如 C:\gal\Locale.Emulator.2.5.0.1\LEProc.exe"
               className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
             />
@@ -394,7 +477,16 @@ export function SettingsView({
           <div className="flex gap-2">
             <input
               value={magpiePath}
-              onChange={(e) => setMagpiePath(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setMagpiePath(val);
+                schedulePathPersist({ magpiePath: val });
+              }}
+              onBlur={() => {
+                if (magpiePath.trim() !== settings.magpiePath) {
+                  void persistSettings({ magpiePath });
+                }
+              }}
               placeholder="例如 C:\gal\magpie\Magpie.exe"
               className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
             />
@@ -411,7 +503,11 @@ export function SettingsView({
             <input
               type="checkbox"
               checked={defaultMagpie}
-              onChange={(e) => setDefaultMagpie(e.target.checked)}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setDefaultMagpie(next);
+                void persistSettings({ defaultMagpie: next });
+              }}
               className="h-4 w-4 accent-fuchsia-500"
             />
             默认所有游戏启动时自动联动开启 Magpie
@@ -435,7 +531,11 @@ export function SettingsView({
             <input
               type="checkbox"
               checked={autoFetchCovers}
-              onChange={(e) => setAutoFetchCovers(e.target.checked)}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setAutoFetchCovers(next);
+                void persistSettings({ autoFetchCovers: next });
+              }}
               className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
             />
           </div>
@@ -461,7 +561,10 @@ export function SettingsView({
                   <RippleButton
                     key={opt.id}
                     type="button"
-                    onClick={() => setPreferredSource(opt.id)}
+                    onClick={() => {
+                      setPreferredSource(opt.id);
+                      void persistSettings({ preferredSource: opt.id });
+                    }}
                     className={`rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
                         ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
@@ -506,7 +609,11 @@ export function SettingsView({
             <input
               type="checkbox"
               checked={nsfwBlur}
-              onChange={(e) => setNsfwBlur(e.target.checked)}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setNsfwBlur(next);
+                void persistSettings({ nsfwBlur: next });
+              }}
               className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
             />
           </div>
@@ -637,17 +744,6 @@ export function SettingsView({
               </button>
             </div>
           </div>
-        </div>
-
-        <div>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-6 py-2.5 text-sm font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 transition disabled:opacity-50 cursor-pointer"
-          >
-            <Save className="h-4 w-4" />
-            {saving ? "保存中..." : "保存设置"}
-          </button>
         </div>
       </div>
     </div>
