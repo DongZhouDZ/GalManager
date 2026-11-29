@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { motion } from "motion/react";
 import {
@@ -36,6 +36,199 @@ function formatReleaseDate(raw: string): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function renderInlineMarkdown(
+  text: string,
+  onOpenLink: (url: string) => void
+): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const tokenRegex =
+    /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      nodes.push(
+        <strong key={key++} className="font-semibold text-zinc-100">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      nodes.push(
+        <code
+          key={key++}
+          className="rounded bg-zinc-800/90 px-1.5 py-0.5 font-mono text-[11px] text-fuchsia-300"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith("[")) {
+      const m = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+      if (m) {
+        const [, label, href] = m;
+        nodes.push(
+          <button
+            key={key++}
+            type="button"
+            onClick={() => onOpenLink(href)}
+            className="text-fuchsia-300 underline decoration-fuchsia-400/50 underline-offset-2 hover:text-fuchsia-200 cursor-pointer"
+          >
+            {label}
+          </button>
+        );
+      } else {
+        nodes.push(token);
+      }
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+function ReleaseNotesMarkdown({
+  content,
+  onOpenLink,
+}: {
+  content: string;
+  onOpenLink: (url: string) => void;
+}) {
+  const trimmed = content.trim();
+  if (!trimmed) {
+    return <p className="text-xs text-zinc-500">暂无详细更新说明。</p>;
+  }
+
+  const lines = trimmed.replace(/\r\n/g, "\n").split("\n");
+  const blocks: ReactNode[] = [];
+  let i = 0;
+  let key = 0;
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const line = raw.trim();
+
+    if (!line) {
+      i++;
+      continue;
+    }
+
+    if (/^[-*_]{3,}$/.test(line)) {
+      blocks.push(<hr key={key++} className="my-2 border-zinc-800/80" />);
+      i++;
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      const level = heading[1].length;
+      const cls =
+        level <= 2
+          ? "text-sm font-semibold text-zinc-100 mt-1"
+          : level === 3
+            ? "text-[13px] font-semibold text-zinc-100 mt-1"
+            : "text-xs font-semibold text-zinc-200 mt-1";
+      blocks.push(
+        <div key={key++} className={cls}>
+          {renderInlineMarkdown(heading[2], onOpenLink)}
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    if (line.startsWith(">")) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={key++}
+          className="rounded-lg border-l-2 border-fuchsia-400/70 bg-fuchsia-500/8 px-3 py-2 text-[11px] leading-relaxed text-zinc-300 space-y-1"
+        >
+          {quoteLines.map((ql, idx) => (
+            <p key={idx}>{renderInlineMarkdown(ql, onOpenLink)}</p>
+          ))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    if (/^\s*[-*+]\s+/.test(raw)) {
+      const items: { indent: boolean; text: string }[] = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+        const m = lines[i].match(/^(\s*)[-*+]\s+(.*)$/);
+        if (m) {
+          items.push({ indent: m[1].length >= 2, text: m[2] });
+        }
+        i++;
+      }
+      blocks.push(
+        <ul key={key++} className="space-y-1 text-xs leading-relaxed text-zinc-300">
+          {items.map((item, idx) => (
+            <li
+              key={idx}
+              className={`flex items-start gap-2 ${item.indent ? "pl-4 text-zinc-400" : ""}`}
+            >
+              <span
+                className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                  item.indent ? "bg-zinc-500" : "bg-fuchsia-400/80"
+                }`}
+              />
+              <span className="min-w-0 flex-1">
+                {renderInlineMarkdown(item.text, onOpenLink)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    if (/^\s*\d+\.\s+/.test(raw)) {
+      const items: { num: string; text: string }[] = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        const m = lines[i].match(/^\s*(\d+)\.\s+(.*)$/);
+        if (m) items.push({ num: m[1], text: m[2] });
+        i++;
+      }
+      blocks.push(
+        <ol key={key++} className="space-y-1 text-xs leading-relaxed text-zinc-300">
+          {items.map((item, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <span className="font-mono text-[11px] font-semibold text-fuchsia-300/90">
+                {item.num}.
+              </span>
+              <span className="min-w-0 flex-1">
+                {renderInlineMarkdown(item.text, onOpenLink)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    blocks.push(
+      <p key={key++} className="text-xs leading-relaxed text-zinc-300">
+        {renderInlineMarkdown(line, onOpenLink)}
+      </p>
+    );
+    i++;
+  }
+
+  return <div className="space-y-2">{blocks}</div>;
 }
 
 export function UpdateModal({
@@ -179,8 +372,15 @@ export function UpdateModal({
             <div className="mb-1.5 text-xs font-medium text-zinc-400">
               更新说明
             </div>
-            <div className="max-h-52 overflow-y-auto rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3.5 text-xs leading-relaxed text-zinc-300 whitespace-pre-wrap">
-              {updateInfo.releaseNotes.trim() || "暂无详细更新说明。"}
+            <div className="max-h-52 overflow-y-auto rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3.5">
+              <ReleaseNotesMarkdown
+                content={updateInfo.releaseNotes}
+                onOpenLink={(href) =>
+                  openExternalUrl(href).catch((e) =>
+                    onNotify(`打开链接失败：${String(e)}`, true)
+                  )
+                }
+              />
             </div>
           </div>
 
