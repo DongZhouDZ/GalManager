@@ -36,7 +36,7 @@ GalManager/
 │   └── components/
 │       ├── Sidebar.tsx             # 左侧导航、自定义收藏夹管理、运行中停止按钮、NSFW 快捷开关
 │       ├── HomeView.tsx            # 主页（Hero 沉浸大图、今/周/月/收藏速览、近期游玩卡片含快捷菜单、三档随机抽签）
-│       ├── GameGrid.tsx            # 海报墙 & 列表双视图、Ctrl+滚轮缩放、卡片右上角/右侧省略号菜单、拖拽排序、多选高亮、空状态引导
+│       ├── GameGrid.tsx            # 海报墙 & 列表双视图、Ctrl+滚轮缩放、卡片右上角/右侧省略号菜单、拖拽排序、多选高亮、滚动位置恢复、空状态引导
 │       ├── LibraryFilterBar.tsx    # 顶部多维筛选条（状态多选、社团搜索下拉、标签多选交集、启动来源切换与已选胶囊）
 │       ├── GameDetail.tsx          # 沉浸式详情页、启动/停止、LE/Magpie 开关、评分/笔记、手动补录游玩时段
 │       ├── GameModal.tsx           # 添加/编辑游戏弹窗 + VNDB(优先)/Bangumi 在线刮削面板
@@ -46,7 +46,8 @@ GalManager/
 │       ├── UpdateModal.tsx         # 联网检查更新弹窗（版本对比、更新日志、进度条直下与自动升级）
 │       ├── GameContextMenu.tsx     # 暗黑毛玻璃自定义右键菜单（支持单选与批量操作、边缘防裁切）
 │       ├── StatsView.tsx           # 周/月/年交互式柱状图、单列作品排行、26 周每日热力图、全库总览
-│       ├── SettingsView.tsx        # 主题配色卡（含跟随系统）、启动默认页、关闭主窗口行为、LE/Magpie 路径、自动补全封面开关
+│       ├── SettingsView.tsx        # 即时自动保存设置（主题配色含跟随系统、启动默认页、关闭主窗口行为、LE/Magpie 路径、数据迁移与一键备份）
+│       ├── BackupImportModal.tsx   # 备份包清单预览、分项勾选恢复（数据/存档）与导入结果报告弹窗
 │       ├── CloseConfirmModal.tsx   # 关闭窗口行为选择弹窗（托盘/退出 + 不再提醒）与游戏运行中退出二次确认弹窗
 │       ├── CustomSelect.tsx        # 通用毛玻璃自定义下拉组件（全应用替代原生 <select>）
 │       ├── ConfirmDialog.tsx       # 暗黑自定义确认弹窗（全应用替代 window.confirm）
@@ -65,7 +66,8 @@ GalManager/
 │       ├── launcher.rs             # 游戏启动（直启/LE/Steam）、Magpie 联动、进程监控计时与停止
 │       ├── scanner.rs              # 本地目录智能扫盘（黑名单过滤）与 Steam 已安装游戏扫描
 │       ├── scraper.rs              # VNDB API v2、Bangumi API v0 刮削、按 ID 精准拉取封面与下载缓存
-│       └── updater.rs              # GitHub Releases 联网检查更新、进度条直下、NSIS/便携版自动更新
+│       ├── updater.rs              # GitHub Releases 联网检查更新、进度条直下、NSIS/便携版自动更新
+│       └── backup.rs               # 一键打包导出（SQLite 快照 + 封面 + 游戏存档）与异地导入（跨机用户目录映射、无效路径置空与兜底存档）
 ├── README.md                       # 项目简介与使用说明
 └── ARCHITECTURE.md                 # 本文档
 ```
@@ -125,6 +127,7 @@ GalManager/
 | 刮削与封面 | `scrape_metadata` / `download_cover_image` / `set_local_cover` / `refetch_game_cover` / `sync_missing_covers` / `enrich_games_metadata` | VNDB/Bangumi 搜索、封面下载归档、缺失封面补全与批量元数据补全 |
 | 系统与设置 | `get_settings` / `save_settings` / `open_folder` / `change_data_dir` / `hide_to_tray` / `exit_app` | 读写配置、调用 Windows `explorer` 打开目录、自定义数据目录热切换与迁移、隐藏到系统托盘与退出应用 |
 | 联网更新 | `get_app_version` / `check_for_updates` / `download_and_install_update` | 获取版本与运行模式、请求 GitHub Releases、软件内进度条下载并自动安装/替换 |
+| 备份与迁移 | `export_backup_bundle` / `inspect_backup_bundle` / `import_backup_bundle` | 一键打包导出数据库/封面/游戏存档为 `.zip`、解析备份清单、异地一键导入与路径自动清理 |
 
 ### 4.2 后端主动推送事件（Tauri Events）
 - **`game-session-ended`**（`launcher.rs` → `App.tsx`）：游戏进程退出后推送 `{ gameId, durationSeconds, totalPlayTimeSeconds }`，前端刷新游戏库与统计并弹出 Toast。
@@ -160,6 +163,7 @@ GalManager/
 4. **海报墙悬浮动画 1px 亚像素细缝**：`GameGrid.tsx` 中封面容器使用 `isolate` + `-bottom-1` 渐变遮罩，下方文字底栏使用 `relative z-20 -mt-px bg-zinc-900` 物理压住封面底边 1px，避免 Windows 小数 DPI（125%/150%）缩放时悬浮 `translateY` 产生合成层缝隙。
 5. **全应用时长单位**：`src/api.ts::formatPlayTime` 统一输出纯中文（`X 秒` / `X 分钟` / `X 小时 Y 分钟`），禁止混用 `h` / `m`。
 6. **单实例防多开与系统托盘**：`src-tauri/src/lib.rs` 在 `tauri::Builder` 最前面注册 `tauri-plugin-single-instance`，重复启动时自动取消最小化、显示并聚焦 `main` 窗口，防止多实例并发读写 SQLite 或导致 `RunningMap` 游玩计时冲突；同时通过 Tauri 内置 `tray-icon` 提供系统托盘图标（左键还原窗口、右键显示/退出），并在 `CloseRequested` 拦截窗口关闭交由前端按 `closeAction`（`ask | tray | exit`）与游戏运行状态处理。
+7. **一键备份与异地迁移（`src-tauri/src/backup.rs`）**：导出时通过 SQLite `VACUUM INTO` 生成一致性数据库快照，与可选的 `covers/`（默认不勾选，异地导入后可自动补全）及可选的全部已配置 `save_dir`（默认勾选）打包为单个 `.zip`（附 `manifest.json`）。导入前保留原库 `.before-import.bak` 备份；位于 `%APPDATA%` / `%LOCALAPPDATA%` / `%USERPROFILE%` 下的存档自动映射为目标机当前用户目录，找不到对应盘符的存档兜底解压至 `data/imported-saves/<游戏名>/`，同时将异地不存在的 `exe_path`、`save_dir`、`le_path`、`magpie_path` 自动置空。
 
 ---
 

@@ -40,7 +40,7 @@ impl Database {
         Connection::open(db_path)
     }
 
-    fn init(&self) -> Result<()> {
+    pub fn init(&self) -> Result<()> {
         let conn = self.connect()?;
         conn.execute_batch(
             "

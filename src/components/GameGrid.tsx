@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
@@ -33,6 +33,8 @@ interface GameGridProps {
   runningIds: Set<string>;
   selectedIds: Set<string>;
   contextMenuGameId?: string | null;
+  initialScrollTop?: number;
+  onScrollTopChange?: (scrollTop: number) => void;
   onSelectGame: (game: Game, e: React.MouseEvent) => void;
   onLaunchGame: (game: Game) => void;
   onStopGame: (gameId: string) => void;
@@ -303,6 +305,8 @@ export function GameGrid({
   runningIds,
   selectedIds,
   contextMenuGameId = null,
+  initialScrollTop = 0,
+  onScrollTopChange,
   onSelectGame,
   onLaunchGame,
   onStopGame,
@@ -333,6 +337,19 @@ export function GameGrid({
     return Number.isFinite(saved) && saved >= 130 && saved <= 280 ? saved : 185;
   });
   const [zoomToast, setZoomToast] = useState<string | null>(null);
+
+  // 从游戏详情页返回或重新挂载时恢复上次滚动位置
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || initialScrollTop <= 0) return;
+    el.scrollTop = initialScrollTop;
+    const rafId = window.requestAnimationFrame(() => {
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = initialScrollTop;
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [initialScrollTop, viewMode]);
 
   function computeDropIndicator(clientX: number, clientY: number) {
     const nodes = Array.from(
@@ -719,7 +736,11 @@ export function GameGrid({
 
   if (viewMode === "list") {
     return (
-      <div className="flex-1 overflow-y-auto px-6 pb-20">
+      <div
+        ref={scrollContainerRef}
+        onScroll={(e) => onScrollTopChange?.(e.currentTarget.scrollTop)}
+        className="flex-1 overflow-y-auto px-6 pb-20"
+      >
         {dragOverlay}
         <div className="space-y-2">
           {games.map((game) => {
@@ -869,6 +890,7 @@ export function GameGrid({
   return (
     <div
       ref={scrollContainerRef}
+      onScroll={(e) => onScrollTopChange?.(e.currentTarget.scrollTop)}
       className="relative flex-1 overflow-y-auto px-6 pb-20"
     >
       {dragOverlay}

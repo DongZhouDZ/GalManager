@@ -1,3 +1,4 @@
+mod backup;
 mod db;
 mod launcher;
 mod models;
@@ -1187,6 +1188,46 @@ async fn enrich_games_metadata(
 }
 
 #[tauri::command]
+async fn export_backup_bundle(
+    state: State<'_, AppState>,
+    dest_path: String,
+    include_covers: Option<bool>,
+    include_saves: Option<bool>,
+) -> Result<backup::ExportBackupSummary, String> {
+    let db = state.db.clone();
+    let dest = PathBuf::from(dest_path);
+    let covers = include_covers.unwrap_or(false);
+    let saves = include_saves.unwrap_or(true);
+    tokio::task::spawn_blocking(move || backup::export_backup(&db, &dest, covers, saves))
+        .await
+        .map_err(|e| format!("导出任务异常: {}", e))?
+}
+
+#[tauri::command]
+async fn inspect_backup_bundle(zip_path: String) -> Result<backup::BackupManifest, String> {
+    let path = PathBuf::from(zip_path);
+    tokio::task::spawn_blocking(move || backup::inspect_backup(&path))
+        .await
+        .map_err(|e| format!("解析备份任务异常: {}", e))?
+}
+
+#[tauri::command]
+async fn import_backup_bundle(
+    state: State<'_, AppState>,
+    zip_path: String,
+    restore_db: bool,
+    restore_saves: bool,
+) -> Result<backup::ImportBackupSummary, String> {
+    let db = state.db.clone();
+    let path = PathBuf::from(zip_path);
+    tokio::task::spawn_blocking(move || {
+        backup::import_backup(&db, &path, restore_db, restore_saves)
+    })
+    .await
+    .map_err(|e| format!("导入任务异常: {}", e))?
+}
+
+#[tauri::command]
 fn get_app_version() -> (String, String) {
     (
         updater::current_version(),
@@ -1272,6 +1313,9 @@ pub fn run() {
             get_app_version,
             check_for_updates,
             download_and_install_update,
+            export_backup_bundle,
+            inspect_backup_bundle,
+            import_backup_bundle,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

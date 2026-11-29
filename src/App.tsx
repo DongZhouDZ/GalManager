@@ -94,6 +94,17 @@ const NAV_TITLES: Record<NavSection, string> = {
   settings: "系统设置",
 };
 
+/** 将 YYYY-MM-DD / YYYY-MM / YYYY 等发售日期归一化为 8 位数字便于排序，空值返回 "" */
+function normalizeReleaseDateKey(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const m = raw.trim().match(/^(\d{4})(?:[-/.年](\d{1,2}))?(?:[-/.月](\d{1,2}))?/);
+  if (!m) return "";
+  const y = m[1];
+  const mo = (m[2] ?? "00").padStart(2, "0");
+  const d = (m[3] ?? "00").padStart(2, "0");
+  return `${y}${mo}${d}`;
+}
+
 function App() {
   const [games, setGames] = useState<Game[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -137,6 +148,7 @@ function App() {
   const [filterBarOpen, setFilterBarOpen] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("recent");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const libraryScrollTopRef = useRef<number>(0);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [batchImportOpen, setBatchImportOpen] = useState(false);
@@ -617,6 +629,15 @@ function App() {
           return b.playTimeSeconds - a.playTimeSeconds;
         case "rating":
           return b.rating - a.rating;
+        case "releaseDate": {
+          const aKey = normalizeReleaseDateKey(a.releaseDate);
+          const bKey = normalizeReleaseDateKey(b.releaseDate);
+          if (!aKey && !bKey) return a.title.localeCompare(b.title, "zh-CN");
+          if (!aKey) return 1;
+          if (!bKey) return -1;
+          const cmp = bKey.localeCompare(aKey);
+          return cmp !== 0 ? cmp : a.title.localeCompare(b.title, "zh-CN");
+        }
         case "added":
           return b.createdAt.localeCompare(a.createdAt);
         case "title":
@@ -1208,6 +1229,7 @@ function App() {
           onSelectNav={(nav) => {
             if (nav === "stats") setStatsPeriod("month");
             if (sortBy === "custom") setSortBy("recent");
+            libraryScrollTopRef.current = 0;
             setActiveNav(nav);
             setActiveCollectionId(null);
             setSelectedGameId(null);
@@ -1215,6 +1237,7 @@ function App() {
             setLibraryFilters(EMPTY_LIBRARY_FILTERS);
           }}
           onSelectCollection={(id) => {
+            libraryScrollTopRef.current = 0;
             setActiveCollectionId(id);
             setActiveNav("all");
             setSortBy("custom");
@@ -1400,6 +1423,7 @@ function App() {
                             { value: "recent", label: "最近游玩" },
                             { value: "playtime", label: "游玩时长" },
                             { value: "rating", label: "个人评分" },
+                            { value: "releaseDate", label: "发售日期" },
                             { value: "added", label: "添加时间" },
                             { value: "title", label: "名称排序" },
                           ]}
@@ -1495,6 +1519,10 @@ function App() {
                       runningIds={runningIds}
                       selectedIds={selectedIds}
                       contextMenuGameId={contextMenu?.game.id ?? null}
+                      initialScrollTop={libraryScrollTopRef.current}
+                      onScrollTopChange={(top) => {
+                        libraryScrollTopRef.current = top;
+                      }}
                       onSelectGame={handleCardClick}
                       onLaunchGame={handleLaunchGame}
                       onStopGame={handleStopGame}
@@ -1511,6 +1539,7 @@ function App() {
                       onClearFilters={() => setLibraryFilters(EMPTY_LIBRARY_FILTERS)}
                       onGoAllGames={() => {
                         if (sortBy === "custom") setSortBy("recent");
+                        libraryScrollTopRef.current = 0;
                         setActiveCollectionId(null);
                         setActiveNav("all");
                         setSearchQuery("");

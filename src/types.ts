@@ -238,6 +238,43 @@ export interface UpdateDownloadProgress {
   stage: "downloading" | "applying";
 }
 
+export interface BackupSaveEntry {
+  gameId: string;
+  title: string;
+  originalSaveDir: string;
+  portableSaveDir: string | null;
+  fileCount: number;
+  totalBytes: number;
+}
+
+export interface BackupManifest {
+  formatVersion: number;
+  appVersion: string;
+  createdAt: string;
+  gameCount: number;
+  coverCount: number;
+  hasDatabase: boolean;
+  saves: BackupSaveEntry[];
+}
+
+export interface ExportBackupSummary {
+  outputPath: string;
+  gameCount: number;
+  coverCount: number;
+  savesExported: number;
+  savesSkipped: number;
+  totalBytes: number;
+}
+
+export interface ImportBackupSummary {
+  dbRestored: boolean;
+  coversRestored: number;
+  savesRestored: number;
+  savesFallback: number;
+  fallbackDir: string | null;
+  clearedPaths: number;
+}
+
 export type NavSection =
   | "home"
   | "all"
@@ -253,6 +290,7 @@ export type SortOption =
   | "recent"
   | "playtime"
   | "rating"
+  | "releaseDate"
   | "added"
   | "title";
 export type ViewMode = "grid" | "list";

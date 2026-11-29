@@ -1,17 +1,20 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   AppSettings,
+  BackupManifest,
   BatchImportItem,
   BatchImportSummary,
   Collection,
   CoverSyncSummary,
   DailyPlayStat,
   EnrichMetadataSummary,
+  ExportBackupSummary,
   Game,
   GameInput,
   GameStatus,
+  ImportBackupSummary,
   PlaySession,
   RunningGameInfo,
   ScannedGameCandidate,
@@ -118,6 +121,18 @@ export const api = {
     assetName: string;
     installMode: "installer" | "portable";
   }) => invoke<void>("download_and_install_update", params),
+  exportBackupBundle: (params: {
+    destPath: string;
+    includeCovers: boolean;
+    includeSaves: boolean;
+  }) => invoke<ExportBackupSummary>("export_backup_bundle", params),
+  inspectBackupBundle: (zipPath: string) =>
+    invoke<BackupManifest>("inspect_backup_bundle", { zipPath }),
+  importBackupBundle: (params: {
+    zipPath: string;
+    restoreDb: boolean;
+    restoreSaves: boolean;
+  }) => invoke<ImportBackupSummary>("import_backup_bundle", params),
 };
 
 export async function openExternalUrl(url: string) {
@@ -149,6 +164,24 @@ export async function pickFolder(title = "选择文件夹") {
     title,
     directory: true,
     multiple: false,
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickBackupSavePath(defaultFileName: string) {
+  const res = await save({
+    title: "选择备份包保存位置",
+    defaultPath: defaultFileName,
+    filters: [{ name: "GalManager 备份包 (.zip)", extensions: ["zip"] }],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickBackupZipFile() {
+  const res = await open({
+    title: "选择 GalManager 备份包 (.zip)",
+    multiple: false,
+    filters: [{ name: "GalManager 备份包 (.zip)", extensions: ["zip"] }],
   });
   return typeof res === "string" ? res : null;
 }

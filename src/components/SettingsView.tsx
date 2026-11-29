@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowUpCircle,
   BookOpen,
   Check,
@@ -7,6 +10,7 @@ import {
   ExternalLink,
   FolderOpen,
   Globe,
+  HardDrive,
   Home,
   ImageDown,
   Loader2,
@@ -17,17 +21,28 @@ import {
   RotateCcw,
   Shield,
   Sparkles,
+  X,
 } from "lucide-react";
-import { api, openExternalUrl, pickExeFile, pickFolder } from "../api";
+import { EASE_OUT, SPRING_GENTLE } from "../motion";
+import {
+  api,
+  openExternalUrl,
+  pickBackupSavePath,
+  pickBackupZipFile,
+  pickExeFile,
+  pickFolder,
+} from "../api";
 import {
   THEME_PRESETS,
   type AppSettings,
+  type BackupManifest,
   type CloseAction,
   type MetadataSource,
   type StartupPage,
   type ThemeId,
   type UpdateInfo,
 } from "../types";
+import { BackupImportModal } from "./BackupImportModal";
 import { RippleButton } from "./RippleButton";
 
 interface SettingsViewProps {
@@ -88,6 +103,15 @@ export function SettingsView({
     settings.closeAction || "ask"
   );
   const [migratingDir, setMigratingDir] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportIncludeSaves, setExportIncludeSaves] = useState(true);
+  const [exportIncludeCovers, setExportIncludeCovers] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
+  const [inspectingBackup, setInspectingBackup] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{
+    zipPath: string;
+    manifest: BackupManifest;
+  } | null>(null);
   const pathSaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -184,6 +208,50 @@ export function SettingsView({
       await api.openFolder(settings.dataDir);
     } catch (err) {
       onNotify(`打开数据目录失败: ${String(err)}`, true);
+    }
+  }
+
+  async function handleConfirmExportBackup() {
+    if (exportingBackup) return;
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+    const dest = await pickBackupSavePath(`GalManager_Backup_${stamp}.zip`);
+    if (!dest) return;
+    setExportModalOpen(false);
+    setExportingBackup(true);
+    try {
+      const summary = await api.exportBackupBundle({
+        destPath: dest,
+        includeCovers: exportIncludeCovers,
+        includeSaves: exportIncludeSaves,
+      });
+      const sizeText =
+        summary.totalBytes < 1024 * 1024
+          ? `${(summary.totalBytes / 1024).toFixed(1)} KB`
+          : `${(summary.totalBytes / (1024 * 1024)).toFixed(2)} MB`;
+      const parts = [`${summary.gameCount} 部游戏记录`];
+      if (exportIncludeSaves) parts.push(`${summary.savesExported} 份存档`);
+      if (exportIncludeCovers) parts.push(`${summary.coverCount} 张封面`);
+      onNotify(`备份导出成功（${parts.join("、")}，共 ${sizeText}）`);
+    } catch (err) {
+      onNotify(`导出备份失败: ${String(err)}`, true);
+    } finally {
+      setExportingBackup(false);
+    }
+  }
+
+  async function handlePickImportBackup() {
+    if (inspectingBackup) return;
+    const picked = await pickBackupZipFile();
+    if (!picked) return;
+    setInspectingBackup(true);
+    try {
+      const manifest = await api.inspectBackupBundle(picked);
+      setPendingImport({ zipPath: picked, manifest });
+    } catch (err) {
+      onNotify(String(err), true);
+    } finally {
+      setInspectingBackup(false);
     }
   }
 
@@ -676,6 +744,45 @@ export function SettingsView({
           <p className="text-[11px] text-zinc-500">
             若目标目录为空，会自动将当前数据库与封面安全复制过去；若目标目录已有旧数据，则直接读取而不覆盖。
           </p>
+
+          <div className="pt-2 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-medium text-zinc-200">
+                一键导出 / 异地导入备份包
+              </div>
+              <div className="text-[11px] text-zinc-500">
+                打包 GalManager 数据、封面与全部已配置路径的游戏存档到单个 .zip，方便存 U 盘异地恢复
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={exportingBackup}
+                onClick={() => setExportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+              >
+                {exportingBackup ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Archive className="h-3.5 w-3.5" />
+                )}
+                {exportingBackup ? "打包导出中..." : "一键导出备份"}
+              </button>
+              <button
+                type="button"
+                disabled={inspectingBackup}
+                onClick={handlePickImportBackup}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+              >
+                {inspectingBackup ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ArchiveRestore className="h-3.5 w-3.5" />
+                )}
+                {inspectingBackup ? "解析中..." : "一键导入恢复"}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* 软件版本与联网更新 */}
@@ -746,6 +853,152 @@ export function SettingsView({
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {exportModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: EASE_OUT }}
+            onClick={() => setExportModalOpen(false)}
+            className="fixed inset-0 z-[125] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              transition={SPRING_GENTLE}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl shadow-black/80"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+                    <Archive className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-zinc-100">
+                      导出迁移备份包
+                    </h3>
+                    <p className="text-xs text-zinc-500">
+                      选择要打包进 .zip 备份文件的内容
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExportModalOpen(false)}
+                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                <div className="flex items-start gap-3 rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3.5">
+                  <input
+                    type="checkbox"
+                    checked
+                    disabled
+                    className="mt-0.5 h-4 w-4 accent-fuchsia-500"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                      <Database className="h-4 w-4 text-emerald-400" />
+                      GalManager 数据库
+                      <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-400">
+                        必选
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      包含游戏库元数据、游玩时长统计、收藏夹、个人评分与笔记。
+                    </p>
+                  </div>
+                </div>
+
+                <label
+                  className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                    exportIncludeSaves
+                      ? "border-fuchsia-500/50 bg-fuchsia-500/10"
+                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={exportIncludeSaves}
+                    onChange={(e) => setExportIncludeSaves(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-fuchsia-500 cursor-pointer"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                      <HardDrive className="h-4 w-4 text-indigo-400" />
+                      游戏存档
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      打包全部已配置存档路径的游戏存档，异地导入时自动归位。
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                    exportIncludeCovers
+                      ? "border-fuchsia-500/50 bg-fuchsia-500/10"
+                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={exportIncludeCovers}
+                    onChange={(e) => setExportIncludeCovers(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-fuchsia-500 cursor-pointer"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                      <ImageDown className="h-4 w-4 text-fuchsia-400" />
+                      本地封面缓存
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      默认不勾选以大幅减小备份体积；异地导入后软件会自动联网补全缺失封面（如新电脑无网络或有大量自定义本地封面可勾选）。
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              <div className="mt-6 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setExportModalOpen(false)}
+                  className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmExportBackup}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-5 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  选择位置并导出
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pendingImport && (
+          <BackupImportModal
+            zipPath={pendingImport.zipPath}
+            manifest={pendingImport.manifest}
+            onImported={onDataDirChanged}
+            onClose={() => setPendingImport(null)}
+            onNotify={onNotify}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
