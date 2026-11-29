@@ -70,12 +70,15 @@ GalManager/
 
 ## 3. 便携数据存储与数据库结构
 
-### 3.1 便携目录解析规则
-位于 `src-tauri/src/lib.rs` 的 `resolve_portable_data_dir()`：
+### 3.1 智能数据目录解析规则
+位于 `src-tauri/src/lib.rs` 的 `resolve_portable_data_dir()` 与 `should_use_appdata_dir()`：
 - **开发模式** (`#[cfg(debug_assertions)]`)：`<项目根目录>/data/`
-- **打包发布后** (`#[cfg(not(debug_assertions))]`)：`<GalManager.exe 所在目录>/data/`
+- **打包发布后** (`#[cfg(not(debug_assertions))]`)：
+  1. 若 `exe` 同级**已存在 `data/` 文件夹** → 优先沿用同级 `data/`（老用户无缝兼容）；
+  2. 若 `exe` 同级存在 `uninstall.exe`（NSIS 安装版）、或位于 `Desktop` / `Downloads` / `Program Files` / `AppData\Local`、或当前目录不可写 → 自动使用 `%APPDATA%\GalManager\data\`；
+  3. 其他独立文件夹（如 `D:\GalManager\`）→ 使用 `<GalManager.exe 所在目录>/data/`（绿色便携模式）。
 
-> 应用**不会**在 `%APPDATA%` 写入业务数据。整包搬迁只需拷走软件目录（或 `data/` 目录）即可。窗口位置和尺寸同样持久化在 `data/window-state.json` 中。
+> 窗口位置和尺寸同样持久化在对应数据目录的 `window-state.json` 中；便携模式下整包搬迁只需拷走软件目录（或 `data/` 目录）即可。
 
 ### 3.2 封面相对路径策略
 位于 `src-tauri/src/db.rs`：

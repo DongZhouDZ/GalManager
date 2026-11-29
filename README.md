@@ -2,7 +2,7 @@
 
 ![AI-Assisted Vibe Coded](https://img.shields.io/badge/AI--Assisted-Vibe%20Coded%20%E2%9C%A8-8A2BE2?style=flat-square)
 
-一款轻量、高颜值、纯本地绿色便携的 Windows Galgame / 视觉小说游戏管理器，基于 **Tauri 2 + Rust + React 19 + TypeScript + Tailwind CSS v4** 构建。
+一款轻量、高颜值、纯本地的 Windows Galgame / 视觉小说游戏管理器，基于 **Tauri 2 + Rust + React 19 + TypeScript + Tailwind CSS v4** 构建，同时提供**中文安装版**与**绿色便携版**。
 
 > [!NOTE]
 > **关于本项目**：这是一个 **Vibe Coding（AI 辅助开发）** 项目，核心代码由作者主导需求设计与交互体验、与 AI 协作编写完成。虽然日常使用已基本稳定，但仍建议定期备份 `data/galmanager.db` 数据库文件。欢迎随时反馈问题或贡献代码！
@@ -28,7 +28,7 @@
 
 ## 核心特性
 
-- **绿色便携、零残留**：单文件 `.exe`（约 8 MB），内置 SQLite 数据库，全部数据、封面与窗口位置状态均自动保存在程序同级的 `data/` 目录中，不写入系统注册表或 `%APPDATA%`，拷贝文件夹即可整库迁移。
+- **轻量本地、智能存储**：内置 SQLite 数据库，零外部依赖；独立文件夹内运行自动开启**绿色便携模式**（数据、封面与窗口状态存于同级 `data/` 目录，拷贝文件夹即可迁移），安装版或直接置于桌面/下载目录运行时则自动存于 `%APPDATA%\GalManager\data\`，避免污染桌面与权限冲突。
 - **一键扫盘与批量导入**：支持智能扫描本地游戏文件夹（自动过滤卸载/配置等无关程序）及扫描本地 **Steam** 游戏库，一键批量去重入库。
 - **元数据与封面刮削**：支持从 **VNDB**（优先）与 **Bangumi** 自动搜索并刮削游戏标题、社团、发售日、简介、标签与封面图，支持批量补全元数据与后台自动补全缺失封面（Steam 游戏支持官方竖版封面兜底）。
 - **一站式启动与时长统计**：
@@ -36,9 +36,9 @@
   - 支持联动 **Magpie** 缩放工具自动拉起。
   - 后台进程监控自动记录每次游玩时段与总时长，支持主动停止游戏及手动补录游玩记录。
 - **多视图与个性化管理**：
-  - 主页沉浸式 Hero 展示、今日/本周/本月游玩速览、随机抽签选游戏。
+  - 主页沉浸式 Hero 展示、今日/本周/本月/生涯游玩速览、随机抽签选游戏。
   - 海报墙 / 列表双视图、3D 倾斜卡片动效、自定义收藏夹与拖拽排序、多选批量操作、NSFW 封面模糊快捷开关。
-  - 周/月/年游玩统计柱状图、作品排行与 26 周每日热力图。
+  - 日/周/月/年/生涯游玩统计柱状图、作品排行与近半年每日热力图。
   - 内置 4 套全局即时切换主题（Slate / Sakura / Forest / Midnight）。
 
 ## 快速使用（普通用户）
@@ -66,11 +66,14 @@ npm install
 # 启动开发模式（前端热更新 + Rust 后端自动编译）
 npm run tauri dev
 
-# 编译绿色单文件 Release 可执行程序
+# 仅编译绿色单文件 Release 可执行程序
 npm run tauri build -- --no-bundle
+
+# 同时编译绿色单文件与中文 NSIS 安装包
+npm run tauri build
 ```
 
-编译产物位于 `src-tauri/target/release/GalManager.exe`。
+编译产物位于 `src-tauri/target/release/GalManager.exe` 与 `src-tauri/target/release/bundle/nsis/`。
 
 ## 项目架构
 
