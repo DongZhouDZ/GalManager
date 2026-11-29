@@ -7,6 +7,25 @@
 > [!NOTE]
 > **关于本项目**：这是一个 **Vibe Coding（AI 辅助开发）** 项目，核心代码由作者主导需求设计与交互体验、与 AI 协作编写完成。虽然日常使用已基本稳定，但仍建议定期备份 `data/galmanager.db` 数据库文件。欢迎随时反馈问题或贡献代码！
 
+![GalManager 主页](./docs/screenshots/home-dark.jpg)
+
+## 界面预览
+
+| Sakura 浅色主题 | 全部游戏海报墙 |
+| :---: | :---: |
+| ![Sakura 浅色主题](./docs/screenshots/home-sakura.jpg) | ![全部游戏海报墙](./docs/screenshots/library-grid.jpg) |
+
+| 游戏详情页 | 生涯统计与作品排行 |
+| :---: | :---: |
+| ![游戏详情页](./docs/screenshots/game-detail.jpg) | ![生涯统计与作品排行](./docs/screenshots/stats-overview.jpg) |
+
+<details>
+<summary>展开查看：近半年每日游玩热力图与总览</summary>
+
+![近半年每日游玩热力图](./docs/screenshots/stats-heatmap.png)
+
+</details>
+
 ## 核心特性
 
 - **绿色便携、零残留**：单文件 `.exe`（约 8 MB），内置 SQLite 数据库，全部数据、封面与窗口位置状态均自动保存在程序同级的 `data/` 目录中，不写入系统注册表或 `%APPDATA%`，拷贝文件夹即可整库迁移。
