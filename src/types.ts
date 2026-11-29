@@ -208,6 +208,27 @@ export interface EnrichMetadataSummary {
   failed: number;
 }
 
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  releaseUrl: string;
+  publishedAt: string;
+  installMode: "installer" | "portable";
+  downloadUrl: string | null;
+  assetName: string | null;
+  assetSize: number | null;
+}
+
+export interface UpdateDownloadProgress {
+  downloaded: number;
+  total: number | null;
+  percent: number;
+  stage: "downloading" | "applying";
+}
+
 export type NavSection =
   | "home"
   | "all"

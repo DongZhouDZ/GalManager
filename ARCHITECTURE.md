@@ -42,6 +42,7 @@ GalManager/
 │       ├── BatchImportModal.tsx    # 本地文件夹扫描 & Steam 库扫描批量导入弹窗
 │       ├── AddToCollectionModal.tsx# 快速将游戏加入/移出收藏夹弹窗
 │       ├── OnboardingModal.tsx     # 首次启动新手引导弹窗
+│       ├── UpdateModal.tsx         # 联网检查更新弹窗（版本对比、更新日志、进度条直下与自动升级）
 │       ├── GameContextMenu.tsx     # 暗黑毛玻璃自定义右键菜单（支持单选与批量操作、边缘防裁切）
 │       ├── StatsView.tsx           # 周/月/年交互式柱状图、单列作品排行、26 周每日热力图、全库总览
 │       ├── SettingsView.tsx        # 主题配色卡、启动默认页、LE/Magpie 路径、自动补全封面开关
@@ -61,7 +62,8 @@ GalManager/
 │       ├── db.rs                   # SQLite 建表、增量迁移、CRUD、相对路径封面归一化/解析
 │       ├── launcher.rs             # 游戏启动（直启/LE/Steam）、Magpie 联动、进程监控计时与停止
 │       ├── scanner.rs              # 本地目录智能扫盘（黑名单过滤）与 Steam 已安装游戏扫描
-│       └── scraper.rs              # VNDB API v2、Bangumi API v0 刮削、按 ID 精准拉取封面与下载缓存
+│       ├── scraper.rs              # VNDB API v2、Bangumi API v0 刮削、按 ID 精准拉取封面与下载缓存
+│       └── updater.rs              # GitHub Releases 联网检查更新、进度条直下、NSIS/便携版自动更新
 ├── README.md                       # 项目简介与使用说明
 └── ARCHITECTURE.md                 # 本文档
 ```
@@ -120,11 +122,13 @@ GalManager/
 | 启动与停止 | `launch_game` / `stop_game` / `get_running_games` | 启动（含 LE/Magpie/Steam）、精准结束进程、查询运行态 |
 | 刮削与封面 | `scrape_metadata` / `download_cover_image` / `set_local_cover` / `refetch_game_cover` / `sync_missing_covers` / `enrich_games_metadata` | VNDB/Bangumi 搜索、封面下载归档、缺失封面补全与批量元数据补全 |
 | 系统与设置 | `get_settings` / `save_settings` / `open_folder` / `change_data_dir` | 读写配置、调用 Windows `explorer` 打开目录、自定义数据目录热切换与迁移 |
+| 联网更新 | `get_app_version` / `check_for_updates` / `download_and_install_update` | 获取版本与运行模式、请求 GitHub Releases、软件内进度条下载并自动安装/替换 |
 
 ### 4.2 后端主动推送事件（Tauri Events）
 - **`game-session-ended`**（`launcher.rs` → `App.tsx`）：游戏进程退出后推送 `{ gameId, durationSeconds, totalPlayTimeSeconds }`，前端刷新游戏库与统计并弹出 Toast。
 - **`cover-updated`**（`lib.rs` → `App.tsx`）：后台每补完一张缺失封面即推送 `{ gameId, coverPath, current, total }`，前端实时替换对应卡片封面。
 - **`game-metadata-updated`**（`lib.rs::enrich_games_metadata` → `App.tsx`）：批量补全元数据或 Steam 官方竖版封面时，逐条推送 `{ game, current, total }` 供前端实时更新进度与卡片信息。
+- **`update-download-progress`**（`updater.rs` → `UpdateModal.tsx`）：软件内下载更新包时实时推送 `{ downloaded, total, percent, stage }` 驱动进度条与状态提示。
 
 ---
 

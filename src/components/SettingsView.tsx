@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowUpCircle,
   BookOpen,
   Check,
   Database,
+  ExternalLink,
   FolderOpen,
   Globe,
   Home,
@@ -10,18 +12,20 @@ import {
   Loader2,
   Maximize2,
   Palette,
+  RefreshCw,
   RotateCcw,
   Save,
   Shield,
   Sparkles,
 } from "lucide-react";
-import { api, pickExeFile, pickFolder } from "../api";
+import { api, openExternalUrl, pickExeFile, pickFolder } from "../api";
 import {
   THEME_PRESETS,
   type AppSettings,
   type MetadataSource,
   type StartupPage,
   type ThemeId,
+  type UpdateInfo,
 } from "../types";
 import { RippleButton } from "./RippleButton";
 
@@ -39,6 +43,12 @@ interface SettingsViewProps {
   onOpenOnboarding: () => void;
   onDataDirChanged: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  appVersion: string;
+  installMode: "installer" | "portable";
+  checkingUpdate: boolean;
+  availableUpdate: UpdateInfo | null;
+  onCheckUpdates: () => void;
+  onOpenUpdateModal: () => void;
 }
 
 export function SettingsView({
@@ -52,6 +62,12 @@ export function SettingsView({
   onOpenOnboarding,
   onDataDirChanged,
   onNotify,
+  appVersion,
+  installMode,
+  checkingUpdate,
+  availableUpdate,
+  onCheckUpdates,
+  onOpenUpdateModal,
 }: SettingsViewProps) {
   const [lePath, setLePath] = useState(settings.lePath);
   const [magpiePath, setMagpiePath] = useState(settings.magpiePath);
@@ -553,6 +569,74 @@ export function SettingsView({
           <p className="text-[11px] text-zinc-500">
             若目标目录为空，会自动将当前数据库与封面安全复制过去；若目标目录已有旧数据，则直接读取而不覆盖。
           </p>
+        </div>
+
+        {/* 软件版本与联网更新 */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300">
+                <ArrowUpCircle className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-zinc-100">
+                    版本与联网更新
+                  </h3>
+                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                    v{appVersion || "0.1.0"}
+                  </span>
+                  <span className="rounded-md bg-indigo-500/15 px-2 py-0.5 text-[11px] text-indigo-300">
+                    {installMode === "installer" ? "安装版" : "绿色便携版"}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  {availableUpdate?.hasUpdate
+                    ? `检测到新版本 v${availableUpdate.latestVersion}，支持软件内下载并无损升级`
+                    : "自动连接 GitHub Releases 检查最新版本，更新不影响本地数据"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {availableUpdate?.hasUpdate && (
+                <RippleButton
+                  type="button"
+                  onClick={onOpenUpdateModal}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white shadow-md shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+                >
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    查看 v{availableUpdate.latestVersion}
+                  </span>
+                </RippleButton>
+              )}
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={onCheckUpdates}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin text-fuchsia-400" : ""}`}
+                />
+                {checkingUpdate ? "检查中..." : "检查更新"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  openExternalUrl("https://github.com/DongZhouDZ/GalManager").catch(
+                    (e) => onNotify(`打开链接失败：${String(e)}`, true)
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                title="访问 GitHub 仓库主页"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                GitHub
+              </button>
+            </div>
+          </div>
         </div>
 
         <div>

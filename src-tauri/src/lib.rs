@@ -3,6 +3,7 @@ mod launcher;
 mod models;
 mod scanner;
 mod scraper;
+mod updater;
 
 use db::Database;
 use launcher::RunningMap;
@@ -1101,6 +1102,29 @@ async fn enrich_games_metadata(
     })
 }
 
+#[tauri::command]
+fn get_app_version() -> (String, String) {
+    (
+        updater::current_version(),
+        updater::detect_install_mode().to_string(),
+    )
+}
+
+#[tauri::command]
+async fn check_for_updates() -> Result<updater::UpdateInfo, String> {
+    updater::check_for_updates().await
+}
+
+#[tauri::command]
+async fn download_and_install_update(
+    app: AppHandle,
+    download_url: String,
+    asset_name: String,
+    install_mode: String,
+) -> Result<(), String> {
+    updater::download_and_install_update(app, download_url, asset_name, install_mode).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1155,6 +1179,9 @@ pub fn run() {
             scan_steam_games,
             batch_import_games,
             enrich_games_metadata,
+            get_app_version,
+            check_for_updates,
+            download_and_install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

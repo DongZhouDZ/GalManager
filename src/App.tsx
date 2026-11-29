@@ -37,6 +37,7 @@ import { RippleButton } from "./components/RippleButton";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
 import { StatsView } from "./components/StatsView";
+import { UpdateModal } from "./components/UpdateModal";
 import {
   EASE_OUT,
   PAGE_TRANSITION,
@@ -59,6 +60,7 @@ import {
   type SortOption,
   type StatsPeriodMode,
   type ThemeId,
+  type UpdateInfo,
   type ViewMode,
 } from "./types";
 import "./App.css";
@@ -136,6 +138,55 @@ function App() {
   const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
     loadReducedMotion()
   );
+  const [appVersion, setAppVersion] = useState("0.1.0");
+  const [installMode, setInstallMode] = useState<"installer" | "portable">(
+    "portable"
+  );
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(
+    null
+  );
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+
+  async function handleCheckUpdates(silent = false) {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const info = await api.checkForUpdates();
+      setAppVersion(info.currentVersion);
+      setInstallMode(info.installMode);
+      setAvailableUpdate(info);
+      if (info.hasUpdate) {
+        if (!silent) {
+          setUpdateModalOpen(true);
+        }
+      } else if (!silent) {
+        notify(`当前已是最新版本 (v${info.currentVersion})`);
+      }
+    } catch (e) {
+      if (!silent) {
+        notify(`检查更新失败：${String(e)}`, true);
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
+  useEffect(() => {
+    api
+      .getAppVersion()
+      .then(([ver, mode]) => {
+        setAppVersion(ver);
+        setInstallMode(mode);
+      })
+      .catch(() => {});
+
+    const timer = window.setTimeout(() => {
+      handleCheckUpdates(true);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function scheduleToastDismiss(id: number, delayMs = 4000) {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1025,6 +1076,8 @@ function App() {
           onToggleNsfwBlur={handleToggleNsfwBlur}
           onSelectGame={(id) => setSelectedGameId(id)}
           onStopGame={handleStopGame}
+          availableUpdate={availableUpdate}
+          onOpenUpdateModal={() => setUpdateModalOpen(true)}
         />
 
         <main className="relative flex flex-1 flex-col overflow-hidden bg-zinc-950">
@@ -1109,6 +1162,12 @@ function App() {
                   onOpenOnboarding={() => setOnboardingOpen(true)}
                   onDataDirChanged={refreshAll}
                   onNotify={notify}
+                  appVersion={appVersion}
+                  installMode={installMode}
+                  checkingUpdate={checkingUpdate}
+                  availableUpdate={availableUpdate}
+                  onCheckUpdates={() => handleCheckUpdates(false)}
+                  onOpenUpdateModal={() => setUpdateModalOpen(true)}
                 />
               ) : (
                 isLibraryNav && (
@@ -1538,6 +1597,16 @@ function App() {
               nsfwBlur={settings.nsfwBlur}
               onClose={() => setAddToCollectionOpen(false)}
               onConfirmAdd={handleConfirmAddToActiveCollection}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {updateModalOpen && availableUpdate && (
+            <UpdateModal
+              updateInfo={availableUpdate}
+              onClose={() => setUpdateModalOpen(false)}
+              onNotify={notify}
             />
           )}
         </AnimatePresence>

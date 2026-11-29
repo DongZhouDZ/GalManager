@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowUpCircle,
   BarChart3,
   BookMarked,
   CheckCircle2,
@@ -20,7 +21,13 @@ import {
 } from "lucide-react";
 import appLogo from "../assets/logo.png";
 import { EASE_OUT, formatElapsedHMS } from "../motion";
-import type { Collection, Game, NavSection, RunningGameInfo } from "../types";
+import type {
+  Collection,
+  Game,
+  NavSection,
+  RunningGameInfo,
+  UpdateInfo,
+} from "../types";
 import { RippleButton, useRipple } from "./RippleButton";
 
 interface SidebarProps {
@@ -38,6 +45,8 @@ interface SidebarProps {
   onToggleNsfwBlur: () => void;
   onSelectGame: (gameId: string) => void;
   onStopGame: (gameId: string) => void;
+  availableUpdate?: UpdateInfo | null;
+  onOpenUpdateModal?: () => void;
 }
 
 const NAV_ACTIVE_CLS =
@@ -140,6 +149,8 @@ export function Sidebar({
   onToggleNsfwBlur,
   onSelectGame,
   onStopGame,
+  availableUpdate,
+  onOpenUpdateModal,
 }: SidebarProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -382,8 +393,33 @@ export function Sidebar({
         </AnimatePresence>
       </div>
 
-      {/* 底部隐私保护开关 */}
-      <div className="border-t border-zinc-800/80 p-3">
+      {/* 底部：发现新版本提示 + 隐私保护开关 */}
+      <div className="border-t border-zinc-800/80 p-3 space-y-2">
+        <AnimatePresence>
+          {availableUpdate?.hasUpdate && onOpenUpdateModal && (
+            <motion.div
+              initial={{ opacity: 0, y: 6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.97 }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
+            >
+              <RippleButton
+                onClick={onOpenUpdateModal}
+                className="flex w-full items-center justify-between rounded-xl border border-fuchsia-500/35 bg-gradient-to-r from-fuchsia-500/15 to-indigo-500/15 px-3 py-2 text-xs font-medium text-fuchsia-200 shadow-[0_0_16px_-4px_rgba(217,70,239,0.3)] hover:from-fuchsia-500/25 hover:to-indigo-500/25 active:scale-[0.98] transition cursor-pointer"
+                title={`点击查看 v${availableUpdate.latestVersion} 更新详情`}
+              >
+                <span className="relative z-10 flex items-center gap-2">
+                  <ArrowUpCircle className="h-4 w-4 text-fuchsia-400" />
+                  发现新版本
+                </span>
+                <span className="relative z-10 rounded-full bg-fuchsia-500/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-fuchsia-200">
+                  v{availableUpdate.latestVersion}
+                </span>
+              </RippleButton>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <RippleButton
           onClick={onToggleNsfwBlur}
           className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer border active:scale-[0.98] ${

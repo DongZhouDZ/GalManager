@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   AppSettings,
   BatchImportItem,
@@ -15,6 +16,7 @@ import type {
   RunningGameInfo,
   ScannedGameCandidate,
   ScraperResult,
+  UpdateInfo,
 } from "./types";
 
 export const api = {
@@ -105,7 +107,19 @@ export const api = {
       gameIds,
       preferredSource,
     }),
+  getAppVersion: () =>
+    invoke<[string, "installer" | "portable"]>("get_app_version"),
+  checkForUpdates: () => invoke<UpdateInfo>("check_for_updates"),
+  downloadAndInstallUpdate: (params: {
+    downloadUrl: string;
+    assetName: string;
+    installMode: "installer" | "portable";
+  }) => invoke<void>("download_and_install_update", params),
 };
+
+export async function openExternalUrl(url: string) {
+  await openUrl(url);
+}
 
 export async function pickExeFile(title = "选择游戏可执行文件 (.exe)") {
   const res = await open({
