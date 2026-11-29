@@ -1,6 +1,6 @@
 # GalManager
 
-![Vibe Coding](https://img.shields.io/badge/Built%20with-Vibe%20Coding%20%E2%9C%A8-8A2BE2?style=flat-square)
+![AI-Assisted Vibe Coded](https://img.shields.io/badge/AI--Assisted-Vibe%20Coded%20%E2%9C%A8-8A2BE2?style=flat-square)
 
 一款轻量、高颜值、纯本地绿色便携的 Windows Galgame / 视觉小说游戏管理器，基于 **Tauri 2 + Rust + React 19 + TypeScript + Tailwind CSS v4** 构建。
 
