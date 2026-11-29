@@ -76,6 +76,7 @@ export const api = {
     defaultMagpie: boolean;
     nsfwBlur: boolean;
     autoFetchCovers: boolean;
+    preferredSource?: "vndb" | "bangumi";
     theme: string;
     startupPage: string;
   }) => invoke<AppSettings>("save_settings", params),
@@ -89,6 +90,8 @@ export const api = {
   downloadCoverImage: (url: string) =>
     invoke<string>("download_cover_image", { url }),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
+  changeDataDir: (newDir: string) =>
+    invoke<AppSettings>("change_data_dir", { newDir }),
   scanLocalFolder: (rootDir: string) =>
     invoke<ScannedGameCandidate[]>("scan_local_folder", { rootDir }),
   scanSteamGames: () => invoke<ScannedGameCandidate[]>("scan_steam_games"),

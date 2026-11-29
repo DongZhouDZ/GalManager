@@ -10,14 +10,16 @@ import {
   Loader2,
   Maximize2,
   Palette,
+  RotateCcw,
   Save,
   Shield,
   Sparkles,
 } from "lucide-react";
-import { api, pickExeFile } from "../api";
+import { api, pickExeFile, pickFolder } from "../api";
 import {
   THEME_PRESETS,
   type AppSettings,
+  type MetadataSource,
   type StartupPage,
   type ThemeId,
 } from "../types";
@@ -35,6 +37,7 @@ interface SettingsViewProps {
   ) => void;
   onSyncMissingCovers: () => void;
   onOpenOnboarding: () => void;
+  onDataDirChanged: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -47,6 +50,7 @@ export function SettingsView({
   onPreviewTheme,
   onSyncMissingCovers,
   onOpenOnboarding,
+  onDataDirChanged,
   onNotify,
 }: SettingsViewProps) {
   const [lePath, setLePath] = useState(settings.lePath);
@@ -56,11 +60,15 @@ export function SettingsView({
   const [autoFetchCovers, setAutoFetchCovers] = useState(
     settings.autoFetchCovers
   );
+  const [preferredSource, setPreferredSource] = useState<MetadataSource>(
+    settings.preferredSource || "vndb"
+  );
   const [theme, setTheme] = useState<ThemeId>(settings.theme);
   const [startupPage, setStartupPage] = useState<StartupPage>(
     settings.startupPage
   );
   const [saving, setSaving] = useState(false);
+  const [migratingDir, setMigratingDir] = useState(false);
 
   useEffect(() => {
     setLePath(settings.lePath);
@@ -68,6 +76,7 @@ export function SettingsView({
     setDefaultMagpie(settings.defaultMagpie);
     setNsfwBlur(settings.nsfwBlur);
     setAutoFetchCovers(settings.autoFetchCovers);
+    setPreferredSource(settings.preferredSource || "vndb");
     setTheme(settings.theme);
     setStartupPage(settings.startupPage);
   }, [settings]);
@@ -98,6 +107,7 @@ export function SettingsView({
         defaultMagpie,
         nsfwBlur,
         autoFetchCovers,
+        preferredSource,
         theme: nextTheme,
         startupPage,
       });
@@ -116,6 +126,7 @@ export function SettingsView({
         defaultMagpie,
         nsfwBlur,
         autoFetchCovers,
+        preferredSource,
         theme,
         startupPage,
       });
@@ -133,6 +144,36 @@ export function SettingsView({
       await api.openFolder(settings.dataDir);
     } catch (err) {
       onNotify(`打开数据目录失败: ${String(err)}`, true);
+    }
+  }
+
+  async function handleChangeDataDir() {
+    const picked = await pickFolder("选择新的数据存储文件夹（用于存放数据库与封面缓存）");
+    if (!picked) return;
+    setMigratingDir(true);
+    try {
+      const updated = await api.changeDataDir(picked);
+      onSettingsUpdated(updated);
+      await onDataDirChanged();
+      onNotify("数据目录已切换并生效（原有数据已安全迁移，无需重启）");
+    } catch (err) {
+      onNotify(`更改数据目录失败: ${String(err)}`, true);
+    } finally {
+      setMigratingDir(false);
+    }
+  }
+
+  async function handleResetDefaultDataDir() {
+    setMigratingDir(true);
+    try {
+      const updated = await api.changeDataDir("");
+      onSettingsUpdated(updated);
+      await onDataDirChanged();
+      onNotify("已恢复默认数据目录位置");
+    } catch (err) {
+      onNotify(String(err), true);
+    } finally {
+      setMigratingDir(false);
     }
   }
 
@@ -361,17 +402,17 @@ export function SettingsView({
           </label>
         </div>
 
-        {/* 自动封面补全（优先 VNDB） */}
+        {/* 自动封面补全与优先数据源 */}
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <ImageDown className="h-5 w-5 text-indigo-400" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">
-                  自动补全缺失封面（优先 VNDB）
+                  自动补全缺失封面与优先数据源
                 </h3>
                 <p className="text-xs text-zinc-500">
-                  启动时自动检测本地缺失或未缓存的封面，优先通过 VNDB（其次 Bangumi）下载到 data/covers/
+                  启动时自动检测本地缺失的封面，并按下方所选数据源拉取缓存到本地
                 </p>
               </div>
             </div>
@@ -381,6 +422,41 @@ export function SettingsView({
               onChange={(e) => setAutoFetchCovers(e.target.checked)}
               className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
             />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
+            <div>
+              <div className="text-xs font-medium text-zinc-200">
+                优先数据源
+              </div>
+              <div className="text-[11px] text-zinc-500">
+                优先使用所选数据源，未找到时自动尝试另一数据源
+              </div>
+            </div>
+            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+              {(
+                [
+                  { id: "vndb", label: "VNDB 优先" },
+                  { id: "bangumi", label: "Bangumi 优先" },
+                ] as const
+              ).map((opt) => {
+                const active = preferredSource === opt.id;
+                return (
+                  <RippleButton
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPreferredSource(opt.id)}
+                    className={`rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                      active
+                        ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
+                        : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                    }`}
+                  >
+                    <span className="relative z-10">{opt.label}</span>
+                  </RippleButton>
+                );
+              })}
+            </div>
           </div>
 
           <button
@@ -433,18 +509,50 @@ export function SettingsView({
               </p>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-950/80 px-3.5 py-2.5">
-            <code className="truncate text-xs text-zinc-400">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-zinc-950/80 px-3.5 py-2.5">
+            <code
+              className="min-w-0 flex-1 truncate text-xs text-zinc-400"
+              title={settings.dataDir}
+            >
               {settings.dataDir}
             </code>
-            <button
-              onClick={handleOpenDataDir}
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              打开目录
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={migratingDir}
+                onClick={handleChangeDataDir}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/15 px-3 py-1.5 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+              >
+                {migratingDir ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FolderOpen className="h-3.5 w-3.5" />
+                )}
+                {migratingDir ? "迁移中..." : "更改位置"}
+              </button>
+              <button
+                type="button"
+                disabled={migratingDir}
+                onClick={handleResetDefaultDataDir}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition disabled:opacity-50 cursor-pointer"
+                title="恢复到软件默认 data 目录"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                默认
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenDataDir}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                打开目录
+              </button>
+            </div>
           </div>
+          <p className="text-[11px] text-zinc-500">
+            若目标目录为空，会自动将当前数据库与封面安全复制过去；若目标目录已有旧数据，则直接读取而不覆盖。
+          </p>
         </div>
 
         <div>

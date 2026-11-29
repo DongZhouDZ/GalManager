@@ -366,7 +366,7 @@ export function GameContextMenu({
           >
             <span className="flex items-center gap-2">
               <RefreshCw className="h-3.5 w-3.5 text-zinc-400" />
-              从 VNDB 重新拉取封面
+              重新拉取在线封面
             </span>
           </button>
         </>

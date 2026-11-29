@@ -2,6 +2,7 @@ export type GameStatus = "none" | "unplayed" | "playing" | "completed" | "shelve
 export type LaunchType = "local" | "steam";
 export type ThemeId = "slate" | "sakura" | "forest" | "midnight";
 export type StartupPage = "home" | "all";
+export type MetadataSource = "vndb" | "bangumi";
 
 export const THEME_PRESETS: {
   id: ThemeId;
@@ -114,6 +115,7 @@ export interface AppSettings {
   defaultMagpie: boolean;
   nsfwBlur: boolean;
   autoFetchCovers: boolean;
+  preferredSource: MetadataSource;
   theme: ThemeId;
   startupPage: StartupPage;
   dataDir: string;

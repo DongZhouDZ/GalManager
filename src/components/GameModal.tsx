@@ -30,6 +30,7 @@ import { CustomSelect } from "./CustomSelect";
 
 interface GameModalProps {
   initialGame?: Game | null;
+  defaultSource?: "vndb" | "bangumi";
   onClose: () => void;
   onSaved: (game: Game) => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -37,6 +38,7 @@ interface GameModalProps {
 
 export function GameModal({
   initialGame,
+  defaultSource = "vndb",
   onClose,
   onSaved,
   onNotify,
@@ -76,9 +78,9 @@ export function GameModal({
   const [nsfw, setNsfw] = useState(initialGame?.nsfw ?? false);
   const notes = initialGame?.notes ?? "";
 
-  // 刮削器状态（默认优先 VNDB）
+  // 刮削器状态（默认遵循全局优先数据源，默认 VNDB）
   const [scraperSource, setScraperSource] = useState<"vndb" | "bangumi">(
-    "vndb"
+    defaultSource
   );
   const [scraperQuery, setScraperQuery] = useState(initialGame?.title ?? "");
   const [scraping, setScraping] = useState(false);

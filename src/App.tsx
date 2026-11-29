@@ -97,8 +97,9 @@ function App() {
     lePath: "",
     magpiePath: "",
     defaultMagpie: false,
-    nsfwBlur: true,
+    nsfwBlur: false,
     autoFetchCovers: true,
+    preferredSource: "vndb",
     theme: "slate",
     startupPage: "home",
     dataDir: "",
@@ -555,6 +556,7 @@ function App() {
         defaultMagpie: settings.defaultMagpie,
         nsfwBlur: next,
         autoFetchCovers: settings.autoFetchCovers,
+        preferredSource: settings.preferredSource,
         theme: settings.theme,
         startupPage: settings.startupPage,
       });
@@ -601,6 +603,7 @@ function App() {
         defaultMagpie: settings.defaultMagpie,
         nsfwBlur: settings.nsfwBlur,
         autoFetchCovers: settings.autoFetchCovers,
+        preferredSource: settings.preferredSource,
         theme: nextTheme,
         startupPage: settings.startupPage,
       });
@@ -808,7 +811,9 @@ function App() {
   }
 
   async function handleRefetchCover(game: Game) {
-    notify(`正在从 VNDB 重新拉取「${game.title}」封面...`);
+    const srcLabel =
+      settings.preferredSource === "bangumi" ? "Bangumi" : "VNDB";
+    notify(`正在从 ${srcLabel} 重新拉取「${game.title}」封面...`);
     try {
       const updated = await api.refetchGameCover(game.id);
       handleGameUpdated(updated);
@@ -1102,6 +1107,7 @@ function App() {
                   }}
                   onSyncMissingCovers={() => runCoverSync(false)}
                   onOpenOnboarding={() => setOnboardingOpen(true)}
+                  onDataDirChanged={refreshAll}
                   onNotify={notify}
                 />
               ) : (
@@ -1541,6 +1547,7 @@ function App() {
             <BatchImportModal
               existingGames={games}
               defaultMagpie={settings.defaultMagpie}
+              defaultSource={settings.preferredSource}
               onClose={() => setBatchImportOpen(false)}
               onImported={handleBatchImported}
               onNotify={notify}
@@ -1552,6 +1559,7 @@ function App() {
           {modalOpen && (
             <GameModal
               initialGame={editingGame}
+              defaultSource={settings.preferredSource}
               onClose={() => {
                 setModalOpen(false);
                 setEditingGame(null);

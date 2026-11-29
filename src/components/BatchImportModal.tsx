@@ -33,6 +33,7 @@ import { RippleButton } from "./RippleButton";
 interface BatchImportModalProps {
   existingGames: Game[];
   defaultMagpie: boolean;
+  defaultSource?: "vndb" | "bangumi";
   onClose: () => void;
   onImported: (imported: Game[], skipped: number) => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -156,6 +157,7 @@ function findDuplicateInLibrary(
 export function BatchImportModal({
   existingGames,
   defaultMagpie,
+  defaultSource = "vndb",
   onClose,
   onImported,
   onNotify,
@@ -177,7 +179,7 @@ export function BatchImportModal({
   const [useLe, setUseLe] = useState(false);
   const [useMagpie, setUseMagpie] = useState(defaultMagpie);
   const [preferredSource, setPreferredSource] = useState<"vndb" | "bangumi">(
-    "vndb"
+    defaultSource
   );
 
   // 第二步：匹配预览 & 选名选封面 & 查重状态

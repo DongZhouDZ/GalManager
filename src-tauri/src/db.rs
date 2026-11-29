@@ -2,25 +2,42 @@ use crate::models::{AppSettings, Collection, DailyPlayStat, Game, GameInput, Pla
 use chrono::Utc;
 use rusqlite::{params, Connection, Result};
 use std::path::{Path, PathBuf};
+use std::sync::RwLock;
 use uuid::Uuid;
 
 pub struct Database {
-    pub db_path: PathBuf,
-    pub data_dir: PathBuf,
+    data_dir: RwLock<PathBuf>,
 }
 
 impl Database {
     pub fn new(data_dir: PathBuf) -> Result<Self> {
         std::fs::create_dir_all(&data_dir).ok();
         std::fs::create_dir_all(data_dir.join("covers")).ok();
-        let db_path = data_dir.join("galmanager.db");
-        let db = Self { db_path, data_dir };
+        let db = Self {
+            data_dir: RwLock::new(data_dir),
+        };
         db.init()?;
         Ok(db)
     }
 
+    pub fn current_data_dir(&self) -> PathBuf {
+        self.data_dir.read().unwrap().clone()
+    }
+
+    pub fn switch_data_dir(&self, new_dir: PathBuf) -> Result<()> {
+        std::fs::create_dir_all(&new_dir).ok();
+        std::fs::create_dir_all(new_dir.join("covers")).ok();
+        {
+            let mut guard = self.data_dir.write().unwrap();
+            *guard = new_dir;
+        }
+        self.init()?;
+        Ok(())
+    }
+
     pub fn connect(&self) -> Result<Connection> {
-        Connection::open(&self.db_path)
+        let db_path = self.current_data_dir().join("galmanager.db");
+        Connection::open(db_path)
     }
 
     fn init(&self) -> Result<()> {
@@ -103,7 +120,7 @@ impl Database {
     }
 
     pub fn covers_dir(&self) -> PathBuf {
-        self.data_dir.join("covers")
+        self.current_data_dir().join("covers")
     }
 
     /// 将相对路径（如 covers/xxx.jpg）解析为当前软件 data 目录下的绝对路径供前端渲染
@@ -119,7 +136,10 @@ impl Database {
         if p.is_absolute() {
             raw
         } else {
-            self.data_dir.join(p).to_string_lossy().to_string()
+            self.current_data_dir()
+                .join(p)
+                .to_string_lossy()
+                .to_string()
         }
     }
 
@@ -133,7 +153,8 @@ impl Database {
             return raw.to_string();
         }
         let p = Path::new(raw);
-        if let Ok(rel) = p.strip_prefix(&self.data_dir) {
+        let cur_dir = self.current_data_dir();
+        if let Ok(rel) = p.strip_prefix(&cur_dir) {
             return rel.to_string_lossy().replace('\\', "/");
         }
         raw.to_string()
@@ -682,10 +703,13 @@ impl Database {
             .unwrap_or(false);
         let nsfw_blur = get_val("nsfw_blur")
             .map(|v| v == "true")
-            .unwrap_or(true);
+            .unwrap_or(false);
         let auto_fetch_covers = get_val("auto_fetch_covers")
             .map(|v| v == "true")
             .unwrap_or(true);
+        let preferred_source = get_val("preferred_source")
+            .filter(|s| matches!(s.as_str(), "vndb" | "bangumi"))
+            .unwrap_or_else(|| "vndb".to_string());
         let theme = get_val("theme")
             .filter(|s| matches!(s.as_str(), "slate" | "sakura" | "forest" | "midnight"))
             .unwrap_or_else(|| "slate".to_string());
@@ -699,9 +723,10 @@ impl Database {
             default_magpie,
             nsfw_blur,
             auto_fetch_covers,
+            preferred_source,
             theme,
             startup_page,
-            data_dir: Path::new(&self.data_dir).to_string_lossy().to_string(),
+            data_dir: self.current_data_dir().to_string_lossy().to_string(),
         })
     }
 
@@ -712,10 +737,16 @@ impl Database {
         default_magpie: bool,
         nsfw_blur: bool,
         auto_fetch_covers: bool,
+        preferred_source: &str,
         theme: &str,
         startup_page: &str,
     ) -> Result<AppSettings> {
         let conn = self.connect()?;
+        let normalized_source = if preferred_source == "bangumi" {
+            "bangumi"
+        } else {
+            "vndb"
+        };
         let pairs = [
             ("le_path", le_path.to_string()),
             ("magpie_path", magpie_path.to_string()),
@@ -731,6 +762,7 @@ impl Database {
                 "auto_fetch_covers",
                 if auto_fetch_covers { "true" } else { "false" }.to_string(),
             ),
+            ("preferred_source", normalized_source.to_string()),
             ("theme", theme.to_string()),
             ("startup_page", startup_page.to_string()),
         ];

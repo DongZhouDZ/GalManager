@@ -71,7 +71,8 @@ GalManager/
 ## 3. 便携数据存储与数据库结构
 
 ### 3.1 智能数据目录解析规则
-位于 `src-tauri/src/lib.rs` 的 `resolve_portable_data_dir()` 与 `should_use_appdata_dir()`：
+位于 `src-tauri/src/lib.rs` 的 `resolve_portable_data_dir()`、`default_portable_data_dir()` 与 `should_use_appdata_dir()`：
+- **自定义指针优先**：若默认数据目录父级存在 `data-dir.txt`（通过设置页「更改位置」写入），优先使用其指向的自定义目录，支持运行时无缝热切换（`Database` 内部通过 `RwLock<PathBuf>` 管理）。
 - **开发模式** (`#[cfg(debug_assertions)]`)：`<项目根目录>/data/`
 - **打包发布后** (`#[cfg(not(debug_assertions))]`)：
   1. 若 `exe` 同级**已存在 `data/` 文件夹** → 优先沿用同级 `data/`（老用户无缝兼容）；
@@ -96,7 +97,7 @@ GalManager/
 2. **`play_sessions`**：每次游玩会话明细（周/月/年统计与热力图的唯一数据源）
    - `id`、`game_id`、`started_at` (RFC3339)、`ended_at` (RFC3339)、`duration_seconds`
 3. **`settings`**：键值配置表（`key TEXT PRIMARY KEY, value TEXT`）
-   - `le_path`、`magpie_path`、`default_magpie`、`nsfw_blur`、`auto_fetch_covers`、`theme` (`slate | sakura | forest | midnight`)、`startup_page` (`home | all`)
+   - `le_path`、`magpie_path`、`default_magpie`、`nsfw_blur`（默认 `false`）、`auto_fetch_covers`、`preferred_source` (`vndb | bangumi`)、`theme` (`slate | sakura | forest | midnight`)、`startup_page` (`home | all`)
 4. **`collections`** & **`game_collections`**：自定义收藏夹（多对多，支持自定义排序）
    - `collections`: `id`、`name`、`created_at`
    - `game_collections`: `(collection_id, game_id)` 复合主键
@@ -118,7 +119,7 @@ GalManager/
 | 游玩记录 | `list_play_sessions` / `list_all_play_sessions` / `list_daily_play_stats` / `add_manual_play_session` / `delete_play_session` | 单游戏/全量会话查询、手动补录与删除会话 |
 | 启动与停止 | `launch_game` / `stop_game` / `get_running_games` | 启动（含 LE/Magpie/Steam）、精准结束进程、查询运行态 |
 | 刮削与封面 | `scrape_metadata` / `download_cover_image` / `set_local_cover` / `refetch_game_cover` / `sync_missing_covers` / `enrich_games_metadata` | VNDB/Bangumi 搜索、封面下载归档、缺失封面补全与批量元数据补全 |
-| 系统与设置 | `get_settings` / `save_settings` / `open_folder` | 读写配置、调用 Windows `explorer` 打开目录 |
+| 系统与设置 | `get_settings` / `save_settings` / `open_folder` / `change_data_dir` | 读写配置、调用 Windows `explorer` 打开目录、自定义数据目录热切换与迁移 |
 
 ### 4.2 后端主动推送事件（Tauri Events）
 - **`game-session-ended`**（`launcher.rs` → `App.tsx`）：游戏进程退出后推送 `{ gameId, durationSeconds, totalPlayTimeSeconds }`，前端刷新游戏库与统计并弹出 Toast。
@@ -137,7 +138,7 @@ GalManager/
 - **「未标记」状态保护**：`record_play_session` 仅在 `status = 'unplayed'` 时自动转为 `'playing'`；当 `status = 'none'`（未标记）时**不会**强行修改状态。
 
 ### 5.2 元数据与缺失封面补全（`src-tauri/src/scraper.rs`）
-- 补全优先级严格为：**① VNDB ID 精准拉取 → ② VNDB 按原名/标题搜索（顺带回填 `vndb_id`） → ③ Bangumi ID 精准拉取 → ④ Bangumi 搜索兜底**（Steam 游戏未命中时自动兜底拉取 Steam 官方 `600x900` 竖版封面）。
+- 补全优先级遵循用户设置 `preferred_source`（默认 **VNDB 优先**，可切换为 **Bangumi 优先**）：优先按首选源的 ID 精准拉取 → 按原名/标题搜索 → 自动回退另一数据源（Steam 游戏未命中时自动兜底拉取 Steam 官方 `600x900` 竖版封面）。
 - `AppState.cover_syncing`（`AtomicBool`）防止启动静默补全与手动按钮并发冲突；每次请求间隔 `350ms` 防止触发 API 限流。
 
 ### 5.3 主题配色系统（`src/App.css`）

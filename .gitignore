@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 data/
+data-dir.txt
 
 # Editor directories and files
 .vscode/*

@@ -91,8 +91,9 @@ pub struct AppSettings {
     pub default_magpie: bool,
     pub nsfw_blur: bool,
     pub auto_fetch_covers: bool,
-    pub theme: String,        // slate | sakura | forest | midnight
-    pub startup_page: String, // home | all
+    pub preferred_source: String, // vndb | bangumi
+    pub theme: String,            // slate | sakura | forest | midnight
+    pub startup_page: String,     // home | all
     pub data_dir: String,
 }
 

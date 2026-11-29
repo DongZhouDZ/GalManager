@@ -388,62 +388,75 @@ pub async fn fetch_bangumi_cover_by_id(bangumi_id: &str) -> Result<Option<String
     Ok(cover)
 }
 
-/// 为缺失封面的游戏自动查找封面（优先 VNDB，其次 Bangumi），返回 (cover_url, matched_vndb_id)
+/// 按用户偏好数据源（默认 VNDB 优先，或 Bangumi 优先）自动查找封面，返回 (cover_url, matched_vndb_id)
 pub async fn resolve_best_cover_url(
     vndb_id: &str,
     bangumi_id: &str,
     title: &str,
     original_title: &str,
+    preferred_source: &str,
 ) -> Option<(String, Option<String>)> {
-    // 1. 优先按 VNDB ID 精准拉取
-    if !vndb_id.trim().is_empty() {
-        if let Ok(Some(url)) = fetch_vndb_cover_by_id(vndb_id.trim()).await {
-            return Some((url, Some(vndb_id.trim().to_string())));
-        }
-    }
-
-    // 2. 其次按原名 / 标题搜索 VNDB
-    let vndb_query = if !original_title.trim().is_empty() {
-        original_title.trim()
-    } else {
-        title.trim()
-    };
-    if !vndb_query.is_empty() {
-        if let Ok(list) = search_vndb(vndb_query).await {
-            if let Some(hit) = list.into_iter().find(|r| !r.cover_url.is_empty()) {
-                return Some((hit.cover_url, Some(hit.source_id)));
+    let try_vndb = || async {
+        if !vndb_id.trim().is_empty() {
+            if let Ok(Some(url)) = fetch_vndb_cover_by_id(vndb_id.trim()).await {
+                return Some((url, Some(vndb_id.trim().to_string())));
             }
         }
-        // 若用原名没搜到且标题不同，再用标题搜一次 VNDB
-        if !original_title.trim().is_empty() && title.trim() != original_title.trim() && !title.trim().is_empty() {
-            if let Ok(list) = search_vndb(title.trim()).await {
+        let vndb_query = if !original_title.trim().is_empty() {
+            original_title.trim()
+        } else {
+            title.trim()
+        };
+        if !vndb_query.is_empty() {
+            if let Ok(list) = search_vndb(vndb_query).await {
                 if let Some(hit) = list.into_iter().find(|r| !r.cover_url.is_empty()) {
                     return Some((hit.cover_url, Some(hit.source_id)));
                 }
             }
-        }
-    }
-
-    // 3. 兜底：按 Bangumi ID 精准拉取
-    if !bangumi_id.trim().is_empty() {
-        if let Ok(Some(url)) = fetch_bangumi_cover_by_id(bangumi_id.trim()).await {
-            return Some((url, None));
-        }
-    }
-
-    // 4. 兜底：按标题搜索 Bangumi
-    let bgm_query = if !title.trim().is_empty() {
-        title.trim()
-    } else {
-        original_title.trim()
-    };
-    if !bgm_query.is_empty() {
-        if let Ok(list) = search_bangumi(bgm_query).await {
-            if let Some(hit) = list.into_iter().find(|r| !r.cover_url.is_empty()) {
-                return Some((hit.cover_url, None));
+            if !original_title.trim().is_empty()
+                && title.trim() != original_title.trim()
+                && !title.trim().is_empty()
+            {
+                if let Ok(list) = search_vndb(title.trim()).await {
+                    if let Some(hit) = list.into_iter().find(|r| !r.cover_url.is_empty()) {
+                        return Some((hit.cover_url, Some(hit.source_id)));
+                    }
+                }
             }
         }
-    }
+        None
+    };
 
-    None
+    let try_bangumi = || async {
+        if !bangumi_id.trim().is_empty() {
+            if let Ok(Some(url)) = fetch_bangumi_cover_by_id(bangumi_id.trim()).await {
+                return Some((url, None));
+            }
+        }
+        let bgm_query = if !title.trim().is_empty() {
+            title.trim()
+        } else {
+            original_title.trim()
+        };
+        if !bgm_query.is_empty() {
+            if let Ok(list) = search_bangumi(bgm_query).await {
+                if let Some(hit) = list.into_iter().find(|r| !r.cover_url.is_empty()) {
+                    return Some((hit.cover_url, None));
+                }
+            }
+        }
+        None
+    };
+
+    if preferred_source == "bangumi" {
+        if let Some(res) = try_bangumi().await {
+            return Some(res);
+        }
+        try_vndb().await
+    } else {
+        if let Some(res) = try_vndb().await {
+            return Some(res);
+        }
+        try_bangumi().await
+    }
 }

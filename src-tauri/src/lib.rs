@@ -164,7 +164,7 @@ fn should_use_appdata_dir(exe_dir: &Path) -> bool {
     !is_dir_writable(exe_dir)
 }
 
-fn resolve_portable_data_dir() -> PathBuf {
+fn default_portable_data_dir() -> PathBuf {
     #[cfg(debug_assertions)]
     {
         // 开发模式下保存在项目根目录的 data/ 文件夹中
@@ -191,6 +191,48 @@ fn resolve_portable_data_dir() -> PathBuf {
 
         PathBuf::from("data")
     }
+}
+
+fn data_dir_pointer_file() -> PathBuf {
+    let default_dir = default_portable_data_dir();
+    let parent = default_dir
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let _ = std::fs::create_dir_all(&parent);
+    parent.join("data-dir.txt")
+}
+
+fn resolve_portable_data_dir() -> PathBuf {
+    let pointer = data_dir_pointer_file();
+    if let Ok(raw) = std::fs::read_to_string(&pointer) {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            let p = PathBuf::from(trimmed);
+            if p.exists() || std::fs::create_dir_all(&p).is_ok() {
+                return p;
+            }
+        }
+    }
+    default_portable_data_dir()
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+    if !src.exists() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(dst).map_err(|e| format!("创建目录失败: {}", e))?;
+    let entries = std::fs::read_dir(src).map_err(|e| format!("读取目录失败: {}", e))?;
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if from.is_dir() {
+            copy_dir_recursive(&from, &to)?;
+        } else if !to.exists() {
+            std::fs::copy(&from, &to).map_err(|e| format!("复制文件失败: {}", e))?;
+        }
+    }
+    Ok(())
 }
 
 pub struct AppState {
@@ -368,11 +410,18 @@ async fn refetch_game_cover(
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "未找到该游戏".to_string())?;
 
+    let preferred_source = state
+        .db
+        .get_settings()
+        .map(|s| s.preferred_source)
+        .unwrap_or_else(|_| "vndb".to_string());
+
     let (url, vid) = scraper::resolve_best_cover_url(
         &game.vndb_id,
         &game.bangumi_id,
         &game.title,
         &game.original_title,
+        &preferred_source,
     )
     .await
     .ok_or_else(|| "未在 VNDB / Bangumi 找到匹配的封面".to_string())?;
@@ -448,9 +497,11 @@ fn save_settings(
     default_magpie: bool,
     nsfw_blur: bool,
     auto_fetch_covers: bool,
+    preferred_source: Option<String>,
     theme: String,
     startup_page: String,
 ) -> Result<AppSettings, String> {
+    let source = preferred_source.unwrap_or_else(|| "vndb".to_string());
     state
         .db
         .save_settings(
@@ -459,6 +510,7 @@ fn save_settings(
             default_magpie,
             nsfw_blur,
             auto_fetch_covers,
+            &source,
             &theme,
             &startup_page,
         )
@@ -497,6 +549,12 @@ async fn sync_missing_covers(
     let mut failed = 0usize;
     let covers_dir = state.db.covers_dir();
 
+    let preferred_source = state
+        .db
+        .get_settings()
+        .map(|s| s.preferred_source)
+        .unwrap_or_else(|_| "vndb".to_string());
+
     for (idx, game) in missing_games.into_iter().enumerate() {
         let mut downloaded_local: Option<String> = None;
         let mut matched_vndb_id: Option<String> = None;
@@ -508,13 +566,14 @@ async fn sync_missing_covers(
             }
         }
 
-        // 否则按 VNDB 优先 -> Bangumi 兜底自动刮削封面
+        // 否则按用户优先数据源自动刮削封面
         if downloaded_local.is_none() {
             if let Some((url, vid)) = scraper::resolve_best_cover_url(
                 &game.vndb_id,
                 &game.bangumi_id,
                 &game.title,
                 &game.original_title,
+                &preferred_source,
             )
             .await
             {
@@ -618,6 +677,72 @@ fn open_folder(path: String) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("打开文件夹失败: {}", e))?;
     Ok(())
+}
+
+#[tauri::command]
+fn change_data_dir(state: State<'_, AppState>, new_dir: String) -> Result<AppSettings, String> {
+    let default_dir = default_portable_data_dir();
+    let target_dir = if new_dir.trim().is_empty() {
+        default_dir.clone()
+    } else {
+        PathBuf::from(new_dir.trim())
+    };
+
+    let current_dir = state.db.current_data_dir();
+    let norm = |p: &Path| {
+        p.to_string_lossy()
+            .trim_end_matches(|c| c == '\\' || c == '/')
+            .replace('/', "\\")
+            .to_lowercase()
+    };
+
+    let cur_norm = norm(&current_dir);
+    let tgt_norm = norm(&target_dir);
+    if cur_norm == tgt_norm {
+        return Err("所选目录与当前数据目录相同".to_string());
+    }
+    if tgt_norm.starts_with(&format!("{}\\", cur_norm)) {
+        return Err("不能将新数据目录设在当前数据目录内部".to_string());
+    }
+
+    std::fs::create_dir_all(&target_dir).map_err(|e| format!("无法创建目标目录: {}", e))?;
+
+    // 如果目标目录里尚未有数据库，则自动把当前数据与封面缓存完整迁移过去；
+    // 如果目标目录已有现成的 galmanager.db，则直接安全复用，不覆盖老数据。
+    let target_db = target_dir.join("galmanager.db");
+    let current_db = current_dir.join("galmanager.db");
+    let should_migrate = !target_db.exists();
+    if should_migrate {
+        if current_db.exists() {
+            std::fs::copy(&current_db, &target_db).map_err(|e| format!("迁移数据库失败: {}", e))?;
+        }
+        let current_covers = current_dir.join("covers");
+        let target_covers = target_dir.join("covers");
+        if current_covers.exists() {
+            copy_dir_recursive(&current_covers, &target_covers)?;
+        }
+    }
+    let current_win = current_dir.join("window-state.json");
+    let target_win = target_dir.join("window-state.json");
+    if current_win.exists() && !target_win.exists() {
+        let _ = std::fs::copy(&current_win, &target_win);
+    }
+
+    // 写入指针文件（切回默认目录时删除指针文件）
+    let pointer = data_dir_pointer_file();
+    if norm(&target_dir) == norm(&default_dir) {
+        let _ = std::fs::remove_file(&pointer);
+    } else {
+        std::fs::write(&pointer, target_dir.to_string_lossy().as_bytes())
+            .map_err(|e| format!("保存目录配置失败: {}", e))?;
+    }
+
+    state
+        .db
+        .switch_data_dir(target_dir)
+        .map_err(|e| format!("切换数据目录失败: {}", e))?;
+
+    state.db.get_settings().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1025,6 +1150,7 @@ pub fn run() {
             scrape_metadata,
             download_cover_image,
             open_folder,
+            change_data_dir,
             scan_local_folder,
             scan_steam_games,
             batch_import_games,
