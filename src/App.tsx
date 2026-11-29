@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   CheckSquare,
   EyeOff,
+  Filter,
   FolderMinus,
   FolderSearch,
   Globe,
@@ -32,6 +33,12 @@ import { GameDetail } from "./components/GameDetail";
 import { GameGrid } from "./components/GameGrid";
 import { GameModal } from "./components/GameModal";
 import { HomeView } from "./components/HomeView";
+import {
+  EMPTY_LIBRARY_FILTERS,
+  LibraryFilterBar,
+  countActiveFilters,
+  type LibraryFilters,
+} from "./components/LibraryFilterBar";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { RippleButton } from "./components/RippleButton";
 import { SettingsView } from "./components/SettingsView";
@@ -111,6 +118,10 @@ function App() {
   const [statsPeriod, setStatsPeriod] = useState<StatsPeriodMode>("month");
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(
+    EMPTY_LIBRARY_FILTERS
+  );
+  const [filterBarOpen, setFilterBarOpen] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("recent");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
 
@@ -463,20 +474,60 @@ function App() {
     [collections, activeCollectionId]
   );
 
-  const filteredGames = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const colSet = activeCollection ? new Set(activeCollection.gameIds) : null;
+  const showStatusFilter = Boolean(activeCollection) || activeNav === "all";
+  const activeFilterCount = useMemo(
+    () => countActiveFilters(libraryFilters, showStatusFilter),
+    [libraryFilters, showStatusFilter]
+  );
+  const hasActiveFilters = activeFilterCount > 0;
 
-    let list = games.filter((g) => {
+  // 当前导航/收藏夹的基础范围列表（用于为筛选器统计社团与标签候选项）
+  const navScopedGames = useMemo(() => {
+    const colSet = activeCollection ? new Set(activeCollection.gameIds) : null;
+    return games.filter((g) => {
       if (colSet) {
-        if (!colSet.has(g.id)) return false;
-      } else if (
+        return colSet.has(g.id);
+      }
+      if (
         activeNav === "playing" ||
         activeNav === "completed" ||
         activeNav === "unplayed" ||
         activeNav === "shelved"
       ) {
-        if (g.status !== activeNav) return false;
+        return g.status === activeNav;
+      }
+      return true;
+    });
+  }, [games, activeNav, activeCollection]);
+
+  const filteredGames = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    let list = navScopedGames.filter((g) => {
+      if (
+        showStatusFilter &&
+        libraryFilters.statuses.length > 0 &&
+        !libraryFilters.statuses.includes(g.status)
+      ) {
+        return false;
+      }
+      if (
+        libraryFilters.developer &&
+        g.developer.trim() !== libraryFilters.developer
+      ) {
+        return false;
+      }
+      if (libraryFilters.tags.length > 0) {
+        const gameTagSet = new Set(g.tags.map((t) => t.trim()));
+        if (!libraryFilters.tags.every((t) => gameTagSet.has(t))) {
+          return false;
+        }
+      }
+      if (
+        libraryFilters.launchType !== "all" &&
+        g.launchType !== libraryFilters.launchType
+      ) {
+        return false;
       }
       if (!q) return true;
       return (
@@ -519,7 +570,14 @@ function App() {
     });
 
     return list;
-  }, [games, activeNav, activeCollection, searchQuery, sortBy]);
+  }, [
+    navScopedGames,
+    activeCollection,
+    showStatusFilter,
+    libraryFilters,
+    searchQuery,
+    sortBy,
+  ]);
 
   async function handleLaunchGame(game: Game) {
     try {
@@ -1053,6 +1111,7 @@ function App() {
             setActiveCollectionId(null);
             setSelectedGameId(null);
             setSelectedIds(new Set());
+            setLibraryFilters(EMPTY_LIBRARY_FILTERS);
           }}
           onSelectCollection={(id) => {
             setActiveCollectionId(id);
@@ -1060,6 +1119,7 @@ function App() {
             setSortBy("custom");
             setSelectedGameId(null);
             setSelectedIds(new Set());
+            setLibraryFilters(EMPTY_LIBRARY_FILTERS);
           }}
           onCreateCollection={() => {
             setCollectionNameInput("");
@@ -1125,6 +1185,7 @@ function App() {
                   games={games}
                   runningIds={runningIds}
                   nsfwBlur={settings.nsfwBlur}
+                  contextMenuGameId={contextMenu?.game.id ?? null}
                   onSelectGame={(g) => setSelectedGameId(g.id)}
                   onLaunchGame={handleLaunchGame}
                   onStopGame={handleStopGame}
@@ -1139,6 +1200,7 @@ function App() {
                   }}
                   onBatchImport={() => setBatchImportOpen(true)}
                   onContextMenuGame={(g, x, y) => setContextMenu({ game: g, x, y })}
+                  onCloseContextMenu={() => setContextMenu(null)}
                 />
               ) : activeNav === "stats" ? (
                 <StatsView
@@ -1185,6 +1247,7 @@ function App() {
                           {activeCollection &&
                             sortBy === "custom" &&
                             !searchQuery.trim() &&
+                            !hasActiveFilters &&
                             filteredGames.length > 1 && (
                               <span className="ml-2 text-fuchsia-400/80">
                                 · 可拖动封面排序
@@ -1204,6 +1267,26 @@ function App() {
                             className="w-56 rounded-xl border border-zinc-800 bg-zinc-900/90 py-2 pr-3 pl-9 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500/60 transition"
                           />
                         </div>
+
+                        {/* 筛选开关按钮 */}
+                        <button
+                          type="button"
+                          onClick={() => setFilterBarOpen((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition active:scale-[0.98] cursor-pointer ${
+                            filterBarOpen || hasActiveFilters
+                              ? "border-fuchsia-500/45 bg-fuchsia-500/15 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
+                              : "border-zinc-800 bg-zinc-900/90 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800/80"
+                          }`}
+                          title="按状态、社团、标签或来源筛选"
+                        >
+                          <Filter className="h-3.5 w-3.5 text-fuchsia-400" />
+                          <span>筛选</span>
+                          {activeFilterCount > 0 && (
+                            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-fuchsia-500/30 px-1 text-[10px] font-semibold text-fuchsia-200">
+                              {activeFilterCount}
+                            </span>
+                          )}
+                        </button>
 
                         {/* 排序（收藏夹下默认提供“自定义顺序”） */}
                         <CustomSelect<SortOption>
@@ -1279,6 +1362,16 @@ function App() {
                       </div>
                     </header>
 
+                    {/* 顶部多维筛选条（状态 / 社团 / 标签 / 启动来源） */}
+                    <LibraryFilterBar
+                      open={filterBarOpen}
+                      games={navScopedGames}
+                      filters={libraryFilters}
+                      showStatusFilter={showStatusFilter}
+                      onChange={setLibraryFilters}
+                      onReset={() => setLibraryFilters(EMPTY_LIBRARY_FILTERS)}
+                    />
+
                     <GameGrid
                       games={filteredGames}
                       totalGameCount={games.length}
@@ -1291,13 +1384,16 @@ function App() {
                       reorderable={
                         Boolean(activeCollection) &&
                         sortBy === "custom" &&
-                        !searchQuery.trim()
+                        !searchQuery.trim() &&
+                        !hasActiveFilters
                       }
                       searchQuery={searchQuery}
+                      hasActiveFilters={hasActiveFilters}
                       viewMode={viewMode}
                       nsfwBlur={settings.nsfwBlur}
                       runningIds={runningIds}
                       selectedIds={selectedIds}
+                      contextMenuGameId={contextMenu?.game.id ?? null}
                       onSelectGame={handleCardClick}
                       onLaunchGame={handleLaunchGame}
                       onStopGame={handleStopGame}
@@ -1311,15 +1407,18 @@ function App() {
                       }}
                       onBatchImport={() => setBatchImportOpen(true)}
                       onClearSearch={() => setSearchQuery("")}
+                      onClearFilters={() => setLibraryFilters(EMPTY_LIBRARY_FILTERS)}
                       onGoAllGames={() => {
                         if (sortBy === "custom") setSortBy("recent");
                         setActiveCollectionId(null);
                         setActiveNav("all");
                         setSearchQuery("");
+                        setLibraryFilters(EMPTY_LIBRARY_FILTERS);
                       }}
                       onContextMenuGame={(g, x, y) =>
                         setContextMenu({ game: g, x, y })
                       }
+                      onCloseContextMenu={() => setContextMenu(null)}
                       onReorderGames={handleReorderActiveCollection}
                     />
                   </>

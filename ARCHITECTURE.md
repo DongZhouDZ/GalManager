@@ -35,8 +35,9 @@ GalManager/
 │   ├── App.tsx                     # 顶层状态编排、全局右键屏蔽、多选逻辑、事件监听、弹窗托管
 │   └── components/
 │       ├── Sidebar.tsx             # 左侧导航、自定义收藏夹管理、运行中停止按钮、NSFW 快捷开关
-│       ├── HomeView.tsx            # 主页（Hero 沉浸大图、今/周/月/收藏速览、近期游玩、三档随机抽签）
-│       ├── GameGrid.tsx            # 海报墙 & 列表双视图、Ctrl+滚轮缩放、拖拽排序、多选高亮、空状态引导
+│       ├── HomeView.tsx            # 主页（Hero 沉浸大图、今/周/月/收藏速览、近期游玩卡片含快捷菜单、三档随机抽签）
+│       ├── GameGrid.tsx            # 海报墙 & 列表双视图、Ctrl+滚轮缩放、卡片右上角/右侧省略号菜单、拖拽排序、多选高亮、空状态引导
+│       ├── LibraryFilterBar.tsx    # 顶部多维筛选条（状态多选、社团搜索下拉、标签多选交集、启动来源切换与已选胶囊）
 │       ├── GameDetail.tsx          # 沉浸式详情页、启动/停止、LE/Magpie 开关、评分/笔记、手动补录游玩时段
 │       ├── GameModal.tsx           # 添加/编辑游戏弹窗 + VNDB(优先)/Bangumi 在线刮削面板
 │       ├── BatchImportModal.tsx    # 本地文件夹扫描 & Steam 库扫描批量导入弹窗
@@ -52,12 +53,12 @@ GalManager/
 │       ├── FadeImage.tsx           # 图片渐显加载封装组件
 │       └── RippleButton.tsx        # 点击水波纹反馈按钮组件
 ├── src-tauri/                      # Rust 后端与 Tauri 配置
-│   ├── Cargo.toml                  # Rust 依赖与 [[bin]] GalManager、release 体积优化配置
+│   ├── Cargo.toml                  # Rust 依赖（含 tauri-plugin-single-instance）与 [[bin]] GalManager、release 体积优化配置
 │   ├── tauri.conf.json             # 窗口配置（1200x760）、开启 assetProtocol (scope: ["**"])
 │   ├── capabilities/default.json   # 权限声明（core:default、opener:default、dialog:default）
 │   └── src/
 │       ├── main.rs                 # Windows 桌面入口（调用 gal_manager_lib::run）
-│       ├── lib.rs                  # Tauri Builder、便携目录解析、窗口状态持久化、AppState、全部命令
+│       ├── lib.rs                  # Tauri Builder（含单实例置顶唤醒）、便携目录解析、窗口状态持久化、AppState、全部命令
 │       ├── models.rs               # 前后端序列化数据结构（serde camelCase）
 │       ├── db.rs                   # SQLite 建表、增量迁移、CRUD、相对路径封面归一化/解析
 │       ├── launcher.rs             # 游戏启动（直启/LE/Steam）、Magpie 联动、进程监控计时与停止
@@ -152,9 +153,10 @@ GalManager/
 ### 5.4 已解决的 UI/WebView2 坑点（后续修改请勿破坏）
 1. **禁止使用 `window.confirm()` / `window.alert()`**：Tauri WebView2 下不仅样式为突兀的白色系统框，且存在异步/非阻塞误删风险。统一使用 `ConfirmDialog.tsx`。
 2. **禁止使用原生 `<select>`**：Windows 原生下拉菜单风格割裂。统一使用 `CustomSelect.tsx`（底部悬浮栏传 `openUp` 向上展开）。
-3. **全局右键屏蔽**：`App.tsx` 在 `window` 上拦截 `contextmenu`，仅放行 `INPUT` / `TEXTAREA` / `contentEditable`，其余区域禁止弹出浏览器默认菜单；游戏卡片上调用 `GameContextMenu.tsx`。
+3. **全局右键屏蔽与卡片快捷菜单**：`App.tsx` 在 `window` 上拦截 `contextmenu`，仅放行 `INPUT` / `TEXTAREA` / `contentEditable`，其余区域禁止弹出浏览器默认菜单；游戏卡片右键及右上角/列表右侧 `···` 按钮统一复用 `GameContextMenu.tsx`。
 4. **海报墙悬浮动画 1px 亚像素细缝**：`GameGrid.tsx` 中封面容器使用 `isolate` + `-bottom-1` 渐变遮罩，下方文字底栏使用 `relative z-20 -mt-px bg-zinc-900` 物理压住封面底边 1px，避免 Windows 小数 DPI（125%/150%）缩放时悬浮 `translateY` 产生合成层缝隙。
 5. **全应用时长单位**：`src/api.ts::formatPlayTime` 统一输出纯中文（`X 秒` / `X 分钟` / `X 小时 Y 分钟`），禁止混用 `h` / `m`。
+6. **单实例防多开**：`src-tauri/src/lib.rs` 在 `tauri::Builder` 最前面注册 `tauri-plugin-single-instance`，重复启动时自动取消最小化、显示并聚焦 `main` 窗口，防止多实例并发读写 SQLite 或导致 `RunningMap` 游玩计时冲突。
 
 ---
 

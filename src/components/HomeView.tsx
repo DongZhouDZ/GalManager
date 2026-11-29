@@ -11,6 +11,7 @@ import {
   FolderSearch,
   Gamepad2,
   Info,
+  MoreHorizontal,
   Play,
   Plus,
   Square,
@@ -28,6 +29,7 @@ interface HomeViewProps {
   games: Game[];
   runningIds: Set<string>;
   nsfwBlur: boolean;
+  contextMenuGameId?: string | null;
   onSelectGame: (game: Game) => void;
   onLaunchGame: (game: Game) => void;
   onStopGame: (gameId: string) => void;
@@ -36,12 +38,14 @@ interface HomeViewProps {
   onAddGame: () => void;
   onBatchImport: () => void;
   onContextMenuGame: (game: Game, x: number, y: number) => void;
+  onCloseContextMenu?: () => void;
 }
 
 export function HomeView({
   games,
   runningIds,
   nsfwBlur,
+  contextMenuGameId = null,
   onSelectGame,
   onLaunchGame,
   onStopGame,
@@ -50,6 +54,7 @@ export function HomeView({
   onAddGame,
   onBatchImport,
   onContextMenuGame,
+  onCloseContextMenu,
 }: HomeViewProps) {
   const [sessions, setSessions] = useState<PlaySession[]>([]);
   const [heroIndex, setHeroIndex] = useState(0);
@@ -545,6 +550,29 @@ export function HomeView({
                       <Gamepad2 className="h-8 w-8" />
                     </div>
                   )}
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (contextMenuGameId === game.id) {
+                        onCloseContextMenu?.();
+                        return;
+                      }
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      onContextMenuGame(game, rect.left, rect.bottom + 6);
+                    }}
+                    className={`absolute top-2 right-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md shadow-md transition-all duration-200 active:scale-95 cursor-pointer ${
+                      contextMenuGameId === game.id
+                        ? "opacity-100 scale-100 border-fuchsia-400/70 bg-fuchsia-500 text-white"
+                        : "opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto border-white/15 bg-black/65 text-white hover:border-fuchsia-400/60 hover:bg-fuchsia-500"
+                    }`}
+                    title="更多操作"
+                    aria-label="更多操作"
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </button>
                   <div className="pointer-events-none absolute inset-x-0 -bottom-1 z-10 h-20 bg-gradient-to-t from-zinc-900 via-zinc-900/50 to-transparent" />
                   <button
                     onPointerDown={(e) => e.stopPropagation()}

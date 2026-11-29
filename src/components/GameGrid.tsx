@@ -7,6 +7,7 @@ import {
   FolderSearch,
   Gamepad2,
   Library,
+  MoreHorizontal,
   Play,
   Plus,
   SearchX,
@@ -26,18 +27,22 @@ interface GameGridProps {
   isCollectionView?: boolean;
   reorderable?: boolean;
   searchQuery: string;
+  hasActiveFilters?: boolean;
   viewMode: ViewMode;
   nsfwBlur: boolean;
   runningIds: Set<string>;
   selectedIds: Set<string>;
+  contextMenuGameId?: string | null;
   onSelectGame: (game: Game, e: React.MouseEvent) => void;
   onLaunchGame: (game: Game) => void;
   onStopGame: (gameId: string) => void;
   onAddGame: () => void;
   onBatchImport: () => void;
   onClearSearch: () => void;
+  onClearFilters?: () => void;
   onGoAllGames: () => void;
   onContextMenuGame: (game: Game, x: number, y: number) => void;
+  onCloseContextMenu?: () => void;
   onReorderGames?: (orderedIds: string[]) => void;
 }
 
@@ -46,6 +51,7 @@ interface PosterCardProps {
   nsfwBlur: boolean;
   isRunning: boolean;
   isSelected: boolean;
+  isMenuOpen?: boolean;
   reorderable?: boolean;
   isDragging?: boolean;
   tiltDisabled?: boolean;
@@ -54,6 +60,7 @@ interface PosterCardProps {
   onLaunchGame: (game: Game) => void;
   onStopGame: (gameId: string) => void;
   onContextMenuGame: (game: Game, x: number, y: number) => void;
+  onCloseContextMenu?: () => void;
 }
 
 /**
@@ -65,6 +72,7 @@ function PosterCard({
   nsfwBlur,
   isRunning,
   isSelected,
+  isMenuOpen = false,
   reorderable = false,
   isDragging = false,
   tiltDisabled = false,
@@ -73,6 +81,7 @@ function PosterCard({
   onLaunchGame,
   onStopGame,
   onContextMenuGame,
+  onCloseContextMenu,
 }: PosterCardProps) {
   const cover = resolveImageSrc(game.coverPath);
   const showStatus = game.status !== "none";
@@ -126,8 +135,8 @@ function PosterCard({
             </div>
           )}
 
-          {/* 顶部状态胶囊 + 评分 / 选中角标 */}
-          <div className="absolute top-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between gap-1">
+          {/* 顶部状态胶囊 + 评分 / 选中角标 / 更多操作按钮 */}
+          <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex min-h-7 items-center justify-between gap-1">
             {showStatus ? (
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium backdrop-blur-md ${meta.badgeClass}`}
@@ -139,18 +148,74 @@ function PosterCard({
               <span />
             )}
 
-            {isSelected ? (
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/40">
-                <Check className="h-3.5 w-3.5 stroke-[3]" />
-              </span>
-            ) : (
-              game.rating > 0 && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-md">
-                  <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
-                  {game.rating}
-                </span>
-              )
-            )}
+            <div className="relative flex items-center gap-1.5">
+              {isSelected ? (
+                <>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/40">
+                    <Check className="h-3.5 w-3.5 stroke-[3]" />
+                  </span>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isMenuOpen) {
+                        onCloseContextMenu?.();
+                        return;
+                      }
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      onContextMenuGame(game, rect.left, rect.bottom + 6);
+                    }}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md shadow-md transition-all duration-200 active:scale-95 cursor-pointer ${
+                      isMenuOpen
+                        ? "border-fuchsia-400/70 bg-fuchsia-500 text-white"
+                        : "border-white/15 bg-black/65 text-white hover:border-fuchsia-400/60 hover:bg-fuchsia-500"
+                    }`}
+                    title="更多操作"
+                    aria-label="更多操作"
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  {game.rating > 0 && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-md transition-opacity duration-200 ${
+                        isMenuOpen ? "opacity-0" : "group-hover:opacity-0"
+                      }`}
+                    >
+                      <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                      {game.rating}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isMenuOpen) {
+                        onCloseContextMenu?.();
+                        return;
+                      }
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      onContextMenuGame(game, rect.left, rect.bottom + 6);
+                    }}
+                    className={`absolute top-1/2 right-0 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md shadow-md transition-all duration-200 active:scale-95 cursor-pointer ${
+                      isMenuOpen
+                        ? "opacity-100 scale-100 border-fuchsia-400/70 bg-fuchsia-500 text-white"
+                        : "opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto border-white/15 bg-black/65 text-white hover:border-fuchsia-400/60 hover:bg-fuchsia-500"
+                    }`}
+                    title="更多操作"
+                    aria-label="更多操作"
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           {/* 底部渐变向下多覆盖 4px 并与卡片底栏 bg-zinc-900 无缝衔接 */}
@@ -232,18 +297,22 @@ export function GameGrid({
   isCollectionView = false,
   reorderable = false,
   searchQuery,
+  hasActiveFilters = false,
   viewMode,
   nsfwBlur,
   runningIds,
   selectedIds,
+  contextMenuGameId = null,
   onSelectGame,
   onLaunchGame,
   onStopGame,
   onAddGame,
   onBatchImport,
   onClearSearch,
+  onClearFilters,
   onGoAllGames,
   onContextMenuGame,
+  onCloseContextMenu,
   onReorderGames,
 }: GameGridProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -456,25 +525,42 @@ export function GameGrid({
   }, [viewMode]);
 
   if (games.length === 0) {
-    // 1. 搜索无结果
-    if (searchQuery.trim().length > 0) {
+    // 1. 搜索或筛选无结果
+    const hasSearch = searchQuery.trim().length > 0;
+    if (hasSearch || hasActiveFilters) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
           <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/80 shadow-2xl">
             <SearchX className="h-9 w-9 text-zinc-400" />
           </div>
           <h2 className="text-lg font-semibold text-zinc-100 mb-2">
-            没有找到匹配「{searchQuery.trim()}」的作品
+            {hasSearch && hasActiveFilters
+              ? `没有找到匹配「${searchQuery.trim()}」且符合筛选条件的作品`
+              : hasSearch
+                ? `没有找到匹配「${searchQuery.trim()}」的作品`
+                : "没有找到符合当前筛选条件的作品"}
           </h2>
           <p className="max-w-md text-sm text-zinc-500 mb-6">
-            可以尝试换一个关键词，或清空搜索条件查看当前分类下的全部作品。
+            可以尝试调整或清空{hasSearch && hasActiveFilters ? "搜索与筛选" : hasSearch ? "搜索" : "筛选"}条件，查看当前分类下的全部作品。
           </p>
-          <button
-            onClick={onClearSearch}
-            className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800 cursor-pointer"
-          >
-            清空搜索
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {hasSearch && (
+              <button
+                onClick={onClearSearch}
+                className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800 cursor-pointer"
+              >
+                清空搜索
+              </button>
+            )}
+            {hasActiveFilters && onClearFilters && (
+              <button
+                onClick={onClearFilters}
+                className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/15 px-5 py-2.5 text-sm font-medium text-fuchsia-200 transition hover:bg-fuchsia-500/25 cursor-pointer"
+              >
+                清空筛选
+              </button>
+            )}
+          </div>
         </div>
       );
     }
@@ -728,6 +814,7 @@ export function GameGrid({
                 </div>
 
                 <button
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (isRunning) onStopGame(game.id);
@@ -745,6 +832,30 @@ export function GameGrid({
                   ) : (
                     <Play className="h-4 w-4 fill-current" />
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (contextMenuGameId === game.id) {
+                      onCloseContextMenu?.();
+                      return;
+                    }
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    onContextMenuGame(game, rect.left, rect.bottom + 6);
+                  }}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition active:scale-95 cursor-pointer ${
+                    contextMenuGameId === game.id
+                      ? "border-fuchsia-500/50 bg-fuchsia-500/20 text-fuchsia-200"
+                      : "border-zinc-800/80 bg-zinc-900/80 text-zinc-400 hover:border-fuchsia-500/40 hover:bg-zinc-800 hover:text-zinc-100"
+                  }`}
+                  title="更多操作"
+                  aria-label="更多操作"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
                 </button>
               </motion.div>
             );
@@ -788,6 +899,7 @@ export function GameGrid({
             nsfwBlur={nsfwBlur}
             isRunning={runningIds.has(game.id)}
             isSelected={selectedIds.has(game.id)}
+            isMenuOpen={contextMenuGameId === game.id}
             reorderable={reorderable}
             isDragging={draggingGame?.id === game.id}
             tiltDisabled={Boolean(draggingGame)}
@@ -796,6 +908,7 @@ export function GameGrid({
             onLaunchGame={onLaunchGame}
             onStopGame={onStopGame}
             onContextMenuGame={onContextMenuGame}
+            onCloseContextMenu={onCloseContextMenu}
           />
         ))}
       </div>
