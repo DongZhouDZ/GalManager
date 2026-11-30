@@ -1198,6 +1198,19 @@ function App() {
     await api.exitApp();
   }
 
+  function handleToggleSelectGame(game: Game) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(game.id)) {
+        next.delete(game.id);
+      } else {
+        next.add(game.id);
+      }
+      return next;
+    });
+    setLastSelectedId(game.id);
+  }
+
   async function handleOpenExternalUrl(url: string) {
     try {
       await openUrl(url);
@@ -1874,6 +1887,9 @@ function App() {
               menu={contextMenu}
               isRunning={runningIds.has(contextMenu.game.id)}
               batchCount={isContextBatch ? selectedIds.size : 1}
+              canMultiSelect={isLibraryNav && !selectedGame}
+              isSelected={selectedIds.has(contextMenu.game.id)}
+              onToggleSelect={handleToggleSelectGame}
               collections={collections}
               activeCollectionName={activeCollection?.name ?? null}
               onRemoveFromActiveCollection={(g) =>

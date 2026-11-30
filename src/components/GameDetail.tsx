@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   Calendar,
+  ChevronDown,
   Clock,
   FolderOpen,
   Gamepad2,
@@ -41,6 +42,7 @@ import {
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CustomSelect } from "./CustomSelect";
 import { FadeImage } from "./FadeImage";
+import { GamePlaytimeChart } from "./GamePlaytimeChart";
 
 interface GameDetailProps {
   game: Game;
@@ -78,6 +80,30 @@ export function GameDetail({
   const [sessions, setSessions] = useState<PlaySession[]>([]);
   const [notes, setNotes] = useState(game.notes);
   const [savingNotes, setSavingNotes] = useState(false);
+  const descRef = useRef<HTMLParagraphElement>(null);
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [descHeight, setDescHeight] = useState(0);
+  const DESC_COLLAPSED_HEIGHT = 104;
+  const descOverflow = descHeight > DESC_COLLAPSED_HEIGHT + 12;
+
+  useEffect(() => {
+    setDescExpanded(false);
+  }, [game.id]);
+
+  useLayoutEffect(() => {
+    const el = descRef.current;
+    if (!el) {
+      setDescHeight(0);
+      return;
+    }
+    const measure = () => {
+      setDescHeight(el.scrollHeight);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [game.id, game.description]);
 
   // 手动补录游玩时段弹窗状态（单界面双向实时联动）
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
@@ -655,91 +681,152 @@ export function GameDetail({
               </div>
             )}
 
-            {/* 简介 */}
+            {/* 简介（长文本自动折叠，精确高度动画 + mask-image 自然渐隐） */}
             <div className="mt-7 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
-              <h2 className="mb-2.5 text-sm font-semibold text-zinc-200">
-                作品简介
-              </h2>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-400">
-                {game.description || "暂无简介，点击右上角「编辑 / 刮削」可自动从 Bangumi 或 VNDB 拉取作品介绍。"}
-              </p>
-            </div>
-
-            {/* 个人笔记 + 游玩记录 */}
-            <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-zinc-200">
-                    个人短评 / 攻略笔记
-                  </h2>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-zinc-200">
+                  作品简介
+                </h2>
+                {descOverflow && (
                   <button
-                    onClick={handleSaveNotes}
-                    disabled={savingNotes}
-                    className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/15 px-2.5 py-1 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/25 transition cursor-pointer"
+                    type="button"
+                    onClick={() => setDescExpanded((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/15 transition cursor-pointer"
                   >
-                    <Save className="h-3.5 w-3.5" />
-                    {savingNotes ? "保存中..." : "保存"}
+                    <span>{descExpanded ? "收起" : "展开全部"}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        descExpanded ? "rotate-180" : ""
+                      }`}
+                    />
                   </button>
-                </div>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={5}
-                  placeholder="记录攻略顺序、喜欢的角色、游玩感想..."
-                  className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-fuchsia-500/50"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-zinc-200">
-                    最近游玩记录
-                  </h2>
-                  <button
-                    onClick={() => {
-                      setSessionDate(new Date().toISOString().slice(0, 10));
-                      setSessionModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/15 px-2.5 py-1 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/25 transition cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    补录时长
-                  </button>
-                </div>
-                {sessions.length === 0 ? (
-                  <p className="text-xs text-zinc-500 py-8 text-center">
-                    暂无游玩记录，点击「开始游戏」自动计时，或点右上角「补录时长」手动添加。
-                  </p>
-                ) : (
-                  <div className="max-h-40 space-y-2 overflow-y-auto pr-1">
-                    {sessions.map((s) => (
-                      <div
-                        key={s.id}
-                        className="group flex items-center justify-between rounded-xl bg-zinc-950/60 px-3 py-2 text-xs"
-                      >
-                        <span className="text-zinc-400">
-                          {formatDateTime(s.startedAt)}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-fuchsia-300">
-                            +{formatPlayTime(s.durationSeconds)}
-                          </span>
-                          <button
-                            onClick={() => setDeletingSession(s)}
-                            className="rounded p-0.5 text-zinc-600 opacity-0 transition hover:bg-rose-500/20 hover:text-rose-300 group-hover:opacity-100 cursor-pointer"
-                            title="删除此条记录"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 )}
               </div>
+              <motion.div
+                initial={false}
+                animate={{
+                  height:
+                    !descOverflow || descExpanded
+                      ? descHeight || "auto"
+                      : DESC_COLLAPSED_HEIGHT,
+                }}
+                transition={{ duration: 0.28, ease: EASE_OUT }}
+                onClick={() => {
+                  if (descOverflow && !descExpanded) setDescExpanded(true);
+                }}
+                className={`overflow-hidden ${
+                  descOverflow && !descExpanded ? "cursor-pointer" : ""
+                }`}
+                style={
+                  descOverflow && !descExpanded
+                    ? {
+                        WebkitMaskImage:
+                          "linear-gradient(to bottom, #000 58%, transparent 100%)",
+                        maskImage:
+                          "linear-gradient(to bottom, #000 58%, transparent 100%)",
+                      }
+                    : undefined
+                }
+                title={descOverflow && !descExpanded ? "点击展开全部简介" : undefined}
+              >
+                <p
+                  ref={descRef}
+                  className="whitespace-pre-line text-sm leading-relaxed text-zinc-400"
+                >
+                  {game.description || "暂无简介，点击右上角「编辑 / 刮削」可自动从 Bangumi 或 VNDB 拉取作品介绍。"}
+                </p>
+              </motion.div>
             </div>
           </motion.div>
         </div>
+
+        {/* 下半区全宽通栏：游玩时长趋势柱形图 + 个人笔记与最近游玩记录 */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.08, ease: EASE_OUT }}
+          className="mt-6 space-y-5"
+        >
+          {/* 单游戏游玩时长趋势柱形图（全宽舒展展示） */}
+          <GamePlaytimeChart
+            sessions={sessions}
+            totalPlayTimeSeconds={game.playTimeSeconds}
+          />
+
+          {/* 个人笔记 + 游玩记录 */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+              <div className="mb-2.5 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-zinc-200">
+                  个人短评 / 攻略笔记
+                </h2>
+                <button
+                  onClick={handleSaveNotes}
+                  disabled={savingNotes}
+                  className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/15 px-2.5 py-1 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/25 transition cursor-pointer"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingNotes ? "保存中..." : "保存"}
+                </button>
+              </div>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={5}
+                placeholder="记录攻略顺序、喜欢的角色、游玩感想..."
+                className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-fuchsia-500/50"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-zinc-200">
+                  最近游玩记录
+                </h2>
+                <button
+                  onClick={() => {
+                    setSessionDate(new Date().toISOString().slice(0, 10));
+                    setSessionModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/15 px-2.5 py-1 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/25 transition cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  补录时长
+                </button>
+              </div>
+              {sessions.length === 0 ? (
+                <p className="text-xs text-zinc-500 py-8 text-center">
+                  暂无游玩记录，点击「开始游戏」自动计时，或点右上角「补录时长」手动添加。
+                </p>
+              ) : (
+                <div className="max-h-40 space-y-2 overflow-y-auto pr-1">
+                  {sessions.map((s) => (
+                    <div
+                      key={s.id}
+                      className="group flex items-center justify-between rounded-xl bg-zinc-950/60 px-3 py-2 text-xs"
+                    >
+                      <span className="text-zinc-400">
+                        {formatDateTime(s.startedAt)}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-fuchsia-300">
+                          +{formatPlayTime(s.durationSeconds)}
+                        </span>
+                        <button
+                          onClick={() => setDeletingSession(s)}
+                          className="rounded p-0.5 text-zinc-600 opacity-0 transition hover:bg-rose-500/20 hover:text-rose-300 group-hover:opacity-100 cursor-pointer"
+                          title="删除此条记录"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </motion.div>
       </div>
 
       {/* 手动补录游玩时段弹窗（单界面双向实时联动） */}

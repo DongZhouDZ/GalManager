@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
+  CheckSquare,
   ChevronRight,
   ExternalLink,
   EyeOff,
@@ -33,6 +34,9 @@ interface GameContextMenuProps {
   menu: ContextMenuState;
   isRunning: boolean;
   batchCount?: number;
+  canMultiSelect?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (game: Game) => void;
   collections: Collection[];
   activeCollectionName?: string | null;
   onRemoveFromActiveCollection?: (game: Game) => void;
@@ -58,6 +62,9 @@ export function GameContextMenu({
   menu,
   isRunning,
   batchCount = 1,
+  canMultiSelect = false,
+  isSelected = false,
+  onToggleSelect,
   collections,
   activeCollectionName,
   onRemoveFromActiveCollection,
@@ -180,6 +187,22 @@ export function GameContextMenu({
             </span>
           </button>
         ))}
+
+      {/* 多选入口（前排显眼位置 + 快捷键提示） */}
+      {canMultiSelect && onToggleSelect && (
+        <button
+          onClick={() => act(() => onToggleSelect(game))}
+          className={itemCls}
+        >
+          <span className="flex items-center gap-2">
+            <CheckSquare className="h-3.5 w-3.5 text-fuchsia-400" />
+            {isSelected ? "取消多选" : "多选"}
+          </span>
+          <kbd className="rounded border border-zinc-700/80 bg-zinc-800/90 px-1.5 py-0.5 font-sans text-[10px] text-zinc-400">
+            Ctrl+左键
+          </kbd>
+        </button>
+      )}
 
       {(isBatch || game.launchType !== "steam") && (
         <button onClick={() => act(() => onToggleLe(game))} className={itemCls}>
