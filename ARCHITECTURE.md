@@ -143,8 +143,8 @@ GalManager/
 
 ### 5.1 启动、转区、Magpie 与停止游戏（`src-tauri/src/launcher.rs`）
 - **LE 路径容错**：如果用户在设置里选了 `LEGUI.exe`，`resolve_le_executable()` 会自动探测同目录的 `LEProc.exe` 用于命令行静默拉起。
-- **转区子进程计时**：`LEProc.exe` 拉起目标游戏后会立刻退出，因此监控线程先 `wait()` 等待 `LEProc`，休眠 3 秒后按目标 `.exe` 文件名在 `sysinfo` 中每 2 秒轮询，直到目标游戏进程彻底退出才结算时长。
-- **停止游戏**：`stop_running_game()` 同时按记录的 `pid` 与 `exe_name_lower` 终止进程；终止后原有监控线程会自动完成时长入库与事件推送。
+- **转区与汉化启动器接力计时**：`LEProc.exe` 或汉化注入壳/协议弹窗在拉起真正游戏本体后会立刻退出。因此监控线程在初始进程退出后会进入 4–5 秒接力宽限期，并通过「同名 exe + 游戏目录 (`work_dir`) 内进程 + 关联进程树子进程」三重匹配持续轮询，且需连续两次空窗（4 秒）才结算时长，避免协议弹窗切真身时误判退出。
+- **停止游戏**：`stop_running_game()` 通过相同的三重进程匹配（记录的 `pid`、同名 exe、同目录/子进程树）终止游戏进程；终止后原有监控线程会自动完成时长入库与事件推送。
 - **Magpie 联动**：启动前通过 `sysinfo` 检查 `Magpie.exe` 是否已在运行，未运行则自动拉起。
 - **「未标记」状态保护**：`record_play_session` 仅在 `status = 'unplayed'` 时自动转为 `'playing'`；当 `status = 'none'`（未标记）时**不会**强行修改状态。
 

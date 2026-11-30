@@ -1,8 +1,8 @@
 use crate::db::Database;
 use crate::models::{RunningGameInfo, SessionEndedPayload};
 use chrono::Utc;
-use std::collections::HashMap;
-use std::path::Path;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -13,10 +13,87 @@ use tauri::{AppHandle, Emitter};
 pub struct TrackedGame {
     pub info: RunningGameInfo,
     pub exe_name_lower: String,
+    pub work_dir_lower: String,
     pub pid: Option<u32>,
 }
 
 pub type RunningMap = Arc<Mutex<HashMap<String, TrackedGame>>>;
+
+fn normalize_dir_lower(path: &Path) -> String {
+    let raw = path.to_string_lossy().replace('/', "\\");
+    let stripped = raw.strip_prefix(r"\\?\").unwrap_or(&raw);
+    stripped.trim_end_matches('\\').to_lowercase()
+}
+
+fn is_path_inside_dir(exe_path: &Path, work_dir_lower: &str) -> bool {
+    if work_dir_lower.is_empty() {
+        return false;
+    }
+    let exe_lower = normalize_dir_lower(exe_path);
+    if exe_lower.len() <= work_dir_lower.len() {
+        return false;
+    }
+    exe_lower.starts_with(work_dir_lower)
+        && exe_lower.as_bytes().get(work_dir_lower.len()) == Some(&b'\\')
+}
+
+/// 收集所有属于当前游戏的活跃进程 PID：
+/// 1. 与启动 exe 同名的进程
+/// 2. 可执行文件位于游戏目录 work_dir 下的进程（兼容汉化注入壳/协议弹窗拉起同目录真身 exe）
+/// 3. 已知关联 PID 的直接或间接子进程（兼容跨目录启动器/弹窗）
+fn find_related_game_pids(
+    sys: &System,
+    exe_name_lower: &str,
+    work_dir_lower: &str,
+    known_pids: &mut HashSet<u32>,
+    self_pid: u32,
+) -> Vec<u32> {
+    let mut matched: HashSet<u32> = HashSet::new();
+
+    // 第一轮：按 exe 名称或所在游戏目录匹配
+    for (pid, proc) in sys.processes() {
+        let pid_u32 = pid.as_u32();
+        if pid_u32 == self_pid {
+            continue;
+        }
+        let name_match = !exe_name_lower.is_empty()
+            && proc.name().to_string_lossy().to_lowercase() == exe_name_lower;
+        let dir_match = proc
+            .exe()
+            .map(|p| is_path_inside_dir(p, work_dir_lower))
+            .unwrap_or(false);
+        let parent_match = proc
+            .parent()
+            .map(|ppid| known_pids.contains(&ppid.as_u32()))
+            .unwrap_or(false);
+
+        if name_match || dir_match || parent_match {
+            matched.insert(pid_u32);
+            known_pids.insert(pid_u32);
+        }
+    }
+
+    // 第二轮：向上/向下扩散子进程树，确保多层启动器（壳 -> 协议窗 -> 游戏本体）都能被接力追踪
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (pid, proc) in sys.processes() {
+            let pid_u32 = pid.as_u32();
+            if pid_u32 == self_pid || matched.contains(&pid_u32) {
+                continue;
+            }
+            if let Some(ppid) = proc.parent() {
+                if matched.contains(&ppid.as_u32()) {
+                    matched.insert(pid_u32);
+                    known_pids.insert(pid_u32);
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    matched.into_iter().collect()
+}
 
 fn ensure_magpie_running(magpie_path: &str) {
     let p = Path::new(magpie_path.trim());
@@ -70,22 +147,32 @@ pub fn stop_running_game(running: RunningMap, game_id: &str) -> Result<(), Strin
 
     let mut sys = System::new();
     sys.refresh_processes(ProcessesToUpdate::All, true);
+    let self_pid = std::process::id();
+
+    let mut known_pids = HashSet::new();
+    if let Some(pid) = tracked.pid {
+        known_pids.insert(pid);
+    }
+    let related_pids = find_related_game_pids(
+        &sys,
+        &tracked.exe_name_lower,
+        &tracked.work_dir_lower,
+        &mut known_pids,
+        self_pid,
+    );
 
     let mut killed_any = false;
-    if let Some(pid) = tracked.pid {
+    for pid in related_pids {
         if let Some(proc) = sys.process(Pid::from_u32(pid)) {
             if proc.kill() {
                 killed_any = true;
             }
         }
     }
-
-    if !tracked.exe_name_lower.is_empty() {
-        for proc in sys.processes().values() {
-            if proc.name().to_string_lossy().to_lowercase() == tracked.exe_name_lower {
-                if proc.kill() {
-                    killed_any = true;
-                }
+    if let Some(pid) = tracked.pid {
+        if let Some(proc) = sys.process(Pid::from_u32(pid)) {
+            if proc.kill() {
+                killed_any = true;
             }
         }
     }
@@ -152,10 +239,11 @@ pub fn launch_and_track(
         return Err(format!("找不到游戏文件: {}", game.exe_path));
     }
 
-    let work_dir = exe_path
+    let work_dir: PathBuf = exe_path
         .parent()
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| Path::new(".").to_path_buf());
+    let work_dir_lower = normalize_dir_lower(&work_dir);
 
     let exe_name_lower = exe_path
         .file_name()
@@ -199,6 +287,7 @@ pub fn launch_and_track(
             TrackedGame {
                 info: info.clone(),
                 exe_name_lower: exe_name_lower.clone(),
+                work_dir_lower: work_dir_lower.clone(),
                 pid: Some(child_pid),
             },
         );
@@ -209,25 +298,56 @@ pub fn launch_and_track(
 
     std::thread::spawn(move || {
         let start_instant = Instant::now();
+        let self_pid = std::process::id();
+        let mut known_pids = HashSet::new();
+        known_pids.insert(child_pid);
 
-        if !use_le {
-            let _ = child.wait();
-        } else {
-            let _ = child.wait();
-            std::thread::sleep(Duration::from_secs(3));
+        // 等待初始拉起的进程结束（可能是游戏本体，也可能是 LEProc 或汉化启动壳）
+        let _ = child.wait();
+
+        // 启动接力宽限期：汉化注入壳 / 协议弹窗 / LEProc 退出后，真正游戏本体可能需要数秒才完成拉起
+        let mut sys = System::new();
+        let grace_checks = if use_le { 10 } else { 8 }; // 最多等待 4~5 秒接力
+        let mut handoff_found = false;
+
+        for _ in 0..grace_checks {
+            std::thread::sleep(Duration::from_millis(500));
+            sys.refresh_processes(ProcessesToUpdate::All, true);
+            let active = find_related_game_pids(
+                &sys,
+                &exe_name_lower,
+                &work_dir_lower,
+                &mut known_pids,
+                self_pid,
+            );
+            if !active.is_empty() {
+                handoff_found = true;
+                break;
+            }
         }
 
-        if !exe_name_lower.is_empty() {
-            let mut sys = System::new();
+        // 若接力追踪到同目录或子进程树中的真实游戏进程，持续监控直至全部退出
+        if handoff_found {
+            let mut consecutive_empty = 0u8;
             loop {
-                sys.refresh_processes(ProcessesToUpdate::All, true);
-                let still_running = sys.processes().values().any(|p| {
-                    p.name().to_string_lossy().to_lowercase() == exe_name_lower
-                });
-                if !still_running {
-                    break;
-                }
                 std::thread::sleep(Duration::from_secs(2));
+                sys.refresh_processes(ProcessesToUpdate::All, true);
+                let active = find_related_game_pids(
+                    &sys,
+                    &exe_name_lower,
+                    &work_dir_lower,
+                    &mut known_pids,
+                    self_pid,
+                );
+                if active.is_empty() {
+                    // 连续两次（共 4 秒）均无关联进程再结束计时，兼容启动器点「确定」后短暂重启切换真身的空窗期
+                    consecutive_empty += 1;
+                    if consecutive_empty >= 2 {
+                        break;
+                    }
+                } else {
+                    consecutive_empty = 0;
+                }
             }
         }
 
