@@ -13,6 +13,7 @@ import {
   HardDrive,
   Home,
   ImageDown,
+  Languages,
   Loader2,
   Maximize2,
   Palette,
@@ -40,9 +41,11 @@ import {
   type MetadataSource,
   type StartupPage,
   type ThemeId,
+  type TitleLanguage,
   type UpdateInfo,
 } from "../types";
 import { BackupImportModal } from "./BackupImportModal";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { RippleButton } from "./RippleButton";
 
 interface SettingsViewProps {
@@ -95,6 +98,11 @@ export function SettingsView({
   const [preferredSource, setPreferredSource] = useState<MetadataSource>(
     settings.preferredSource || "vndb"
   );
+  const [titleLanguage, setTitleLanguage] = useState<TitleLanguage>(
+    settings.titleLanguage || "zh"
+  );
+  const [syncingTitles, setSyncingTitles] = useState(false);
+  const [confirmSyncTitlesOpen, setConfirmSyncTitlesOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeId>(settings.theme);
   const [startupPage, setStartupPage] = useState<StartupPage>(
     settings.startupPage
@@ -121,6 +129,7 @@ export function SettingsView({
     setNsfwBlur(settings.nsfwBlur);
     setAutoFetchCovers(settings.autoFetchCovers);
     setPreferredSource(settings.preferredSource || "vndb");
+    setTitleLanguage(settings.titleLanguage || "zh");
     setTheme(settings.theme);
     setStartupPage(settings.startupPage);
     setCloseAction(settings.closeAction || "ask");
@@ -142,6 +151,7 @@ export function SettingsView({
       nsfwBlur: boolean;
       autoFetchCovers: boolean;
       preferredSource: MetadataSource;
+      titleLanguage: TitleLanguage;
       theme: ThemeId;
       startupPage: StartupPage;
       closeAction: CloseAction;
@@ -155,6 +165,7 @@ export function SettingsView({
         nsfwBlur: patch.nsfwBlur ?? nsfwBlur,
         autoFetchCovers: patch.autoFetchCovers ?? autoFetchCovers,
         preferredSource: patch.preferredSource ?? preferredSource,
+        titleLanguage: patch.titleLanguage ?? titleLanguage,
         theme: patch.theme ?? theme,
         startupPage: patch.startupPage ?? startupPage,
         closeAction: patch.closeAction ?? closeAction,
@@ -237,6 +248,30 @@ export function SettingsView({
       onNotify(`导出备份失败: ${String(err)}`, true);
     } finally {
       setExportingBackup(false);
+    }
+  }
+
+  async function handleConfirmSyncTitles() {
+    setConfirmSyncTitlesOpen(false);
+    if (syncingTitles) return;
+    setSyncingTitles(true);
+    const label = titleLanguage === "zh" ? "中文优先" : "日文优先";
+    onNotify(`正在按「${label}」同步库内作品标题，请稍候...`);
+    try {
+      const summary = await api.syncGameTitles(titleLanguage);
+      if (summary.total === 0) {
+        onNotify("当前游戏库中暂无已绑定 VNDB / Bangumi ID 的作品");
+      } else {
+        onNotify(
+          `标题同步完成：已更新 ${summary.updated} 部，无需变更 ${summary.skipped} 部${
+            summary.failed > 0 ? `，未获取 ${summary.failed} 部` : ""
+          }`
+        );
+      }
+    } catch (err) {
+      onNotify(`同步标题失败: ${String(err)}`, true);
+    } finally {
+      setSyncingTitles(false);
     }
   }
 
@@ -646,6 +681,60 @@ export function SettingsView({
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
+            <div>
+              <div className="text-xs font-medium text-zinc-200">
+                导入 / 刮削标题语言
+              </div>
+              <div className="text-[11px] text-zinc-500">
+                VNDB 与 Bangumi 均支持优先提取中文名；切换后可一键同步已有游戏库标题
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+                {(
+                  [
+                    { id: "zh", label: "中文优先" },
+                    { id: "ja", label: "日文优先" },
+                  ] as const
+                ).map((opt) => {
+                  const active = titleLanguage === opt.id;
+                  return (
+                    <RippleButton
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setTitleLanguage(opt.id);
+                        void persistSettings({ titleLanguage: opt.id });
+                      }}
+                      className={`rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                        active
+                          ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
+                          : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                      }`}
+                    >
+                      <span className="relative z-10">{opt.label}</span>
+                    </RippleButton>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                disabled={syncingTitles}
+                onClick={() => setConfirmSyncTitlesOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15 px-3 py-1.5 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+                title="按当前中日偏好批量刷新库内已有作品标题"
+              >
+                {syncingTitles ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Languages className="h-3.5 w-3.5" />
+                )}
+                {syncingTitles ? "同步中..." : "同步已有标题"}
+              </button>
+            </div>
+          </div>
+
           <button
             onClick={onSyncMissingCovers}
             disabled={syncingCovers}
@@ -985,6 +1074,19 @@ export function SettingsView({
               </div>
             </motion.div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {confirmSyncTitlesOpen && (
+          <ConfirmDialog
+            title={`按「${titleLanguage === "zh" ? "中文优先" : "日文优先"}」同步已有标题`}
+            description="将遍历库中已绑定 VNDB / Bangumi ID 的作品，按当前语言偏好批量更新主标题与副标题（绝不会改动封面、评分、个人笔记和游玩时长；未绑定外部 ID 的手动条目保持不变）。"
+            confirmText="开始同步"
+            danger={false}
+            onConfirm={handleConfirmSyncTitles}
+            onCancel={() => setConfirmSyncTitlesOpen(false)}
+          />
         )}
       </AnimatePresence>
 

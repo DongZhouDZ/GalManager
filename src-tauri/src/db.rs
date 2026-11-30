@@ -710,6 +710,9 @@ impl Database {
         let preferred_source = get_val("preferred_source")
             .filter(|s| matches!(s.as_str(), "vndb" | "bangumi"))
             .unwrap_or_else(|| "vndb".to_string());
+        let title_language = get_val("title_language")
+            .filter(|s| matches!(s.as_str(), "zh" | "ja"))
+            .unwrap_or_else(|| "zh".to_string());
         let theme = get_val("theme")
             .filter(|s| {
                 matches!(
@@ -732,11 +735,26 @@ impl Database {
             nsfw_blur,
             auto_fetch_covers,
             preferred_source,
+            title_language,
             theme,
             startup_page,
             close_action,
             data_dir: self.current_data_dir().to_string_lossy().to_string(),
         })
+    }
+
+    pub fn update_game_titles(
+        &self,
+        id: &str,
+        title: &str,
+        original_title: &str,
+    ) -> Result<Game> {
+        let conn = self.connect()?;
+        conn.execute(
+            "UPDATE games SET title = ?1, original_title = ?2 WHERE id = ?3",
+            params![title, original_title, id],
+        )?;
+        Ok(self.get_game(id)?.expect("Updated game must exist"))
     }
 
     pub fn save_settings(
@@ -747,6 +765,7 @@ impl Database {
         nsfw_blur: bool,
         auto_fetch_covers: bool,
         preferred_source: &str,
+        title_language: &str,
         theme: &str,
         startup_page: &str,
         close_action: &str,
@@ -757,6 +776,7 @@ impl Database {
         } else {
             "vndb"
         };
+        let normalized_lang = if title_language == "ja" { "ja" } else { "zh" };
         let normalized_close = match close_action {
             "tray" => "tray",
             "exit" => "exit",
@@ -778,6 +798,7 @@ impl Database {
                 if auto_fetch_covers { "true" } else { "false" }.to_string(),
             ),
             ("preferred_source", normalized_source.to_string()),
+            ("title_language", normalized_lang.to_string()),
             ("theme", theme.to_string()),
             ("startup_page", startup_page.to_string()),
             ("close_action", normalized_close.to_string()),

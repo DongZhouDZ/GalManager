@@ -125,6 +125,7 @@ function App() {
     nsfwBlur: false,
     autoFetchCovers: true,
     preferredSource: "vndb",
+    titleLanguage: "zh",
     theme: "slate",
     startupPage: "home",
     closeAction: "ask",
@@ -1859,6 +1860,7 @@ function App() {
               existingGames={games}
               defaultMagpie={settings.defaultMagpie}
               defaultSource={settings.preferredSource}
+              defaultTitleLanguage={settings.titleLanguage}
               onClose={() => setBatchImportOpen(false)}
               onImported={handleBatchImported}
               onNotify={notify}
@@ -1871,6 +1873,7 @@ function App() {
             <GameModal
               initialGame={editingGame}
               defaultSource={settings.preferredSource}
+              defaultTitleLanguage={settings.titleLanguage}
               onClose={() => {
                 setModalOpen(false);
                 setEditingGame(null);

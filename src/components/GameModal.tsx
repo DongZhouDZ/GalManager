@@ -24,6 +24,7 @@ import {
   type GameStatus,
   type ScannedGameCandidate,
   type ScraperResult,
+  type TitleLanguage,
 } from "../types";
 import { EASE_OUT, SPRING_GENTLE } from "../motion";
 import { CustomSelect } from "./CustomSelect";
@@ -31,6 +32,7 @@ import { CustomSelect } from "./CustomSelect";
 interface GameModalProps {
   initialGame?: Game | null;
   defaultSource?: "vndb" | "bangumi";
+  defaultTitleLanguage?: TitleLanguage;
   onClose: () => void;
   onSaved: (game: Game) => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -39,6 +41,7 @@ interface GameModalProps {
 export function GameModal({
   initialGame,
   defaultSource = "vndb",
+  defaultTitleLanguage = "zh",
   onClose,
   onSaved,
   onNotify,
@@ -78,9 +81,12 @@ export function GameModal({
   const [nsfw, setNsfw] = useState(initialGame?.nsfw ?? false);
   const notes = initialGame?.notes ?? "";
 
-  // 刮削器状态（默认遵循全局优先数据源，默认 VNDB）
+  // 刮削器状态（默认遵循全局优先数据源与标题语言）
   const [scraperSource, setScraperSource] = useState<"vndb" | "bangumi">(
     defaultSource
+  );
+  const [titleLanguage, setTitleLanguage] = useState<TitleLanguage>(
+    defaultTitleLanguage
   );
   const [scraperQuery, setScraperQuery] = useState(initialGame?.title ?? "");
   const [scraping, setScraping] = useState(false);
@@ -160,7 +166,7 @@ export function GameModal({
     setScraping(true);
     setResults([]);
     try {
-      const list = await api.scrapeMetadata(scraperSource, q);
+      const list = await api.scrapeMetadata(scraperSource, q, titleLanguage);
       setResults(list);
       if (list.length === 0) {
         onNotify("未找到匹配条目，可尝试切换数据源或使用原名搜索", true);
@@ -172,9 +178,26 @@ export function GameModal({
     }
   }
 
+  function pickTitlesForLang(
+    item: ScraperResult,
+    lang: TitleLanguage
+  ): { primary: string; secondary: string } {
+    const zh = (item.titleZh || "").trim();
+    const ja = (item.titleJa || "").trim();
+    if (lang === "ja") {
+      const primary = ja || item.title || zh;
+      const secondary = zh && zh !== primary ? zh : item.originalTitle && item.originalTitle !== primary ? item.originalTitle : "";
+      return { primary, secondary };
+    }
+    const primary = zh || ja || item.title;
+    const secondary = ja && ja !== primary ? ja : item.originalTitle && item.originalTitle !== primary ? item.originalTitle : "";
+    return { primary, secondary };
+  }
+
   async function handleApplyResult(item: ScraperResult) {
-    setTitle(item.title || title);
-    if (item.originalTitle) setOriginalTitle(item.originalTitle);
+    const { primary, secondary } = pickTitlesForLang(item, titleLanguage);
+    setTitle(primary || title);
+    if (secondary) setOriginalTitle(secondary);
     if (item.developer) setDeveloper(item.developer);
     if (item.releaseDate) setReleaseDate(item.releaseDate);
     if (item.description) setDescription(item.description);
@@ -612,33 +635,62 @@ export function GameModal({
 
           {/* 右侧在线刮削器 */}
           <div className="flex flex-col bg-zinc-900/40 p-6 lg:col-span-5">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-zinc-200">
                 在线元数据刮削
               </h3>
-              <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setScraperSource("vndb")}
-                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                    scraperSource === "vndb"
-                      ? "bg-indigo-500/20 text-indigo-300 font-medium"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setScraperSource("vndb")}
+                    className={`rounded-lg px-2 py-1 transition cursor-pointer ${
+                      scraperSource === "vndb"
+                        ? "bg-indigo-500/20 text-indigo-300 font-medium"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    VNDB
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScraperSource("bangumi")}
+                    className={`rounded-lg px-2 py-1 transition cursor-pointer ${
+                      scraperSource === "bangumi"
+                        ? "bg-fuchsia-500/20 text-fuchsia-300 font-medium"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    Bangumi
+                  </button>
+                </div>
+                <div
+                  className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-0.5 text-xs"
+                  title="标题语言偏好（中文优先 / 日文优先）"
                 >
-                  VNDB (优先)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScraperSource("bangumi")}
-                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                    scraperSource === "bangumi"
-                      ? "bg-fuchsia-500/20 text-fuchsia-300 font-medium"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  Bangumi (中文)
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setTitleLanguage("zh")}
+                    className={`rounded-lg px-2 py-1 transition cursor-pointer ${
+                      titleLanguage === "zh"
+                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    中
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTitleLanguage("ja")}
+                    className={`rounded-lg px-2 py-1 transition cursor-pointer ${
+                      titleLanguage === "ja"
+                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    日
+                  </button>
+                </div>
               </div>
             </div>
 

@@ -104,7 +104,7 @@ GalManager/
 2. **`play_sessions`**：每次游玩会话明细（周/月/年统计与热力图的唯一数据源）
    - `id`、`game_id`、`started_at` (RFC3339)、`ended_at` (RFC3339)、`duration_seconds`
 3. **`settings`**：键值配置表（`key TEXT PRIMARY KEY, value TEXT`）
-   - `le_path`、`magpie_path`、`default_magpie`、`nsfw_blur`（默认 `false`）、`auto_fetch_covers`、`preferred_source` (`vndb | bangumi`)、`theme` (`system | slate | sakura | forest | midnight`)、`startup_page` (`home | all`)、`close_action` (`ask | tray | exit`，默认 `ask`)
+   - `le_path`、`magpie_path`、`default_magpie`、`nsfw_blur`（默认 `false`）、`auto_fetch_covers`、`preferred_source` (`vndb | bangumi`)、`title_language` (`zh | ja`，默认 `zh`)、`theme` (`system | slate | sakura | forest | midnight`)、`startup_page` (`home | all`)、`close_action` (`ask | tray | exit`，默认 `ask`)
 4. **`collections`** & **`game_collections`**：自定义收藏夹（多对多，支持自定义排序）
    - `collections`: `id`、`name`、`created_at`
    - `game_collections`: `(collection_id, game_id)` 复合主键
@@ -125,7 +125,7 @@ GalManager/
 | 收藏夹 | `list_collections` / `create_collection` / `rename_collection` / `delete_collection` / `set_games_in_collection` / `reorder_collection_games` | 自定义收藏夹全套 CRUD、多对多关联与收藏夹内拖拽排序 |
 | 游玩记录 | `list_play_sessions` / `list_all_play_sessions` / `list_daily_play_stats` / `add_manual_play_session` / `delete_play_session` | 单游戏/全量会话查询、手动补录与删除会话 |
 | 启动与停止 | `launch_game` / `stop_game` / `get_running_games` | 启动（含 LE/Magpie/Steam）、精准结束进程、查询运行态 |
-| 刮削与封面 | `scrape_metadata` / `download_cover_image` / `set_local_cover` / `refetch_game_cover` / `sync_missing_covers` / `enrich_games_metadata` | VNDB/Bangumi 搜索、封面下载归档、缺失封面补全与批量元数据补全 |
+| 刮削与封面 | `scrape_metadata` / `download_cover_image` / `set_local_cover` / `refetch_game_cover` / `sync_missing_covers` / `enrich_games_metadata` / `sync_game_titles` | VNDB/Bangumi 搜索（含中/日标题语言偏好）、封面下载归档、缺失封面补全、批量元数据补全与存量库一键同步标题语言 |
 | 系统与设置 | `get_settings` / `save_settings` / `open_folder` / `change_data_dir` / `hide_to_tray` / `exit_app` | 读写配置、调用 Windows `explorer` 打开目录、自定义数据目录热切换与迁移、隐藏到系统托盘与退出应用 |
 | 联网更新 | `get_app_version` / `check_for_updates` / `download_and_install_update` | 获取版本与运行模式、请求 GitHub Releases、软件内进度条下载并自动安装/替换 |
 | 备份与迁移 | `export_backup_bundle` / `inspect_backup_bundle` / `import_backup_bundle` | 一键打包导出数据库/封面/游戏存档为 `.zip`、解析备份清单、异地一键导入与路径自动清理 |
@@ -148,7 +148,8 @@ GalManager/
 - **Magpie 联动**：启动前通过 `sysinfo` 检查 `Magpie.exe` 是否已在运行，未运行则自动拉起。
 - **「未标记」状态保护**：`record_play_session` 仅在 `status = 'unplayed'` 时自动转为 `'playing'`；当 `status = 'none'`（未标记）时**不会**强行修改状态。
 
-### 5.2 元数据与缺失封面补全（`src-tauri/src/scraper.rs`）
+### 5.2 元数据、多语言标题与缺失封面补全（`src-tauri/src/scraper.rs`）
+- **中 / 日标题语言偏好（`title_language: zh | ja`）**：VNDB 查询额外请求 `titles{lang, title, official, main}` 提取 `zh-Hans`（官方优先）→ `zh-Hant` → `ja` / `alttitle`；Bangumi 读取 `name_cn` / `name`。批量导入与单条刮削均支持实时中日切换，且设置页提供 `sync_game_titles` 为已绑定 VNDB / Bangumi ID 的存量游戏一键切换标题语言（VNDB 无中文名时自动回退 Bangumi 补全，仅改主副标题）。
 - 补全优先级遵循用户设置 `preferred_source`（默认 **VNDB 优先**，可切换为 **Bangumi 优先**）：优先按首选源的 ID 精准拉取 → 按原名/标题搜索 → 自动回退另一数据源（Steam 游戏未命中时自动兜底拉取 Steam 官方 `600x900` 竖版封面）。
 - `AppState.cover_syncing`（`AtomicBool`）防止启动静默补全与手动按钮并发冲突；每次请求间隔 `350ms` 防止触发 API 限流。
 

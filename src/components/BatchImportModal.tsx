@@ -26,6 +26,7 @@ import {
   type GameStatus,
   type ScannedGameCandidate,
   type ScraperResult,
+  type TitleLanguage,
 } from "../types";
 import { CustomSelect } from "./CustomSelect";
 import { RippleButton } from "./RippleButton";
@@ -34,6 +35,7 @@ interface BatchImportModalProps {
   existingGames: Game[];
   defaultMagpie: boolean;
   defaultSource?: "vndb" | "bangumi";
+  defaultTitleLanguage?: TitleLanguage;
   onClose: () => void;
   onImported: (imported: Game[], skipped: number) => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -52,6 +54,8 @@ interface ReviewItem {
   // 当前采用的作品信息（可直接编辑或点候选覆盖）
   title: string;
   originalTitle: string;
+  titleZh: string;
+  titleJa: string;
   developer: string;
   releaseDate: string;
   description: string;
@@ -158,6 +162,7 @@ export function BatchImportModal({
   existingGames,
   defaultMagpie,
   defaultSource = "vndb",
+  defaultTitleLanguage = "zh",
   onClose,
   onImported,
   onNotify,
@@ -180,6 +185,9 @@ export function BatchImportModal({
   const [useMagpie, setUseMagpie] = useState(defaultMagpie);
   const [preferredSource, setPreferredSource] = useState<"vndb" | "bangumi">(
     defaultSource
+  );
+  const [titleLanguage, setTitleLanguage] = useState<TitleLanguage>(
+    defaultTitleLanguage
   );
 
   // 第二步：匹配预览 & 选名选封面 & 查重状态
@@ -297,17 +305,79 @@ export function BatchImportModal({
     );
   }
 
+  function resolveLangTitles(
+    zhRaw: string,
+    jaRaw: string,
+    fallbackTitle: string,
+    fallbackOrig: string,
+    lang: TitleLanguage
+  ): { primary: string; secondary: string } {
+    const zh = zhRaw.trim();
+    const ja = jaRaw.trim();
+    if (lang === "ja") {
+      const primary = ja || fallbackTitle || zh;
+      const secondary =
+        zh && zh !== primary
+          ? zh
+          : fallbackOrig && fallbackOrig !== primary
+            ? fallbackOrig
+            : "";
+      return { primary, secondary };
+    }
+    const primary = zh || ja || fallbackTitle;
+    const secondary =
+      ja && ja !== primary
+        ? ja
+        : fallbackOrig && fallbackOrig !== primary
+          ? fallbackOrig
+          : "";
+    return { primary, secondary };
+  }
+
+  function handleSwitchTitleLanguage(nextLang: TitleLanguage) {
+    setTitleLanguage(nextLang);
+    // 在核对步骤中，即时把已匹配条目的主副标题按中/日互换
+    setReviewItems((prev) =>
+      prev.map((item) => {
+        if (item.matchedSource === "none") return item;
+        if (!item.titleZh && !item.titleJa) return item;
+        const { primary, secondary } = resolveLangTitles(
+          item.titleZh,
+          item.titleJa,
+          item.title,
+          item.originalTitle,
+          nextLang
+        );
+        return {
+          ...item,
+          title: primary || item.title,
+          originalTitle: secondary,
+        };
+      })
+    );
+  }
+
   function applyScraperChoice(
     item: ReviewItem,
-    choice: ScraperResult
+    choice: ScraperResult,
+    lang: TitleLanguage = titleLanguage
   ): Partial<ReviewItem> {
-    const nextTitle = choice.title.trim() || item.sourceCandidate.title;
+    const zh = (choice.titleZh || "").trim();
+    const ja = (choice.titleJa || "").trim();
+    const { primary, secondary } = resolveLangTitles(
+      zh,
+      ja,
+      choice.title.trim() || item.sourceCandidate.title,
+      choice.originalTitle || "",
+      lang
+    );
+    const nextTitle = primary || item.sourceCandidate.title;
     const nextVndb = choice.source === "vndb" ? choice.sourceId : "";
     const nextBgm = choice.source === "bangumi" ? choice.sourceId : "";
     const dup = findDuplicateInLibrary(
       {
         title: nextTitle,
-        originalTitle: choice.originalTitle,
+        originalTitle: secondary,
         vndbId: nextVndb,
         bangumiId: nextBgm,
         steamAppId: item.sourceCandidate.steamAppId,
@@ -318,7 +388,9 @@ export function BatchImportModal({
 
     return {
       title: nextTitle,
-      originalTitle: choice.originalTitle || "",
+      originalTitle: secondary,
+      titleZh: zh,
+      titleJa: ja,
       developer: choice.developer || "",
       releaseDate: choice.releaseDate || "",
       description: choice.description || "",
@@ -357,6 +429,8 @@ export function BatchImportModal({
         userTouchedSelect: false,
         title: cand.title,
         originalTitle: "",
+        titleZh: "",
+        titleJa: "",
         developer: "",
         releaseDate: "",
         description: "",
@@ -406,7 +480,7 @@ export function BatchImportModal({
           if (disabledSources.has(src)) continue;
           try {
             const list = await withTimeout(
-              api.scrapeMetadata(src, cur.searchQuery),
+              api.scrapeMetadata(src, cur.searchQuery, titleLanguage),
               5500
             );
             consecutiveFails[src] = 0;
@@ -498,7 +572,10 @@ export function BatchImportModal({
       )
     );
     try {
-      const list = await withTimeout(api.scrapeMetadata(source, q), 5500);
+      const list = await withTimeout(
+        api.scrapeMetadata(source, q, titleLanguage),
+        5500
+      );
       setReviewItems((prev) =>
         prev.map((item) => {
           if (item.key !== key) return item;
@@ -537,6 +614,8 @@ export function BatchImportModal({
     updateReviewItem(item.key, {
       title: item.sourceCandidate.title,
       originalTitle: "",
+      titleZh: "",
+      titleJa: "",
       developer: "",
       releaseDate: "",
       description: "",
@@ -992,6 +1071,34 @@ export function BatchImportModal({
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    <span>标题语言</span>
+                    <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => handleSwitchTitleLanguage("zh")}
+                        className={`rounded-md px-2 py-0.5 transition cursor-pointer ${
+                          titleLanguage === "zh"
+                            ? "bg-fuchsia-500/20 text-fuchsia-200"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        中文优先
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSwitchTitleLanguage("ja")}
+                        className={`rounded-md px-2 py-0.5 transition cursor-pointer ${
+                          titleLanguage === "ja"
+                            ? "bg-fuchsia-500/20 text-fuchsia-200"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        日文优先
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
                     <span>初始状态</span>
                     <CustomSelect<GameStatus>
                       value={defaultStatus}
@@ -1090,12 +1197,42 @@ export function BatchImportModal({
                 )}
               </div>
 
-              {duplicateCount > 0 && (
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-[11px] text-amber-200">
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-                  检测到 {duplicateCount} 部与库中已有作品重复（已自动取消勾选，如需保留可手动勾回）
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                  <span>标题</span>
+                  <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchTitleLanguage("zh")}
+                      className={`rounded-md px-2 py-0.5 transition cursor-pointer ${
+                        titleLanguage === "zh"
+                          ? "bg-fuchsia-500/20 text-fuchsia-200"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      中文优先
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchTitleLanguage("ja")}
+                      className={`rounded-md px-2 py-0.5 transition cursor-pointer ${
+                        titleLanguage === "ja"
+                          ? "bg-fuchsia-500/20 text-fuchsia-200"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      日文优先
+                    </button>
+                  </div>
                 </div>
-              )}
+
+                {duplicateCount > 0 && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-[11px] text-amber-200">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+                    检测到 {duplicateCount} 部与库中已有作品重复（已自动取消勾选，如需保留可手动勾回）
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* 第二步预览挑选列表 */}

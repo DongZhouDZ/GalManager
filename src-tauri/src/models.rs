@@ -92,6 +92,7 @@ pub struct AppSettings {
     pub nsfw_blur: bool,
     pub auto_fetch_covers: bool,
     pub preferred_source: String, // vndb | bangumi
+    pub title_language: String,   // zh | ja
     pub theme: String,            // system | slate | sakura | forest | midnight
     pub startup_page: String,     // home | all
     pub close_action: String,     // ask | tray | exit
@@ -122,6 +123,10 @@ pub struct ScraperResult {
     pub source_id: String,
     pub title: String,
     pub original_title: String,
+    #[serde(default)]
+    pub title_zh: String,
+    #[serde(default)]
+    pub title_ja: String,
     pub developer: String,
     pub release_date: String,
     pub description: String,
@@ -212,5 +217,14 @@ pub struct MetadataUpdatedPayload {
 pub struct EnrichMetadataSummary {
     pub total: usize,
     pub matched: usize,
+    pub failed: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TitleSyncSummary {
+    pub total: usize,
+    pub updated: usize,
+    pub skipped: usize,
     pub failed: usize,
 }

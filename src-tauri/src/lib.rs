@@ -12,6 +12,7 @@ use models::{
     AppSettings, BatchImportItem, BatchImportSummary, Collection, CoverSyncSummary,
     CoverUpdatedPayload, DailyPlayStat, EnrichMetadataSummary, Game, GameInput,
     MetadataUpdatedPayload, PlaySession, RunningGameInfo, ScannedGameCandidate, ScraperResult,
+    TitleSyncSummary,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -561,19 +562,21 @@ fn save_settings(
     nsfw_blur: bool,
     auto_fetch_covers: bool,
     preferred_source: Option<String>,
+    title_language: Option<String>,
     theme: String,
     startup_page: String,
     close_action: Option<String>,
 ) -> Result<AppSettings, String> {
-    let source = preferred_source.unwrap_or_else(|| "vndb".to_string());
-    let resolved_close = match close_action {
-        Some(v) => v,
-        None => state
-            .db
-            .get_settings()
-            .map(|s| s.close_action)
-            .unwrap_or_else(|_| "ask".to_string()),
-    };
+    let existing = state.db.get_settings().ok();
+    let source = preferred_source
+        .or_else(|| existing.as_ref().map(|s| s.preferred_source.clone()))
+        .unwrap_or_else(|| "vndb".to_string());
+    let lang = title_language
+        .or_else(|| existing.as_ref().map(|s| s.title_language.clone()))
+        .unwrap_or_else(|| "zh".to_string());
+    let resolved_close = close_action
+        .or_else(|| existing.as_ref().map(|s| s.close_action.clone()))
+        .unwrap_or_else(|| "ask".to_string());
     state
         .db
         .save_settings(
@@ -583,6 +586,7 @@ fn save_settings(
             nsfw_blur,
             auto_fetch_covers,
             &source,
+            &lang,
             &theme,
             &startup_page,
             &resolved_close,
@@ -730,14 +734,22 @@ fn stop_game(state: State<'_, AppState>, game_id: String) -> Result<(), String> 
 }
 
 #[tauri::command]
-async fn scrape_metadata(source: String, query: String) -> Result<Vec<ScraperResult>, String> {
+async fn scrape_metadata(
+    state: State<'_, AppState>,
+    source: String,
+    query: String,
+    title_language: Option<String>,
+) -> Result<Vec<ScraperResult>, String> {
     let trimmed = query.trim();
     if trimmed.is_empty() {
         return Err("请输入要搜索的游戏名称".to_string());
     }
+    let lang = title_language
+        .or_else(|| state.db.get_settings().ok().map(|s| s.title_language))
+        .unwrap_or_else(|| "zh".to_string());
     match source.as_str() {
-        "vndb" => scraper::search_vndb(trimmed).await,
-        "bangumi" => scraper::search_bangumi(trimmed).await,
+        "vndb" => scraper::search_vndb(trimmed, &lang).await,
+        "bangumi" => scraper::search_bangumi(trimmed, &lang).await,
         _ => Err(format!("不支持的数据源: {}", source)),
     }
 }
@@ -1040,11 +1052,17 @@ async fn enrich_games_metadata(
         let query = scanner::clean_folder_title(&game.title);
         let mut best: Option<ScraperResult> = None;
 
+        let lang = state
+            .db
+            .get_settings()
+            .map(|s| s.title_language)
+            .unwrap_or_else(|_| "zh".to_string());
+
         if !query.is_empty() {
             for src in sources {
                 let res = match src {
-                    "bangumi" => scraper::search_bangumi(&query).await,
-                    _ => scraper::search_vndb(&query).await,
+                    "bangumi" => scraper::search_bangumi(&query, &lang).await,
+                    _ => scraper::search_vndb(&query, &lang).await,
                 };
                 if let Ok(list) = res {
                     if let Some(first) = list.into_iter().next() {
@@ -1187,6 +1205,162 @@ async fn enrich_games_metadata(
     })
 }
 
+fn normalize_title_key(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .filter(|c| {
+            !c.is_whitespace()
+                && !matches!(
+                    c,
+                    '-' | '_'
+                        | '·'
+                        | '・'
+                        | '＊'
+                        | '*'
+                        | ':'
+                        | '：'
+                        | '!'
+                        | '！'
+                        | '?'
+                        | '？'
+                        | '~'
+                        | '～'
+                        | '「'
+                        | '」'
+                        | '『'
+                        | '』'
+                        | '('
+                        | ')'
+                        | '（'
+                        | '）'
+                        | '['
+                        | ']'
+                        | '【'
+                        | '】'
+                        | ','
+                        | '.'
+                        | '，'
+                        | '。'
+                )
+        })
+        .collect()
+}
+
+/// 按所选标题语言偏好（zh / ja）一键批量同步已绑定 VNDB / Bangumi ID 的存量游戏标题
+#[tauri::command]
+async fn sync_game_titles(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    title_language: Option<String>,
+) -> Result<TitleSyncSummary, String> {
+    let lang = title_language
+        .or_else(|| state.db.get_settings().ok().map(|s| s.title_language))
+        .unwrap_or_else(|| "zh".to_string());
+
+    let games = state.db.list_games().map_err(|e| e.to_string())?;
+    let candidates: Vec<Game> = games
+        .into_iter()
+        .filter(|g| !g.vndb_id.trim().is_empty() || !g.bangumi_id.trim().is_empty())
+        .collect();
+
+    let total = candidates.len();
+    let mut updated_count = 0usize;
+    let mut skipped = 0usize;
+    let mut failed = 0usize;
+
+    for (idx, game) in candidates.into_iter().enumerate() {
+        let mut zh = String::new();
+        let mut ja = String::new();
+        let mut fallback = String::new();
+
+        if !game.vndb_id.trim().is_empty() {
+            if let Ok(Some((v_zh, v_ja, v_fb))) =
+                scraper::fetch_vndb_titles_by_id(game.vndb_id.trim()).await
+            {
+                zh = v_zh;
+                ja = v_ja;
+                fallback = v_fb;
+            }
+        }
+
+        if !game.bangumi_id.trim().is_empty() && (zh.is_empty() || ja.is_empty()) {
+            if let Ok(Some((b_zh, b_ja))) =
+                scraper::fetch_bangumi_titles_by_id(game.bangumi_id.trim()).await
+            {
+                if zh.is_empty() {
+                    zh = b_zh;
+                }
+                if ja.is_empty() {
+                    ja = b_ja;
+                }
+            }
+        }
+
+        // 若选择中文优先且 VNDB 未收录中文名，尝试去 Bangumi 补中文名，但严格要求日文原名归一化完全一致以防张冠李戴
+        if lang == "zh" && zh.is_empty() && game.bangumi_id.trim().is_empty() {
+            let query = if !ja.is_empty() {
+                ja.clone()
+            } else if !game.original_title.trim().is_empty() {
+                game.original_title.trim().to_string()
+            } else {
+                game.title.trim().to_string()
+            };
+            let target_key = normalize_title_key(&query);
+            if !query.is_empty() && !target_key.is_empty() {
+                if let Ok(list) = scraper::search_bangumi(&query, "zh").await {
+                    if let Some(hit) = list.into_iter().find(|r| {
+                        !r.title_zh.is_empty() && normalize_title_key(&r.title_ja) == target_key
+                    }) {
+                        zh = hit.title_zh;
+                        if ja.is_empty() && !hit.title_ja.is_empty() {
+                            ja = hit.title_ja;
+                        }
+                    }
+                }
+            }
+        }
+
+        if zh.is_empty() && ja.is_empty() && fallback.is_empty() {
+            failed += 1;
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            continue;
+        }
+
+        let (next_title, next_original) =
+            scraper::resolve_display_titles(&zh, &ja, &fallback, &lang);
+        if next_title.is_empty()
+            || (next_title == game.title && next_original == game.original_title)
+        {
+            skipped += 1;
+        } else if let Ok(saved) =
+            state
+                .db
+                .update_game_titles(&game.id, &next_title, &next_original)
+        {
+            updated_count += 1;
+            let _ = app.emit(
+                "game-metadata-updated",
+                MetadataUpdatedPayload {
+                    game: saved,
+                    current: idx + 1,
+                    total,
+                },
+            );
+        } else {
+            failed += 1;
+        }
+
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+
+    Ok(TitleSyncSummary {
+        total,
+        updated: updated_count,
+        skipped,
+        failed,
+    })
+}
+
 #[tauri::command]
 async fn export_backup_bundle(
     state: State<'_, AppState>,
@@ -1310,6 +1484,7 @@ pub fn run() {
             scan_steam_games,
             batch_import_games,
             enrich_games_metadata,
+            sync_game_titles,
             get_app_version,
             check_for_updates,
             download_and_install_update,

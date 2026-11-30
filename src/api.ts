@@ -19,6 +19,8 @@ import type {
   RunningGameInfo,
   ScannedGameCandidate,
   ScraperResult,
+  TitleLanguage,
+  TitleSyncSummary,
   UpdateInfo,
 } from "./types";
 
@@ -82,6 +84,7 @@ export const api = {
     nsfwBlur: boolean;
     autoFetchCovers: boolean;
     preferredSource?: "vndb" | "bangumi";
+    titleLanguage?: TitleLanguage;
     theme: string;
     startupPage: string;
     closeAction?: "ask" | "tray" | "exit";
@@ -89,12 +92,17 @@ export const api = {
   hideToTray: () => invoke<void>("hide_to_tray"),
   exitApp: () => invoke<void>("exit_app"),
   syncMissingCovers: () => invoke<CoverSyncSummary>("sync_missing_covers"),
+  syncGameTitles: (titleLanguage?: TitleLanguage) =>
+    invoke<TitleSyncSummary>("sync_game_titles", { titleLanguage }),
   getRunningGames: () => invoke<RunningGameInfo[]>("get_running_games"),
   launchGame: (gameId: string) =>
     invoke<RunningGameInfo>("launch_game", { gameId }),
   stopGame: (gameId: string) => invoke<void>("stop_game", { gameId }),
-  scrapeMetadata: (source: "vndb" | "bangumi", query: string) =>
-    invoke<ScraperResult[]>("scrape_metadata", { source, query }),
+  scrapeMetadata: (
+    source: "vndb" | "bangumi",
+    query: string,
+    titleLanguage?: TitleLanguage
+  ) => invoke<ScraperResult[]>("scrape_metadata", { source, query, titleLanguage }),
   downloadCoverImage: (url: string) =>
     invoke<string>("download_cover_image", { url }),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),

@@ -5,6 +5,7 @@ export type ThemeId = "system" | ResolvedThemeId;
 export type StartupPage = "home" | "all";
 export type CloseAction = "ask" | "tray" | "exit";
 export type MetadataSource = "vndb" | "bangumi";
+export type TitleLanguage = "zh" | "ja";
 
 export const THEME_PRESETS: {
   id: ThemeId;
@@ -124,6 +125,7 @@ export interface AppSettings {
   nsfwBlur: boolean;
   autoFetchCovers: boolean;
   preferredSource: MetadataSource;
+  titleLanguage: TitleLanguage;
   theme: ThemeId;
   startupPage: StartupPage;
   closeAction: CloseAction;
@@ -148,6 +150,8 @@ export interface ScraperResult {
   sourceId: string;
   title: string;
   originalTitle: string;
+  titleZh?: string;
+  titleJa?: string;
   developer: string;
   releaseDate: string;
   description: string;
@@ -214,6 +218,13 @@ export interface MetadataUpdatedPayload {
 export interface EnrichMetadataSummary {
   total: number;
   matched: number;
+  failed: number;
+}
+
+export interface TitleSyncSummary {
+  total: number;
+  updated: number;
+  skipped: number;
   failed: number;
 }
 
