@@ -39,14 +39,14 @@ GalManager/
 │       ├── GameGrid.tsx            # 海报墙 & 列表双视图、Ctrl+滚轮缩放、卡片右上角/右侧省略号菜单、拖拽排序、多选高亮、滚动位置恢复、空状态引导
 │       ├── LibraryFilterBar.tsx    # 顶部多维筛选条（状态多选、社团搜索下拉、标签多选交集、启动来源切换与已选胶囊）
 │       ├── GameDetail.tsx          # 沉浸式详情页、启动/停止、LE/Magpie 开关、评分/笔记、手动补录游玩时段、单游戏时长趋势柱形图
-│       ├── GamePlaytimeChart.tsx   # 单游戏时长统计柱形图（日/周/月/年/全部 5 尺度切换与周期翻页）
+│       ├── GamePlaytimeChart.tsx   # 单游戏时长统计柱形图（日/周/月/年/全部 5 尺度切换、周期翻页与点击柱条下钻次级尺度）
 │       ├── GameModal.tsx           # 添加/编辑游戏弹窗 + VNDB(优先)/Bangumi 在线刮削面板
 │       ├── BatchImportModal.tsx    # 本地文件夹扫描 & Steam 库扫描批量导入弹窗
 │       ├── AddToCollectionModal.tsx# 快速将游戏加入/移出收藏夹弹窗
 │       ├── OnboardingModal.tsx     # 首次启动新手引导弹窗
 │       ├── UpdateModal.tsx         # 联网检查更新弹窗（版本对比、更新日志、进度条直下与自动升级）
 │       ├── GameContextMenu.tsx     # 暗黑毛玻璃自定义右键/省略号菜单（前排多选入口含 Ctrl+左键提示、单选与批量操作、边缘防裁切）
-│       ├── StatsView.tsx           # 周/月/年交互式柱状图、单列作品排行、26 周每日热力图、全库总览
+│       ├── StatsView.tsx           # 日/周/月/年/生涯交互式柱状图（支持点击下钻次级尺度）、单列作品排行、26 周每日热力图、全库总览
 │       ├── SettingsView.tsx        # 即时自动保存设置（主题配色含跟随系统、启动默认页、关闭主窗口行为、LE/Magpie 路径、数据迁移与一键备份）
 │       ├── BackupImportModal.tsx   # 备份包清单预览、分项勾选恢复（数据/存档）与导入结果报告弹窗
 │       ├── CloseConfirmModal.tsx   # 关闭窗口行为选择弹窗（托盘/退出 + 不再提醒）与游戏运行中退出二次确认弹窗

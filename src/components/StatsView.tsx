@@ -60,6 +60,49 @@ function formatCompactHours(seconds: number): string {
   return `${(seconds / 3600).toFixed(1)}时`;
 }
 
+function resolveDrillDownTarget(
+  periodMode: StatsPeriodMode,
+  bucketKey: string,
+  lifetimeByYear: boolean
+): { mode: StatsPeriodMode; offset: number; hint: string } | null {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+
+  if (periodMode === "lifetime" && lifetimeByYear) {
+    const y = Number(bucketKey);
+    if (!Number.isFinite(y) || y > now.getFullYear()) return null;
+    return { mode: "year", offset: y - now.getFullYear(), hint: "点击查看该年明细" };
+  }
+
+  if (periodMode === "year" || (periodMode === "lifetime" && !lifetimeByYear)) {
+    const [yStr, mStr] = bucketKey.split("-");
+    const y = Number(yStr);
+    const m = Number(mStr);
+    if (!Number.isFinite(y) || !Number.isFinite(m)) return null;
+    const monthDiff = (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth());
+    if (monthDiff > 0) return null;
+    return { mode: "month", offset: monthDiff, hint: "点击查看该月明细" };
+  }
+
+  if (periodMode === "month" || periodMode === "week") {
+    const [yStr, mStr, dStr] = bucketKey.split("-");
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const d = Number(dStr);
+    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+      return null;
+    }
+    const target = new Date(y, m - 1, d);
+    const dayDiff = Math.round(
+      (target.getTime() - now.getTime()) / (24 * 3600 * 1000)
+    );
+    if (dayDiff > 0) return null;
+    return { mode: "day", offset: dayDiff, hint: "点击查看当日明细" };
+  }
+
+  return null;
+}
+
 export function StatsView({
   games,
   nsfwBlur,
@@ -584,15 +627,35 @@ export function StatsView({
                   ? Math.max(6, Math.round((b.seconds / periodStats.maxBucketSeconds) * 100))
                   : 0;
               const compact = formatCompactHours(b.seconds);
+              const drillTarget = resolveDrillDownTarget(
+                periodMode,
+                b.key,
+                periodStats.lifetimeByYear
+              );
 
               return (
                 <div
                   key={b.key}
-                  className="group relative flex h-full flex-1 flex-col items-center justify-end"
+                  onClick={() => {
+                    if (!drillTarget) return;
+                    setPeriodMode(drillTarget.mode);
+                    setOffset(drillTarget.offset);
+                    setShowAllPeriodGames(false);
+                  }}
+                  className={`group relative flex h-full flex-1 flex-col items-center justify-end ${
+                    drillTarget ? "cursor-pointer" : ""
+                  }`}
                 >
                   {/* 悬浮 Tooltip */}
-                  <div className="pointer-events-none absolute -top-9 z-20 hidden whitespace-nowrap rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-100 shadow-xl group-hover:block">
-                    {b.subLabel}：{formatPlayTime(b.seconds)}
+                  <div className="pointer-events-none absolute -top-11 z-20 hidden whitespace-nowrap rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-center text-[11px] text-zinc-100 shadow-xl group-hover:block">
+                    <div>
+                      {b.subLabel}：{formatPlayTime(b.seconds)}
+                    </div>
+                    {drillTarget && (
+                      <div className="text-[10px] text-fuchsia-300/90">
+                        {drillTarget.hint}
+                      </div>
+                    )}
                   </div>
 
                   {/* 顶部数值（周/年视图直接展示，日/月柱子较密悬停查看） */}
