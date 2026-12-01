@@ -268,8 +268,10 @@ export function QuickNoteWindow() {
                         2,
                         "0"
                       )}`;
+                      const ext =
+                        imagePath.toLowerCase().endsWith(".png") ? "png" : "jpg";
                       const dest = await pickImageSavePath(
-                        `${safeName}_${stamp}.png`
+                        `${safeName}_${stamp}.${ext}`
                       );
                       if (!dest) return;
                       await api.saveFileCopy(imagePath, dest);

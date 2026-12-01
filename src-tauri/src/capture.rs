@@ -152,6 +152,74 @@ mod win {
         fn GetModuleHandleW(lp_module_name: *const u16) -> isize;
     }
 
+    #[repr(C)]
+    struct GUID {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
+    }
+
+    #[repr(C)]
+    struct GdiplusStartupInput {
+        gdiplus_version: u32,
+        debug_event_callback: usize,
+        suppress_background_thread: BOOL,
+        suppress_external_codecs: BOOL,
+    }
+
+    #[repr(C)]
+    struct EncoderParameter {
+        guid: GUID,
+        number_of_values: u32,
+        value_type: u32,
+        value: *const c_void,
+    }
+
+    #[repr(C)]
+    struct EncoderParameters {
+        count: u32,
+        parameter: [EncoderParameter; 1],
+    }
+
+    const CLSID_JPEG_ENCODER: GUID = GUID {
+        data1: 0x557CF401,
+        data2: 0x1A04,
+        data3: 0x11D3,
+        data4: [0x9A, 0x73, 0x00, 0x00, 0xF8, 0x1E, 0xF3, 0x2E],
+    };
+
+    const ENCODER_QUALITY_GUID: GUID = GUID {
+        data1: 0x1D5BE4B5,
+        data2: 0xFA4A,
+        data3: 0x452D,
+        data4: [0x9C, 0xDD, 0x5D, 0xB3, 0x51, 0x05, 0xE7, 0xEB],
+    };
+
+    const ENCODER_VALUE_TYPE_LONG: u32 = 4;
+
+    #[link(name = "gdiplus")]
+    unsafe extern "system" {
+        fn GdiplusStartup(
+            token: *mut usize,
+            input: *const GdiplusStartupInput,
+            output: *mut c_void,
+        ) -> i32;
+        fn GdiplusShutdown(token: usize);
+        fn GdipCreateBitmapFromHBITMAP(
+            hbm: HBITMAP,
+            hpal: isize,
+            bitmap: *mut *mut c_void,
+        ) -> i32;
+        fn GdipSaveImageToFile(
+            image: *mut c_void,
+            filename: *const u16,
+            clsid_encoder: *const GUID,
+            encoder_params: *const EncoderParameters,
+        ) -> i32;
+        fn GdipDisposeImage(image: *mut c_void) -> i32;
+    }
+
     #[link(name = "dwmapi")]
     unsafe extern "system" {
         fn DwmSetWindowAttribute(
@@ -381,7 +449,63 @@ mod win {
         }
     }
 
-    pub fn capture_screen_to_png(dest_path: &Path, mode: &str) -> Result<CaptureResult, String> {
+    unsafe fn save_hbitmap_as_jpeg(hbm: HBITMAP, dest_path: &Path, quality: u32) -> Result<(), String> {
+        let mut token: usize = 0;
+        let startup = GdiplusStartupInput {
+            gdiplus_version: 1,
+            debug_event_callback: 0,
+            suppress_background_thread: 0,
+            suppress_external_codecs: 0,
+        };
+        let status = unsafe { GdiplusStartup(&mut token, &startup, std::ptr::null_mut()) };
+        if status != 0 {
+            return Err(format!("GDI+ 初始化失败: {}", status));
+        }
+
+        let mut gp_bitmap: *mut c_void = std::ptr::null_mut();
+        let st_create = unsafe { GdipCreateBitmapFromHBITMAP(hbm, 0, &mut gp_bitmap) };
+        if st_create != 0 || gp_bitmap.is_null() {
+            unsafe { GdiplusShutdown(token) };
+            return Err(format!("GDI+ 创建位图失败: {}", st_create));
+        }
+
+        let q = quality.clamp(60, 100);
+        let params = EncoderParameters {
+            count: 1,
+            parameter: [EncoderParameter {
+                guid: ENCODER_QUALITY_GUID,
+                number_of_values: 1,
+                value_type: ENCODER_VALUE_TYPE_LONG,
+                value: &q as *const u32 as *const c_void,
+            }],
+        };
+
+        let wide_path = to_wide(&dest_path.to_string_lossy());
+        let st_save = unsafe {
+            GdipSaveImageToFile(
+                gp_bitmap,
+                wide_path.as_ptr(),
+                &CLSID_JPEG_ENCODER,
+                &params,
+            )
+        };
+
+        unsafe {
+            GdipDisposeImage(gp_bitmap);
+            GdiplusShutdown(token);
+        }
+
+        if st_save != 0 {
+            return Err(format!("GDI+ 保存 JPG 失败: {}", st_save));
+        }
+        Ok(())
+    }
+
+    pub fn capture_screen_to_file(
+        dest_path: &Path,
+        mode: &str,
+        format: &str,
+    ) -> Result<CaptureResult, String> {
         let (rect, used_magpie, mode_used) = match mode {
             "screen" => {
                 let fg = unsafe { GetForegroundWindow() };
@@ -419,8 +543,11 @@ mod win {
 
         let width = (rect.right - rect.left).max(1) as u32;
         let height = (rect.bottom - rect.top).max(1) as u32;
+        let use_jpeg = format != "png";
 
-        let mut bgra = vec![0u8; (width as usize) * (height as usize) * 4];
+        if let Some(parent) = dest_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
 
         unsafe {
             let screen_dc = GetDC(0);
@@ -458,6 +585,23 @@ mod win {
                 return Err("截屏 BitBlt 失败".to_string());
             }
 
+            if use_jpeg {
+                // 先将 hbm 从 mem_dc 选出再交给 GDI+ 编码，直接省去像素拷贝，2K 仅 ~400KB 且极快
+                SelectObject(mem_dc, old_obj);
+                let jpg_res = save_hbitmap_as_jpeg(hbm, dest_path, 92);
+                DeleteObject(hbm);
+                DeleteDC(mem_dc);
+                ReleaseDC(0, screen_dc);
+                jpg_res?;
+                return Ok(CaptureResult {
+                    width,
+                    height,
+                    used_magpie,
+                    mode_used,
+                });
+            }
+
+            let mut bgra = vec![0u8; (width as usize) * (height as usize) * 4];
             let mut bmi = BITMAPINFO {
                 bmi_header: BITMAPINFOHEADER {
                     bi_size: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
@@ -498,33 +642,30 @@ mod win {
             if scanlines == 0 {
                 return Err("读取截屏像素数据失败".to_string());
             }
-        }
 
-        // BGRA -> RGB（省 25% 体积且加速 PNG 编码）
-        let pixel_count = (width as usize) * (height as usize);
-        let mut rgb = Vec::with_capacity(pixel_count * 3);
-        for chunk in bgra.chunks_exact(4) {
-            rgb.push(chunk[2]);
-            rgb.push(chunk[1]);
-            rgb.push(chunk[0]);
-        }
+            // BGRA -> RGB
+            let pixel_count = (width as usize) * (height as usize);
+            let mut rgb = Vec::with_capacity(pixel_count * 3);
+            for chunk in bgra.chunks_exact(4) {
+                rgb.push(chunk[2]);
+                rgb.push(chunk[1]);
+                rgb.push(chunk[0]);
+            }
 
-        if let Some(parent) = dest_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
+            let file = File::create(dest_path).map_err(|e| format!("创建截图文件失败: {}", e))?;
+            let writer = BufWriter::new(file);
+            let mut encoder = png::Encoder::new(writer, width, height);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder.set_compression(png::Compression::Fast);
+            encoder.set_filter(png::Filter::Sub);
+            let mut png_writer = encoder
+                .write_header()
+                .map_err(|e| format!("写入 PNG 头失败: {}", e))?;
+            png_writer
+                .write_image_data(&rgb)
+                .map_err(|e| format!("写入 PNG 像素失败: {}", e))?;
         }
-        let file = File::create(dest_path).map_err(|e| format!("创建截图文件失败: {}", e))?;
-        let writer = BufWriter::new(file);
-        let mut encoder = png::Encoder::new(writer, width, height);
-        encoder.set_color(png::ColorType::Rgb);
-        encoder.set_depth(png::BitDepth::Eight);
-        encoder.set_compression(png::Compression::Fast);
-        encoder.set_filter(png::Filter::NoFilter);
-        let mut png_writer = encoder
-            .write_header()
-            .map_err(|e| format!("写入 PNG 头失败: {}", e))?;
-        png_writer
-            .write_image_data(&rgb)
-            .map_err(|e| format!("写入 PNG 像素失败: {}", e))?;
 
         Ok(CaptureResult {
             width,
@@ -958,17 +1099,36 @@ mod win {
 mod win {
     use super::*;
 
-    pub fn capture_screen_to_png(_dest_path: &Path, _mode: &str) -> Result<CaptureResult, String> {
+    pub fn capture_screen_to_file(
+        _dest_path: &Path,
+        _mode: &str,
+        _format: &str,
+    ) -> Result<CaptureResult, String> {
         Err("当前仅支持在 Windows 平台使用全局截屏".to_string())
     }
 
-    pub fn configure_no_activate_toast(_hwnd: isize) {}
-    pub fn show_window_no_activate(_hwnd: isize, _x: i32, _y: i32, _w: i32, _h: i32) {}
     pub fn hide_window_native(_hwnd: isize) {}
-    pub fn get_primary_work_area() -> (i32, i32, i32, i32) {
-        (0, 0, 1920, 1080)
-    }
     pub fn show_native_toast(_title: String, _subtitle: String, _light: bool) {}
 }
 
-pub use win::{capture_screen_to_png, hide_window_native, show_native_toast};
+pub use win::{capture_screen_to_file, hide_window_native, show_native_toast};
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gdiplus_jpeg_capture_produces_valid_compact_file() {
+        let dest = std::env::temp_dir().join(format!(
+            "galmanager_cap_test_{}.jpg",
+            uuid::Uuid::new_v4()
+        ));
+        let res = capture_screen_to_file(&dest, "screen", "jpg").unwrap();
+        assert!(res.width > 0 && res.height > 0);
+        let bytes = std::fs::read(&dest).unwrap();
+        // JPEG 魔数 FF D8 FF
+        assert!(bytes.len() > 1024);
+        assert_eq!(&bytes[0..3], &[0xFF, 0xD8, 0xFF]);
+        let _ = std::fs::remove_file(&dest);
+    }
+}

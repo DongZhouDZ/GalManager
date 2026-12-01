@@ -148,6 +148,7 @@ function App() {
     screenshotHotkey: "Ctrl+Alt+S",
     quickNoteHotkey: "Ctrl+Alt+D",
     captureMode: "auto",
+    captureFormat: "jpg",
     postSessionJournalPrompt: true,
   });
   const [runningGames, setRunningGames] = useState<RunningGameInfo[]>([]);

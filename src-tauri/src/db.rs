@@ -942,6 +942,9 @@ impl Database {
         let capture_mode = get_val("capture_mode")
             .filter(|s| matches!(s.as_str(), "auto" | "window" | "screen"))
             .unwrap_or_else(|| "auto".to_string());
+        let capture_format = get_val("capture_format")
+            .filter(|s| matches!(s.as_str(), "jpg" | "png"))
+            .unwrap_or_else(|| "jpg".to_string());
         let post_session_journal_prompt = get_val("post_session_journal_prompt")
             .map(|v| v == "true")
             .unwrap_or(true);
@@ -962,6 +965,7 @@ impl Database {
             screenshot_hotkey,
             quick_note_hotkey,
             capture_mode,
+            capture_format,
             post_session_journal_prompt,
         })
     }
@@ -996,6 +1000,7 @@ impl Database {
         screenshot_hotkey: &str,
         quick_note_hotkey: &str,
         capture_mode: &str,
+        capture_format: &str,
         post_session_journal_prompt: bool,
     ) -> Result<AppSettings> {
         let conn = self.connect()?;
@@ -1015,6 +1020,7 @@ impl Database {
             "screen" => "screen",
             _ => "auto",
         };
+        let normalized_capture_format = if capture_format == "png" { "png" } else { "jpg" };
         let normalized_ss_hk = if screenshot_hotkey.trim().is_empty() {
             "Ctrl+Alt+S".to_string()
         } else {
@@ -1052,6 +1058,7 @@ impl Database {
             ("screenshot_hotkey", normalized_ss_hk),
             ("quick_note_hotkey", normalized_qn_hk),
             ("capture_mode", normalized_capture_mode.to_string()),
+            ("capture_format", normalized_capture_format.to_string()),
             (
                 "post_session_journal_prompt",
                 if post_session_journal_prompt {

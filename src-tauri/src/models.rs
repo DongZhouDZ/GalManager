@@ -105,12 +105,18 @@ pub struct AppSettings {
     pub quick_note_hotkey: String,
     #[serde(default = "default_capture_mode")]
     pub capture_mode: String, // auto | window | screen
+    #[serde(default = "default_capture_format")]
+    pub capture_format: String, // jpg | png
     #[serde(default = "default_post_session_journal_prompt")]
     pub post_session_journal_prompt: bool,
 }
 
 fn default_hotkey_enabled() -> bool {
     true
+}
+
+fn default_capture_format() -> String {
+    "jpg".to_string()
 }
 
 fn default_post_session_journal_prompt() -> bool {

@@ -38,6 +38,7 @@ import {
   THEME_PRESETS,
   type AppSettings,
   type BackupManifest,
+  type CaptureFormat,
   type CaptureMode,
   type CloseAction,
   type MetadataSource,
@@ -124,6 +125,9 @@ export function SettingsView({
   const [captureMode, setCaptureMode] = useState<CaptureMode>(
     settings.captureMode || "auto"
   );
+  const [captureFormat, setCaptureFormat] = useState<CaptureFormat>(
+    settings.captureFormat || "jpg"
+  );
   const [postSessionJournalPrompt, setPostSessionJournalPrompt] = useState(
     settings.postSessionJournalPrompt ?? true
   );
@@ -168,6 +172,7 @@ export function SettingsView({
     setScreenshotHotkey(settings.screenshotHotkey || "Ctrl+Alt+S");
     setQuickNoteHotkey(settings.quickNoteHotkey || "Ctrl+Alt+D");
     setCaptureMode(settings.captureMode || "auto");
+    setCaptureFormat(settings.captureFormat || "jpg");
     setPostSessionJournalPrompt(settings.postSessionJournalPrompt ?? true);
   }, [settings]);
 
@@ -256,6 +261,7 @@ export function SettingsView({
       screenshotHotkey: string;
       quickNoteHotkey: string;
       captureMode: CaptureMode;
+      captureFormat: CaptureFormat;
       postSessionJournalPrompt: boolean;
     }>
   ) {
@@ -275,6 +281,7 @@ export function SettingsView({
         screenshotHotkey: patch.screenshotHotkey ?? screenshotHotkey,
         quickNoteHotkey: patch.quickNoteHotkey ?? quickNoteHotkey,
         captureMode: patch.captureMode ?? captureMode,
+        captureFormat: patch.captureFormat ?? captureFormat,
         postSessionJournalPrompt:
           patch.postSessionJournalPrompt ?? postSessionJournalPrompt,
       });
@@ -973,6 +980,42 @@ export function SettingsView({
                 >
                   预览提示
                 </button>
+              </div>
+            </div>
+
+            {/* 截图保存格式 */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+              <div>
+                <div className="text-xs font-medium text-zinc-200">
+                  截图保存格式
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  「高质量 JPG」清晰度几乎无损但体积小 10 倍，长期堆积更省硬盘与备份空间
+                </div>
+              </div>
+              <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+                {(
+                  [
+                    { id: "jpg", label: "高质量 JPG（推荐）" },
+                    { id: "png", label: "无损 PNG" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setCaptureFormat(opt.id);
+                      void persistSettings({ captureFormat: opt.id });
+                    }}
+                    className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                      captureFormat === opt.id
+                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
 

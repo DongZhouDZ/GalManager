@@ -652,6 +652,7 @@ fn save_settings(
     screenshot_hotkey: Option<String>,
     quick_note_hotkey: Option<String>,
     capture_mode: Option<String>,
+    capture_format: Option<String>,
     post_session_journal_prompt: Option<bool>,
 ) -> Result<AppSettings, String> {
     let existing = state.db.get_settings().ok();
@@ -676,6 +677,9 @@ fn save_settings(
     let resolved_capture_mode = capture_mode
         .or_else(|| existing.as_ref().map(|s| s.capture_mode.clone()))
         .unwrap_or_else(|| "auto".to_string());
+    let resolved_capture_format = capture_format
+        .or_else(|| existing.as_ref().map(|s| s.capture_format.clone()))
+        .unwrap_or_else(|| "jpg".to_string());
     let resolved_post_session_prompt = post_session_journal_prompt
         .or_else(|| existing.as_ref().map(|s| s.post_session_journal_prompt))
         .unwrap_or(true);
@@ -696,6 +700,7 @@ fn save_settings(
             &resolved_ss_hk,
             &resolved_qn_hk,
             &resolved_capture_mode,
+            &resolved_capture_format,
             resolved_post_session_prompt,
         )
         .map_err(|e| e.to_string())?;
@@ -1785,6 +1790,12 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
             Err(_) => return,
         };
 
+        let cap_ext = if settings.capture_format == "png" {
+            "png"
+        } else {
+            "jpg"
+        };
+
         match action {
             hotkeys::HotkeyAction::SilentScreenshot => {
                 // 1.B: 仅在 GalManager 检测到游戏运行时生效，否则静默忽略
@@ -1793,8 +1804,12 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
                 };
                 let dest = db
                     .journal_dir()
-                    .join(format!("shot_{}.png", uuid::Uuid::new_v4()));
-                match capture::capture_screen_to_png(&dest, &settings.capture_mode) {
+                    .join(format!("shot_{}.{}", uuid::Uuid::new_v4(), cap_ext));
+                match capture::capture_screen_to_file(
+                    &dest,
+                    &settings.capture_mode,
+                    &settings.capture_format,
+                ) {
                     Ok(cap) => {
                         let input = JournalEntryInput {
                             id: None,
@@ -1853,8 +1868,12 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
                 // 先静默截屏，再弹出悬浮速记窗（确保速记窗不会被拍进截图）
                 let dest = db
                     .journal_dir()
-                    .join(format!("shot_{}.png", uuid::Uuid::new_v4()));
-                let cap_res = capture::capture_screen_to_png(&dest, &settings.capture_mode);
+                    .join(format!("shot_{}.{}", uuid::Uuid::new_v4(), cap_ext));
+                let cap_res = capture::capture_screen_to_file(
+                    &dest,
+                    &settings.capture_mode,
+                    &settings.capture_format,
+                );
                 let (image_path, width, height, used_magpie) = match cap_res {
                     Ok(c) => (
                         dest.to_string_lossy().to_string(),

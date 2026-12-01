@@ -6,6 +6,7 @@ import type {
   BackupManifest,
   BatchImportItem,
   BatchImportSummary,
+  CaptureFormat,
   CaptureMode,
   Collection,
   CoverSyncSummary,
@@ -96,6 +97,7 @@ export const api = {
     screenshotHotkey?: string;
     quickNoteHotkey?: string;
     captureMode?: CaptureMode;
+    captureFormat?: CaptureFormat;
     postSessionJournalPrompt?: boolean;
   }) => invoke<AppSettings>("save_settings", params),
   getHotkeyWarnings: () => invoke<string[]>("get_hotkey_warnings"),

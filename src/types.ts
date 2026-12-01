@@ -119,6 +119,7 @@ export interface Collection {
 }
 
 export type CaptureMode = "auto" | "window" | "screen";
+export type CaptureFormat = "jpg" | "png";
 
 export interface AppSettings {
   lePath: string;
@@ -136,6 +137,7 @@ export interface AppSettings {
   screenshotHotkey: string;
   quickNoteHotkey: string;
   captureMode: CaptureMode;
+  captureFormat: CaptureFormat;
   postSessionJournalPrompt: boolean;
 }
 
