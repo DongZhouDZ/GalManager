@@ -29,6 +29,8 @@ pub struct UpdateInfo {
     pub download_url: Option<String>,
     pub asset_name: Option<String>,
     pub asset_size: Option<u64>,
+    #[serde(default)]
+    pub is_prerelease: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -54,6 +56,8 @@ struct GitHubRelease {
     body: Option<String>,
     html_url: String,
     published_at: Option<String>,
+    #[serde(default)]
+    prerelease: bool,
     assets: Vec<GitHubAsset>,
 }
 
@@ -78,35 +82,77 @@ pub fn detect_install_mode() -> &'static str {
     "portable"
 }
 
-fn parse_semver(raw: &str) -> Vec<u64> {
-    let cleaned = raw
-        .trim()
-        .trim_start_matches('v')
-        .trim_start_matches('V')
-        .split('-')
-        .next()
-        .unwrap_or("");
-    cleaned
+fn parse_semver(raw: &str) -> (Vec<u64>, Vec<String>) {
+    let cleaned = raw.trim().trim_start_matches('v').trim_start_matches('V');
+    let (core, pre) = match cleaned.split_once('-') {
+        Some((c, p)) => (c, p),
+        None => (cleaned, ""),
+    };
+    let nums = core
         .split('.')
         .map(|part| part.parse::<u64>().unwrap_or(0))
-        .collect()
+        .collect();
+    let pre_parts = if pre.is_empty() {
+        Vec::new()
+    } else {
+        pre.split('.')
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_ascii_lowercase())
+            .collect()
+    };
+    (nums, pre_parts)
 }
 
+fn is_prerelease_tag(raw: &str) -> bool {
+    let lower = raw.to_ascii_lowercase();
+    lower.contains("-preview")
+        || lower.contains("-alpha")
+        || lower.contains("-beta")
+        || lower.contains("-rc")
+}
+
+/// 完整遵循 SemVer 2.0 预发布规则：
+/// - 0.1.8 < 0.2.0-preview.1 < 0.2.0-preview.2 < 0.2.0-preview.10 < 0.2.0
 fn is_newer_version(latest: &str, current: &str) -> bool {
-    let l = parse_semver(latest);
-    let c = parse_semver(current);
-    let max_len = l.len().max(c.len());
+    let (l_core, l_pre) = parse_semver(latest);
+    let (c_core, c_pre) = parse_semver(current);
+    let max_len = l_core.len().max(c_core.len());
     for i in 0..max_len {
-        let lv = *l.get(i).unwrap_or(&0);
-        let cv = *c.get(i).unwrap_or(&0);
-        if lv > cv {
-            return true;
-        }
-        if lv < cv {
-            return false;
+        let lv = *l_core.get(i).unwrap_or(&0);
+        let cv = *c_core.get(i).unwrap_or(&0);
+        if lv != cv {
+            return lv > cv;
         }
     }
-    false
+
+    // 主版本号相同：正式版（无 pre-release）> 预发布版
+    match (l_pre.is_empty(), c_pre.is_empty()) {
+        (true, true) => false,
+        (true, false) => true,
+        (false, true) => false,
+        (false, false) => {
+            let max_pre = l_pre.len().max(c_pre.len());
+            for i in 0..max_pre {
+                match (l_pre.get(i), c_pre.get(i)) {
+                    (Some(lp), Some(cp)) => {
+                        if lp == cp {
+                            continue;
+                        }
+                        return match (lp.parse::<u64>(), cp.parse::<u64>()) {
+                            (Ok(ln), Ok(cn)) => ln > cn,
+                            (Ok(_), Err(_)) => false,
+                            (Err(_), Ok(_)) => true,
+                            (Err(_), Err(_)) => lp > cp,
+                        };
+                    }
+                    (Some(_), None) => return true,
+                    (None, Some(_)) => return false,
+                    (None, None) => break,
+                }
+            }
+            false
+        }
+    }
 }
 
 fn pick_best_asset<'a>(assets: &'a [GitHubAsset], install_mode: &str) -> Option<&'a GitHubAsset> {
@@ -169,6 +215,7 @@ pub async fn check_for_updates() -> Result<UpdateInfo, String> {
         .to_string();
 
     let has_update = is_newer_version(&latest_clean, &cur);
+    let is_prerelease = release.prerelease || is_prerelease_tag(&latest_clean);
     let chosen = pick_best_asset(&release.assets, &install_mode);
 
     Ok(UpdateInfo {
@@ -186,6 +233,7 @@ pub async fn check_for_updates() -> Result<UpdateInfo, String> {
         download_url: chosen.map(|a| a.browser_download_url.clone()),
         asset_name: chosen.map(|a| a.name.clone()),
         asset_size: chosen.map(|a| a.size),
+        is_prerelease,
     })
 }
 
@@ -383,4 +431,22 @@ if ($copied) {
     });
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn semver_prerelease_ordering_works() {
+        assert!(is_newer_version("0.2.0-preview.1", "0.1.8"));
+        assert!(is_newer_version("0.2.0-preview.2", "0.2.0-preview.1"));
+        assert!(is_newer_version("0.2.0-preview.10", "0.2.0-preview.2"));
+        assert!(is_newer_version("0.2.0", "0.2.0-preview.1"));
+        assert!(is_newer_version("0.2.0", "0.2.0-preview.10"));
+        assert!(!is_newer_version("0.2.0-preview.1", "0.2.0"));
+        assert!(!is_newer_version("0.2.0-preview.1", "0.2.0-preview.1"));
+        assert!(is_prerelease_tag("0.2.0-preview.1"));
+        assert!(!is_prerelease_tag("0.2.0"));
+    }
 }

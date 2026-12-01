@@ -320,9 +320,17 @@ export function UpdateModal({
               <Sparkles className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-zinc-100">
-                发现新版本
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-semibold text-zinc-100">
+                  发现新版本
+                </h3>
+                {(updateInfo.isPrerelease ||
+                  /-(preview|alpha|beta|rc)/i.test(updateInfo.latestVersion)) && (
+                  <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                    Preview 预览版
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-zinc-400">
                 {updateInfo.releaseName || `GalManager v${updateInfo.latestVersion}`}
                 {updateInfo.publishedAt

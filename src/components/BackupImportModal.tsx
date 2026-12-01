@@ -134,11 +134,20 @@ export function BackupImportModal({
             <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4 space-y-2 text-xs text-zinc-300">
               {result.dbRestored && (
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">GalManager 数据库与封面</span>
+                  <span className="text-zinc-400">GalManager 数据库与媒体</span>
                   <span className="font-medium text-emerald-300">
-                    {result.coversRestored > 0
-                      ? `已恢复（含 ${result.coversRestored} 张封面）`
-                      : "已恢复（缺失封面将自动补全）"}
+                    {(() => {
+                      const extras: string[] = [];
+                      if (result.coversRestored > 0) {
+                        extras.push(`${result.coversRestored} 张封面`);
+                      }
+                      if ((result.journalImagesRestored ?? 0) > 0) {
+                        extras.push(`${result.journalImagesRestored} 张履历截图`);
+                      }
+                      return extras.length > 0
+                        ? `已恢复（含 ${extras.join("、")}）`
+                        : "已恢复（缺失封面将自动补全）";
+                    })()}
                   </span>
                 </div>
               )}
@@ -221,6 +230,12 @@ export function BackupImportModal({
                   </div>
                   <p className="mt-0.5 text-xs text-zinc-400 leading-relaxed">
                     包含 {manifest.gameCount} 部游戏记录、游玩统计、收藏夹
+                    {(manifest.journalEntryCount ?? 0) > 0
+                      ? `、${manifest.journalEntryCount} 条游玩履历`
+                      : ""}
+                    {(manifest.journalImageCount ?? 0) > 0
+                      ? `（含 ${manifest.journalImageCount} 张履历截图）`
+                      : ""}
                     {manifest.coverCount > 0
                       ? `与 ${manifest.coverCount} 张封面图`
                       : "（不含封面，导入后将自动补全）"}

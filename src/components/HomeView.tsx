@@ -83,11 +83,11 @@ export function HomeView({
     };
   }, []);
 
-  // 精选 Hero 列表：正在运行 > 正在游玩 > 最近游玩 > 最新添加
+  // 精选 Hero 与近期游玩列表：正在运行 > 最近游玩时间倒序（不限状态）> 最新添加
   const spotlightGames = useMemo(() => {
     const scored = [...games].sort((a, b) => {
-      const aRun = runningIds.has(a.id) ? 3 : a.status === "playing" ? 2 : a.lastPlayedAt ? 1 : 0;
-      const bRun = runningIds.has(b.id) ? 3 : b.status === "playing" ? 2 : b.lastPlayedAt ? 1 : 0;
+      const aRun = runningIds.has(a.id) ? 2 : a.lastPlayedAt ? 1 : 0;
+      const bRun = runningIds.has(b.id) ? 2 : b.lastPlayedAt ? 1 : 0;
       if (aRun !== bRun) return bRun - aRun;
       const aTime = a.lastPlayedAt || a.createdAt;
       const bTime = b.lastPlayedAt || b.createdAt;

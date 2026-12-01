@@ -2,13 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
+  ArrowRight,
+  Award,
   Calendar,
+  Camera,
   ChevronDown,
   Clock,
+  EyeOff,
   FolderOpen,
   Gamepad2,
+  GitBranch,
   Globe,
   HardDrive,
+  Layers,
   Maximize2,
   Pencil,
   Play,
@@ -28,9 +34,11 @@ import {
   resolveImageSrc,
 } from "../api";
 import {
+  JOURNAL_TYPE_META,
   STATUS_META,
   type Game,
   type GameStatus,
+  type JournalEntry,
   type PlaySession,
 } from "../types";
 import {
@@ -43,12 +51,18 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { CustomSelect } from "./CustomSelect";
 import { FadeImage } from "./FadeImage";
 import { GamePlaytimeChart } from "./GamePlaytimeChart";
+import { RouteSwimlanesView } from "./RouteSwimlanesView";
+import { resolveRouteColorPreset, useRouteColors } from "../routeColors";
 
 interface GameDetailProps {
   game: Game;
   isRunning: boolean;
   runningStartedAt?: string | null;
   nsfwBlur: boolean;
+  journalEntries: JournalEntry[];
+  onCreateJournal: (gameId: string) => void;
+  onOpenJournalEntry: (entry: JournalEntry, imageIndex?: number) => void;
+  onGoAllJournal: (gameId: string) => void;
   onBack: () => void;
   onLaunch: (game: Game) => void;
   onStop: (gameId: string) => void;
@@ -64,6 +78,10 @@ export function GameDetail({
   isRunning,
   runningStartedAt,
   nsfwBlur,
+  journalEntries,
+  onCreateJournal,
+  onOpenJournalEntry,
+  onGoAllJournal,
   onBack,
   onLaunch,
   onStop,
@@ -77,9 +95,13 @@ export function GameDetail({
   const [scrollTop, setScrollTop] = useState(0);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const routeColors = useRouteColors();
   const [sessions, setSessions] = useState<PlaySession[]>([]);
   const [notes, setNotes] = useState(game.notes);
   const [savingNotes, setSavingNotes] = useState(false);
+  const [journalDisplayMode, setJournalDisplayMode] = useState<
+    "grid" | "routes"
+  >("grid");
   const descRef = useRef<HTMLParagraphElement>(null);
   const [descExpanded, setDescExpanded] = useState(false);
   const [descHeight, setDescHeight] = useState(0);
@@ -246,9 +268,13 @@ export function GameDetail({
   const shouldBlur = nsfwBlur && game.nsfw;
 
   async function handleStatusChange(status: GameStatus) {
+    const wasCompleted = game.status === "completed";
     try {
       const updated = await api.updateGameQuick({ id: game.id, status });
       onGameUpdated(updated);
+      if (!wasCompleted && status === "completed") {
+        onNotify("已标记为已通关，已自动记录到游玩履历");
+      }
     } catch (err) {
       onNotify(`更新状态失败: ${String(err)}`, true);
     }
@@ -826,6 +852,194 @@ export function GameDetail({
               )}
             </div>
           </div>
+
+          {/* 本作游玩履历联动区 */}
+          {(() => {
+            const totalImgs = journalEntries.reduce(
+              (sum, e) => sum + e.images.length,
+              0
+            );
+            const hasRoutes = journalEntries.some((e) => e.route.trim().length > 0);
+            const effectiveMode = hasRoutes ? journalDisplayMode : "grid";
+            const previewEntries = journalEntries.slice(0, 6);
+            return (
+              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <Camera className="h-4 w-4 text-fuchsia-400" />
+                    <h2 className="text-sm font-semibold text-zinc-200">
+                      本作游玩履历
+                    </h2>
+                    <span className="text-xs text-zinc-500">
+                      {journalEntries.length} 条记录
+                      {totalImgs > 0 ? ` · ${totalImgs} 张截图` : ""}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasRoutes && (
+                      <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950/80 p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setJournalDisplayMode("grid")}
+                          className={`rounded-md px-2 py-1 transition cursor-pointer ${
+                            effectiveMode === "grid"
+                              ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
+                              : "text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          卡片网格
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setJournalDisplayMode("routes")}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${
+                            effectiveMode === "routes"
+                              ? "bg-sky-500/20 text-sky-200 font-medium"
+                              : "text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          <GitBranch className="h-3 w-3" />
+                          平行路线轨
+                        </button>
+                      </div>
+                    )}
+                    {journalEntries.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onGoAllJournal(game.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition cursor-pointer"
+                      >
+                        查看全部履历
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onCreateJournal(game.id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-3 py-1 text-xs font-medium text-white shadow hover:brightness-110 transition cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      记一笔
+                    </button>
+                  </div>
+                </div>
+
+                {journalEntries.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-zinc-500">
+                    还没有为这部作品留下履历，点击右上角「记一笔」记录截图名场面、路线感受，或将状态改为「已通关」自动生成里程碑。
+                  </p>
+                ) : effectiveMode === "routes" ? (
+                  <RouteSwimlanesView
+                    entries={journalEntries}
+                    game={game}
+                    nsfwBlur={nsfwBlur}
+                    onOpenEntry={onOpenJournalEntry}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {previewEntries.map((entry) => {
+                      const firstImg = entry.images[0];
+                      const typeMeta =
+                        JOURNAL_TYPE_META[entry.entryType] ??
+                        JOURNAL_TYPE_META.note;
+                      const isMasked = Boolean(
+                        entry.spoiler ||
+                          firstImg?.spoiler ||
+                          (nsfwBlur && game.nsfw)
+                      );
+                      return (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          onClick={() => onOpenJournalEntry(entry, 0)}
+                          className={`group flex flex-col overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 hover:border-fuchsia-500/45 cursor-pointer ${
+                            entry.entryType === "milestone"
+                              ? "border-emerald-500/30 bg-emerald-500/5"
+                              : "border-zinc-800/80 bg-zinc-950/60"
+                          }`}
+                        >
+                          {firstImg && (
+                            <div className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden bg-zinc-900/80">
+                              <FadeImage
+                                src={resolveImageSrc(
+                                  firstImg.thumbPath || firstImg.imagePath
+                                )}
+                                alt={entry.title || game.title}
+                                className={`max-h-full max-w-full object-contain transition duration-300 group-hover:scale-[1.03] ${
+                                  isMasked ? "blur-md scale-105" : ""
+                                }`}
+                              />
+                              {entry.images.length > 1 && (
+                                <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] text-white">
+                                  <Layers className="h-2.5 w-2.5" />+
+                                  {entry.images.length - 1}
+                                </span>
+                              )}
+                              {isMasked && (
+                                <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-[11px] font-medium text-white">
+                                  <EyeOff className="mr-1 h-3.5 w-3.5 text-amber-300" />
+                                  点击灯箱查看
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex flex-1 flex-col justify-between p-3">
+                            <div>
+                              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${typeMeta.badgeClass}`}
+                                  >
+                                    {entry.entryType === "milestone" && (
+                                      <Award className="h-2.5 w-2.5" />
+                                    )}
+                                    {typeMeta.label}
+                                  </span>
+                                  {entry.route && (
+                                    <span
+                                      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] ${
+                                        resolveRouteColorPreset(
+                                          routeColors,
+                                          entry.gameId,
+                                          entry.route
+                                        ).badgeClass
+                                      }`}
+                                    >
+                                      <GitBranch className="h-2.5 w-2.5" />
+                                      {entry.route}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-zinc-500">
+                                  {formatDateTime(entry.createdAt)}
+                                </span>
+                              </div>
+                              {entry.title && (
+                                <div className="mb-0.5 truncate text-xs font-semibold text-zinc-100">
+                                  {entry.title}
+                                </div>
+                              )}
+                              {entry.content && (
+                                <p
+                                  className={`line-clamp-2 text-xs text-zinc-400 ${
+                                    entry.spoiler ? "blur-[3px]" : ""
+                                  }`}
+                                >
+                                  {entry.content}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </motion.div>
       </div>
 

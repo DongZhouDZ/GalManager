@@ -38,6 +38,13 @@ import { GameGrid } from "./components/GameGrid";
 import { GameModal } from "./components/GameModal";
 import { HomeView } from "./components/HomeView";
 import {
+  InputContextMenu,
+  type InputContextMenuState,
+} from "./components/InputContextMenu";
+import { JournalEditorModal } from "./components/JournalEditorModal";
+import { JournalLightboxModal } from "./components/JournalLightboxModal";
+import { JournalView } from "./components/JournalView";
+import {
   EMPTY_LIBRARY_FILTERS,
   LibraryFilterBar,
   countActiveFilters,
@@ -65,6 +72,7 @@ import {
   type CoverUpdatedPayload,
   type Game,
   type GameStatus,
+  type JournalEntry,
   type MetadataUpdatedPayload,
   type NavSection,
   type RunningGameInfo,
@@ -81,6 +89,11 @@ interface Toast {
   id: number;
   message: string;
   isError?: boolean;
+  durationMs?: number;
+  action?: {
+    label: string;
+    onClick: () => void;
+  };
 }
 
 const NAV_TITLES: Record<NavSection, string> = {
@@ -90,6 +103,7 @@ const NAV_TITLES: Record<NavSection, string> = {
   completed: "已通关",
   unplayed: "未开始",
   shelved: "已搁置",
+  journal: "游玩履历",
   stats: "统计总览",
   settings: "系统设置",
 };
@@ -130,11 +144,33 @@ function App() {
     startupPage: "home",
     closeAction: "ask",
     dataDir: "",
+    hotkeyEnabled: true,
+    screenshotHotkey: "Ctrl+Alt+S",
+    quickNoteHotkey: "Ctrl+Alt+D",
+    captureMode: "auto",
+    postSessionJournalPrompt: true,
   });
   const [runningGames, setRunningGames] = useState<RunningGameInfo[]>([]);
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
+  const [journalEditorState, setJournalEditorState] = useState<{
+    editing?: JournalEntry | null;
+    defaultGameId?: string | null;
+    defaultDuration?: number;
+  } | null>(null);
+  const [journalLightbox, setJournalLightbox] = useState<{
+    entry: JournalEntry;
+    imageIndex?: number;
+  } | null>(null);
+  const [deletingJournalEntry, setDeletingJournalEntry] =
+    useState<JournalEntry | null>(null);
+  const [journalFilterGameId, setJournalFilterGameId] = useState<string | null>(
+    null
+  );
   const [closeModalMode, setCloseModalMode] = useState<CloseModalMode | null>(
     null
   );
+  const gamesRef = useRef(games);
+  gamesRef.current = games;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const runningGamesRef = useRef(runningGames);
@@ -167,6 +203,8 @@ function App() {
     null
   );
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [inputContextMenu, setInputContextMenu] =
+    useState<InputContextMenuState | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
   const [syncingCovers, setSyncingCovers] = useState(false);
@@ -232,10 +270,24 @@ function App() {
     }, delayMs);
   }
 
-  function notify(message: string, isError = false) {
+  function notify(
+    message: string,
+    isError = false,
+    options?: {
+      durationMs?: number;
+      action?: Toast["action"];
+    }
+  ) {
     const id = Date.now();
-    setToast({ id, message, isError });
-    scheduleToastDismiss(id, 4000);
+    const durationMs = options?.durationMs ?? 4000;
+    setToast({
+      id,
+      message,
+      isError,
+      durationMs,
+      action: options?.action,
+    });
+    scheduleToastDismiss(id, durationMs);
   }
 
   function handleToggleReducedMotion(val: boolean) {
@@ -246,16 +298,18 @@ function App() {
 
   async function refreshAll() {
     try {
-      const [gList, colList, st, running] = await Promise.all([
+      const [gList, colList, st, running, jList] = await Promise.all([
         api.listGames(),
         api.listCollections(),
         api.getSettings(),
         api.getRunningGames(),
+        api.listJournalEntries(),
       ]);
       setGames(gList);
       setCollections(colList);
       setSettings(st);
       setRunningGames(running);
+      setJournalEntries(jList);
     } catch (err) {
       notify(`加载数据失败: ${String(err)}`, true);
     }
@@ -310,16 +364,18 @@ function App() {
   useEffect(() => {
     (async () => {
       try {
-        const [gList, colList, st, running] = await Promise.all([
+        const [gList, colList, st, running, jList] = await Promise.all([
           api.listGames(),
           api.listCollections(),
           api.getSettings(),
           api.getRunningGames(),
+          api.listJournalEntries(),
         ]);
         setGames(gList);
         setCollections(colList);
         setSettings(st);
         setRunningGames(running);
+        setJournalEntries(jList);
         setActiveNav(st.startupPage === "all" ? "all" : "home");
         document.documentElement.dataset.theme = resolveEffectiveTheme(
           st.theme || "slate"
@@ -335,13 +391,49 @@ function App() {
     const unlistenSession = listen<SessionEndedPayload>(
       "game-session-ended",
       (event) => {
-        const { durationSeconds } = event.payload;
+        const { gameId, durationSeconds } = event.payload;
         refreshAll();
-        if (durationSeconds >= 5) {
-          notify(`游戏已退出，本次记录游玩时长：${formatPlayTime(durationSeconds)}`);
+        if (
+          durationSeconds >= 5 &&
+          settingsRef.current.postSessionJournalPrompt !== false
+        ) {
+          const gameTitle =
+            gamesRef.current.find((g) => g.id === gameId)?.title ?? "这部作品";
+          notify(
+            `刚结束了「${gameTitle}」的游玩（+${formatPlayTime(
+              durationSeconds
+            )}），要顺手记一笔吗？`,
+            false,
+            {
+              durationMs: 8000,
+              action: {
+                label: "记一笔",
+                onClick: () => {
+                  setJournalEditorState({
+                    defaultGameId: gameId,
+                    defaultDuration: durationSeconds,
+                  });
+                },
+              },
+            }
+          );
         }
       }
     );
+
+    const unlistenJournal = listen("journal-updated", () => {
+      api
+        .listJournalEntries()
+        .then((list) => {
+          setJournalEntries(list);
+          setJournalLightbox((prev) => {
+            if (!prev) return null;
+            const refreshed = list.find((e) => e.id === prev.entry.id);
+            return refreshed ? { ...prev, entry: refreshed } : null;
+          });
+        })
+        .catch(() => {});
+    });
 
     const unlistenCover = listen<CoverUpdatedPayload>(
       "cover-updated",
@@ -394,6 +486,7 @@ function App() {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       unlistenSession.then((fn) => fn());
+      unlistenJournal.then((fn) => fn());
       unlistenCover.then((fn) => fn());
       unlistenMetadata.then((fn) => fn());
       unlistenClose.then((fn) => fn());
@@ -402,17 +495,35 @@ function App() {
 
   // 全局分层返回：支持 Gal 玩家右键空白处返回、大众 Esc 返回、以及鼠标侧键后退
   useEffect(() => {
-    const isEditableTarget = (target: EventTarget | null): boolean => {
-      const el = target as HTMLElement | null;
-      return Boolean(
-        el &&
-          (el.tagName === "INPUT" ||
-            el.tagName === "TEXTAREA" ||
-            el.isContentEditable)
-      );
+    const isTextEditableInput = (
+      target: EventTarget | null
+    ): HTMLInputElement | HTMLTextAreaElement | null => {
+      if (target instanceof HTMLTextAreaElement) return target;
+      if (target instanceof HTMLInputElement) {
+        const nonTextTypes = new Set([
+          "checkbox",
+          "radio",
+          "range",
+          "color",
+          "file",
+          "button",
+          "submit",
+          "reset",
+          "hidden",
+          "date",
+          "time",
+          "datetime-local",
+        ]);
+        if (!nonTextTypes.has(target.type)) return target;
+      }
+      return null;
     };
 
     const stepBackOneLevel = () => {
+      if (inputContextMenu) {
+        setInputContextMenu(null);
+        return;
+      }
       if (closeModalMode) {
         setCloseModalMode(null);
         return;
@@ -423,6 +534,18 @@ function App() {
       }
       if (deletingGame) {
         setDeletingGame(null);
+        return;
+      }
+      if (deletingJournalEntry) {
+        setDeletingJournalEntry(null);
+        return;
+      }
+      if (journalEditorState) {
+        setJournalEditorState(null);
+        return;
+      }
+      if (journalLightbox) {
+        setJournalLightbox(null);
         return;
       }
       if (deletingCollection) {
@@ -464,8 +587,27 @@ function App() {
     };
 
     const handleGlobalContextMenu = (e: MouseEvent) => {
-      if (isEditableTarget(e.target)) return;
       e.preventDefault();
+      const textInput = isTextEditableInput(e.target);
+      if (textInput) {
+        setContextMenu(null);
+        setInputContextMenu({
+          target: textInput,
+          x: e.clientX,
+          y: e.clientY,
+        });
+        return;
+      }
+      const el = e.target as HTMLElement | null;
+      if (
+        el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.isContentEditable)
+      ) {
+        return;
+      }
+      setInputContextMenu(null);
       stepBackOneLevel();
     };
 
@@ -474,9 +616,13 @@ function App() {
       // 如果已被子弹窗（如补录时长、编辑弹窗、确认弹窗、右键菜单）优先拦截处理，则不再穿透退一级
       if (e.defaultPrevented) return;
       if (
+        inputContextMenu ||
         closeModalMode ||
         contextMenu ||
         deletingGame ||
+        deletingJournalEntry ||
+        journalEditorState ||
+        journalLightbox ||
         deletingCollection ||
         (batchDeletingIds && batchDeletingIds.length > 0) ||
         collectionModal ||
@@ -514,9 +660,13 @@ function App() {
       window.removeEventListener("mouseup", handleMouseBackButton);
     };
   }, [
+    inputContextMenu,
     closeModalMode,
     contextMenu,
     deletingGame,
+    deletingJournalEntry,
+    journalEditorState,
+    journalLightbox,
     deletingCollection,
     batchDeletingIds,
     collectionModal,
@@ -714,6 +864,7 @@ function App() {
     }
     if (removed > 0) {
       setGames((prev) => prev.filter((g) => !removedSet.has(g.id)));
+      setJournalEntries((prev) => prev.filter((e) => !removedSet.has(e.gameId)));
       if (selectedGameId && removedSet.has(selectedGameId)) {
         setSelectedGameId(null);
       }
@@ -731,10 +882,27 @@ function App() {
     try {
       await api.deleteGame(target.id);
       setGames((prev) => prev.filter((g) => g.id !== target.id));
+      setJournalEntries((prev) => prev.filter((e) => e.gameId !== target.id));
       if (selectedGameId === target.id) setSelectedGameId(null);
       notify(`已移除「${target.title}」`);
     } catch (err) {
       notify(`删除失败: ${String(err)}`, true);
+    }
+  }
+
+  async function handleConfirmDeleteJournalEntry() {
+    if (!deletingJournalEntry) return;
+    const target = deletingJournalEntry;
+    setDeletingJournalEntry(null);
+    try {
+      await api.deleteJournalEntry(target.id);
+      setJournalEntries((prev) => prev.filter((e) => e.id !== target.id));
+      if (journalLightbox?.entry.id === target.id) {
+        setJournalLightbox(null);
+      }
+      notify("已删除该条游玩履历");
+    } catch (err) {
+      notify(`删除履历失败: ${String(err)}`, true);
     }
   }
 
@@ -759,6 +927,8 @@ function App() {
   }
 
   function handleGameSaved(saved: Game) {
+    const wasEditingNonCompleted =
+      Boolean(editingGame) && editingGame?.status !== "completed";
     setGames((prev) => {
       const exists = prev.some((g) => g.id === saved.id);
       if (exists) return prev.map((g) => (g.id === saved.id ? saved : g));
@@ -766,7 +936,11 @@ function App() {
     });
     setModalOpen(false);
     setEditingGame(null);
-    notify(`已保存「${saved.title}」`);
+    if (wasEditingNonCompleted && saved.status === "completed") {
+      notify(`已保存「${saved.title}」，并已自动生成通关里程碑`);
+    } else {
+      notify(`已保存「${saved.title}」`);
+    }
   }
 
   function handleGameUpdated(updated: Game) {
@@ -957,9 +1131,13 @@ function App() {
       setSelectedIds(new Set());
       return;
     }
+    const wasCompleted = game.status === "completed";
     try {
       const updated = await api.updateGameQuick({ id: game.id, status });
       handleGameUpdated(updated);
+      if (!wasCompleted && status === "completed") {
+        notify("已标记为已通关，已自动记录到游玩履历");
+      }
     } catch (err) {
       notify(`更新状态失败: ${String(err)}`, true);
     }
@@ -1269,6 +1447,7 @@ function App() {
           }}
           onDeleteCollection={(col) => setDeletingCollection(col)}
           games={games}
+          journalCount={journalEntries.length}
           runningGames={runningGames}
           nsfwBlur={settings.nsfwBlur}
           onToggleNsfwBlur={handleToggleNsfwBlur}
@@ -1306,6 +1485,21 @@ function App() {
                   isRunning={runningIds.has(selectedGame.id)}
                   runningStartedAt={runningMap.get(selectedGame.id)?.startedAt}
                   nsfwBlur={settings.nsfwBlur}
+                  journalEntries={journalEntries.filter(
+                    (e) => e.gameId === selectedGame.id
+                  )}
+                  onCreateJournal={(gid) =>
+                    setJournalEditorState({ defaultGameId: gid })
+                  }
+                  onOpenJournalEntry={(entry, imageIndex) =>
+                    setJournalLightbox({ entry, imageIndex })
+                  }
+                  onGoAllJournal={(gid) => {
+                    setJournalFilterGameId(gid);
+                    setSelectedGameId(null);
+                    setActiveCollectionId(null);
+                    setActiveNav("journal");
+                  }}
                   onBack={() => setSelectedGameId(null)}
                   onLaunch={handleLaunchGame}
                   onStop={handleStopGame}
@@ -1339,6 +1533,25 @@ function App() {
                   onBatchImport={() => setBatchImportOpen(true)}
                   onContextMenuGame={(g, x, y) => setContextMenu({ game: g, x, y })}
                   onCloseContextMenu={() => setContextMenu(null)}
+                />
+              ) : activeNav === "journal" ? (
+                <JournalView
+                  entries={journalEntries}
+                  games={games}
+                  nsfwBlur={settings.nsfwBlur}
+                  initialGameFilter={journalFilterGameId}
+                  onClearInitialGameFilter={() => setJournalFilterGameId(null)}
+                  onCreateEntry={(gid) =>
+                    setJournalEditorState({ defaultGameId: gid ?? null })
+                  }
+                  onOpenEntry={(entry, imageIndex) =>
+                    setJournalLightbox({ entry, imageIndex })
+                  }
+                  onEditEntry={(entry) =>
+                    setJournalEditorState({ editing: entry })
+                  }
+                  onDeleteEntry={(entry) => setDeletingJournalEntry(entry)}
+                  onSelectGame={(gid) => setSelectedGameId(gid)}
                 />
               ) : activeNav === "stats" ? (
                 <StatsView
@@ -1801,14 +2014,33 @@ function App() {
                 }}
                 onMouseLeave={() => scheduleToastDismiss(toast.id, 1600)}
                 onClick={() => setToast(null)}
-                className={`fixed right-6 bottom-6 z-50 overflow-hidden rounded-2xl border px-4 py-3 text-xs font-medium shadow-2xl backdrop-blur-xl cursor-pointer ${
+                className={`fixed right-6 bottom-6 z-50 max-w-md overflow-hidden rounded-2xl border px-4 py-3 text-xs font-medium shadow-2xl backdrop-blur-xl cursor-pointer ${
                   toast.isError
                     ? "border-rose-500/40 bg-rose-950/90 text-rose-200"
                     : "border-emerald-500/35 bg-zinc-900/95 text-emerald-200"
                 }`}
               >
-                <div>{toast.message}</div>
+                <div className="flex items-center gap-3">
+                  <span className="leading-relaxed">{toast.message}</span>
+                  {toast.action && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const fn = toast.action?.onClick;
+                        setToast(null);
+                        fn?.();
+                      }}
+                      className="shrink-0 rounded-lg bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow hover:brightness-110 transition cursor-pointer"
+                    >
+                      {toast.action.label}
+                    </button>
+                  )}
+                </div>
                 <div
+                  style={{
+                    animationDuration: `${toast.durationMs ?? 4000}ms`,
+                  }}
                   className={`animate-toast-progress absolute inset-x-0 bottom-0 h-0.5 ${
                     toast.isError ? "bg-rose-400/70" : "bg-emerald-400/70"
                   }`}
@@ -2035,6 +2267,76 @@ function App() {
               confirmText="确认移除"
               onConfirm={handleConfirmDeleteGame}
               onCancel={() => setDeletingGame(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {journalLightbox && (
+            <JournalLightboxModal
+              entry={journalLightbox.entry}
+              game={games.find((g) => g.id === journalLightbox.entry.gameId)}
+              initialImageIndex={journalLightbox.imageIndex}
+              nsfwBlur={settings.nsfwBlur}
+              onClose={() => setJournalLightbox(null)}
+              onEdit={(entry) => {
+                setJournalLightbox(null);
+                setJournalEditorState({ editing: entry });
+              }}
+              onDelete={(entry) => setDeletingJournalEntry(entry)}
+              onOpenGame={(gid) => {
+                setJournalLightbox(null);
+                setSelectedGameId(gid);
+              }}
+              onNotify={notify}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {journalEditorState && (
+            <JournalEditorModal
+              games={games}
+              existingEntries={journalEntries}
+              initialEntry={journalEditorState.editing}
+              defaultGameId={journalEditorState.defaultGameId}
+              defaultSessionDurationSeconds={journalEditorState.defaultDuration}
+              onSaved={(saved) => {
+                setJournalEntries((prev) => {
+                  const exists = prev.some((e) => e.id === saved.id);
+                  const next = exists
+                    ? prev.map((e) => (e.id === saved.id ? saved : e))
+                    : [saved, ...prev];
+                  return next.sort((a, b) =>
+                    b.createdAt.localeCompare(a.createdAt)
+                  );
+                });
+                setJournalEditorState(null);
+                notify("游玩履历已保存");
+              }}
+              onClose={() => setJournalEditorState(null)}
+              onNotify={notify}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {inputContextMenu && (
+            <InputContextMenu
+              menu={inputContextMenu}
+              onClose={() => setInputContextMenu(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {deletingJournalEntry && (
+            <ConfirmDialog
+              title="删除游玩履历"
+              description="确定要删除这条游玩履历及其附带截图吗？此操作不可恢复。"
+              confirmText="确认删除"
+              onConfirm={handleConfirmDeleteJournalEntry}
+              onCancel={() => setDeletingJournalEntry(null)}
             />
           )}
         </AnimatePresence>

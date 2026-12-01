@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   ArrowUpCircle,
   BookOpen,
+  Camera,
   Check,
   Database,
   ExternalLink,
@@ -37,6 +38,7 @@ import {
   THEME_PRESETS,
   type AppSettings,
   type BackupManifest,
+  type CaptureMode,
   type CloseAction,
   type MetadataSource,
   type StartupPage,
@@ -110,10 +112,39 @@ export function SettingsView({
   const [closeAction, setCloseAction] = useState<CloseAction>(
     settings.closeAction || "ask"
   );
+  const [hotkeyEnabled, setHotkeyEnabled] = useState(
+    settings.hotkeyEnabled ?? true
+  );
+  const [screenshotHotkey, setScreenshotHotkey] = useState(
+    settings.screenshotHotkey || "Ctrl+Alt+S"
+  );
+  const [quickNoteHotkey, setQuickNoteHotkey] = useState(
+    settings.quickNoteHotkey || "Ctrl+Alt+D"
+  );
+  const [captureMode, setCaptureMode] = useState<CaptureMode>(
+    settings.captureMode || "auto"
+  );
+  const [postSessionJournalPrompt, setPostSessionJournalPrompt] = useState(
+    settings.postSessionJournalPrompt ?? true
+  );
+  const [activeCategory, setActiveCategory] = useState<
+    "appearance" | "journal" | "tools" | "metadata" | "data"
+  >("appearance");
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const isClickScrollingRef = useRef(false);
+  const clickScrollIdleTimerRef = useRef<number | null>(null);
+  const scrollSpyRafRef = useRef<number | null>(null);
+  const [recordingTarget, setRecordingTarget] = useState<
+    "screenshot" | "quickNote" | null
+  >(null);
+  const [hotkeyWarnings, setHotkeyWarnings] = useState<string[]>([]);
   const [migratingDir, setMigratingDir] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportIncludeSaves, setExportIncludeSaves] = useState(true);
   const [exportIncludeCovers, setExportIncludeCovers] = useState(false);
+  const [exportIncludeJournalImages, setExportIncludeJournalImages] =
+    useState(true);
   const [exportingBackup, setExportingBackup] = useState(false);
   const [inspectingBackup, setInspectingBackup] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
@@ -133,7 +164,73 @@ export function SettingsView({
     setTheme(settings.theme);
     setStartupPage(settings.startupPage);
     setCloseAction(settings.closeAction || "ask");
+    setHotkeyEnabled(settings.hotkeyEnabled ?? true);
+    setScreenshotHotkey(settings.screenshotHotkey || "Ctrl+Alt+S");
+    setQuickNoteHotkey(settings.quickNoteHotkey || "Ctrl+Alt+D");
+    setCaptureMode(settings.captureMode || "auto");
+    setPostSessionJournalPrompt(settings.postSessionJournalPrompt ?? true);
   }, [settings]);
+
+  useEffect(() => {
+    void api
+      .getHotkeyWarnings()
+      .then(setHotkeyWarnings)
+      .catch(() => {});
+  }, [hotkeyEnabled, screenshotHotkey, quickNoteHotkey]);
+
+  useEffect(() => {
+    if (!recordingTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        setRecordingTarget(null);
+        return;
+      }
+      if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) {
+        return;
+      }
+      const mods: string[] = [];
+      if (e.ctrlKey) mods.push("Ctrl");
+      if (e.altKey) mods.push("Alt");
+      if (e.shiftKey) mods.push("Shift");
+      if (e.metaKey) mods.push("Win");
+      if (mods.length === 0) {
+        onNotify("全局快捷键至少需要包含 Ctrl / Alt / Shift 之一", true);
+        return;
+      }
+      let keyLabel = "";
+      if (e.code.startsWith("Key") && e.code.length === 4) {
+        keyLabel = e.code.slice(3);
+      } else if (e.code.startsWith("Digit") && e.code.length === 6) {
+        keyLabel = e.code.slice(5);
+      } else if (/^F([1-9]|1[0-2])$/.test(e.key)) {
+        keyLabel = e.key;
+      } else if (e.code === "Space") {
+        keyLabel = "Space";
+      } else if (
+        ["Insert", "Delete", "Home", "End", "PageUp", "PageDown", "PrintScreen"].includes(
+          e.key
+        )
+      ) {
+        keyLabel = e.key;
+      } else {
+        onNotify(`不支持的按键：${e.key}`, true);
+        return;
+      }
+      const combo = [...mods, keyLabel].join("+");
+      if (recordingTarget === "screenshot") {
+        setScreenshotHotkey(combo);
+        void persistSettings({ screenshotHotkey: combo });
+      } else {
+        setQuickNoteHotkey(combo);
+        void persistSettings({ quickNoteHotkey: combo });
+      }
+      setRecordingTarget(null);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [recordingTarget]);
 
   useEffect(() => {
     return () => {
@@ -155,6 +252,11 @@ export function SettingsView({
       theme: ThemeId;
       startupPage: StartupPage;
       closeAction: CloseAction;
+      hotkeyEnabled: boolean;
+      screenshotHotkey: string;
+      quickNoteHotkey: string;
+      captureMode: CaptureMode;
+      postSessionJournalPrompt: boolean;
     }>
   ) {
     try {
@@ -169,8 +271,21 @@ export function SettingsView({
         theme: patch.theme ?? theme,
         startupPage: patch.startupPage ?? startupPage,
         closeAction: patch.closeAction ?? closeAction,
+        hotkeyEnabled: patch.hotkeyEnabled ?? hotkeyEnabled,
+        screenshotHotkey: patch.screenshotHotkey ?? screenshotHotkey,
+        quickNoteHotkey: patch.quickNoteHotkey ?? quickNoteHotkey,
+        captureMode: patch.captureMode ?? captureMode,
+        postSessionJournalPrompt:
+          patch.postSessionJournalPrompt ?? postSessionJournalPrompt,
       });
       onSettingsUpdated(updated);
+      // 延迟 150ms 刷新全局热键注册状态
+      window.setTimeout(() => {
+        void api
+          .getHotkeyWarnings()
+          .then(setHotkeyWarnings)
+          .catch(() => {});
+      }, 150);
     } catch (err) {
       onNotify(`保存设置失败: ${String(err)}`, true);
     }
@@ -235,6 +350,7 @@ export function SettingsView({
         destPath: dest,
         includeCovers: exportIncludeCovers,
         includeSaves: exportIncludeSaves,
+        includeJournalImages: exportIncludeJournalImages,
       });
       const sizeText =
         summary.totalBytes < 1024 * 1024
@@ -242,6 +358,9 @@ export function SettingsView({
           : `${(summary.totalBytes / (1024 * 1024)).toFixed(2)} MB`;
       const parts = [`${summary.gameCount} 部游戏记录`];
       if (exportIncludeSaves) parts.push(`${summary.savesExported} 份存档`);
+      if (exportIncludeJournalImages && (summary.journalImageCount ?? 0) > 0) {
+        parts.push(`${summary.journalImageCount} 张履历截图`);
+      }
       if (exportIncludeCovers) parts.push(`${summary.coverCount} 张封面`);
       onNotify(`备份导出成功（${parts.join("、")}，共 ${sizeText}）`);
     } catch (err) {
@@ -320,15 +439,168 @@ export function SettingsView({
     }
   }
 
+  const settingCategories = [
+    { id: "appearance", label: "外观与常规", icon: Palette },
+    { id: "journal", label: "履历与快捷键", icon: Camera },
+    { id: "tools", label: "启动与工具", icon: Globe },
+    { id: "metadata", label: "资料与封面", icon: ImageDown },
+    { id: "data", label: "数据与关于", icon: Database },
+  ] as const;
+
+  function unlockClickScroll() {
+    isClickScrollingRef.current = false;
+    if (clickScrollIdleTimerRef.current !== null) {
+      window.clearTimeout(clickScrollIdleTimerRef.current);
+      clickScrollIdleTimerRef.current = null;
+    }
+  }
+
+  function scheduleUnlockClickScroll(delayMs = 150) {
+    if (clickScrollIdleTimerRef.current !== null) {
+      window.clearTimeout(clickScrollIdleTimerRef.current);
+    }
+    clickScrollIdleTimerRef.current = window.setTimeout(() => {
+      isClickScrollingRef.current = false;
+      clickScrollIdleTimerRef.current = null;
+    }, delayMs);
+  }
+
+  function scrollToCategory(
+    id: "appearance" | "journal" | "tools" | "metadata" | "data"
+  ) {
+    setActiveCategory(id);
+    const container = scrollContainerRef.current;
+    const target = sectionRefs.current[id];
+    if (!container || !target) return;
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const nextTop = container.scrollTop + (targetRect.top - containerRect.top) - 20;
+    const clampedTop = Math.max(
+      0,
+      Math.min(nextTop, container.scrollHeight - container.clientHeight)
+    );
+    if (Math.abs(clampedTop - container.scrollTop) < 2) {
+      unlockClickScroll();
+      return;
+    }
+    isClickScrollingRef.current = true;
+    scheduleUnlockClickScroll(reducedMotion ? 80 : 320);
+    container.scrollTo({
+      top: clampedTop,
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }
+
+  function handleSettingsScroll() {
+    if (isClickScrollingRef.current) {
+      // 平滑滚动仍在继续时延长静止判定，彻底停稳后才恢复滚动跟随
+      scheduleUnlockClickScroll(150);
+      return;
+    }
+    if (scrollSpyRafRef.current !== null) return;
+    scrollSpyRafRef.current = window.requestAnimationFrame(() => {
+      scrollSpyRafRef.current = null;
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      // 如果已滚到底部，直接激活最后一项
+      if (
+        container.scrollTop + container.clientHeight >=
+        container.scrollHeight - 28
+      ) {
+        setActiveCategory("data");
+        return;
+      }
+      const containerTop = container.getBoundingClientRect().top;
+      let current: "appearance" | "journal" | "tools" | "metadata" | "data" =
+        "appearance";
+      for (const cat of settingCategories) {
+        const el = sectionRefs.current[cat.id];
+        if (!el) continue;
+        const offset = el.getBoundingClientRect().top - containerTop;
+        if (offset <= 120) {
+          current = cat.id;
+        }
+      }
+      setActiveCategory(current);
+    });
+  }
+
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-6">
-      <div className="max-w-2xl space-y-6 pb-10">
-        <div>
-          <h2 className="text-2xl font-bold text-zinc-100">系统设置</h2>
-          <p className="text-sm text-zinc-500 mt-1">
-            配置界面主题、启动页、转区超分联动与本地数据存储
-          </p>
+    <div className="flex-1 flex min-h-0 overflow-hidden">
+      {/* 左侧固定类别锚点导航 */}
+      <aside className="hidden md:flex w-52 shrink-0 flex-col border-r border-zinc-800/70 bg-zinc-950/35 px-3.5 py-6">
+        <div className="px-2.5 mb-4">
+          <h2 className="text-lg font-bold text-zinc-100">系统设置</h2>
         </div>
+        <nav className="space-y-1">
+          {settingCategories.map((cat) => {
+            const Icon = cat.icon;
+            const active = activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => scrollToCategory(cat.id)}
+                className={`relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? "text-fuchsia-200"
+                    : "text-zinc-400 hover:bg-zinc-900/70 hover:text-zinc-200"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="settings-nav-active"
+                    transition={{ duration: 0.24, ease: EASE_OUT }}
+                    className="absolute inset-0 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15"
+                  />
+                )}
+                {active && (
+                  <motion.span
+                    layoutId="settings-nav-bar"
+                    transition={{ duration: 0.24, ease: EASE_OUT }}
+                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-fuchsia-400"
+                  />
+                )}
+                <Icon
+                  className={`relative z-10 h-4 w-4 transition-colors ${
+                    active ? "text-fuchsia-400" : "text-zinc-500"
+                  }`}
+                />
+                <span className="relative z-10">{cat.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* 右侧单页全览内容区 */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleSettingsScroll}
+        onWheel={unlockClickScroll}
+        onPointerDown={unlockClickScroll}
+        className="flex-1 overflow-y-auto px-8 py-6"
+      >
+        <div className="max-w-2xl space-y-6 pb-16">
+          <div className="md:hidden">
+            <h2 className="text-2xl font-bold text-zinc-100">系统设置</h2>
+            <p className="text-sm text-zinc-500 mt-1">
+              配置界面主题、快捷键、转区超分联动与本地数据存储
+            </p>
+          </div>
+
+          {/* ===== 分组 1：外观与常规 ===== */}
+          <div
+            ref={(el) => {
+              sectionRefs.current.appearance = el;
+            }}
+            className="flex items-center gap-2 pt-1"
+          >
+            <span className="text-xs font-semibold tracking-wider text-zinc-400">
+              外观与常规
+            </span>
+            <div className="h-px flex-1 bg-zinc-800/70" />
+          </div>
 
         {/* 主题配色预设 */}
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
@@ -498,29 +770,260 @@ export function SettingsView({
           </div>
         </div>
 
-        {/* 快速上手引导 */}
+        {/* 隐私设置（归入外观与常规） */}
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <BookOpen className="h-5 w-5 text-indigo-400" />
+              <Shield className="h-5 w-5 text-fuchsia-400" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">
-                  使用引导教程
+                  默认开启 NSFW 封面模糊
                 </h3>
                 <p className="text-xs text-zinc-500">
-                  随时重新查看批量扫描导入、快捷手势与隐私保护等上手介绍
+                  自动模糊标记为 NSFW 的游戏封面，防止屏幕共享或旁人路过社死
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onOpenOnboarding}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-200 hover:border-fuchsia-500/40 hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-fuchsia-400" />
-              查看使用引导
-            </button>
+            <input
+              type="checkbox"
+              checked={nsfwBlur}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setNsfwBlur(next);
+                void persistSettings({ nsfwBlur: next });
+              }}
+              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+            />
           </div>
+        </div>
+
+        {/* ===== 分组 2：履历与快捷键 ===== */}
+        <div
+          ref={(el) => {
+            sectionRefs.current.journal = el;
+          }}
+          className="flex items-center gap-2 pt-3"
+        >
+          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+            履历与快捷键
+          </span>
+          <div className="h-px flex-1 bg-zinc-800/70" />
+        </div>
+
+        {/* 游戏内快捷记录与抓拍（第二期全局快捷键） */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <Camera className="h-5 w-5 text-fuchsia-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  游戏内全局快捷键与快捷抓拍
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  游玩时随时一键静默截图或唤醒悬浮速记窗，默认避开 Galgame 常用的 F1～F12 快存键
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={hotkeyEnabled}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setHotkeyEnabled(next);
+                void persistSettings({ hotkeyEnabled: next });
+              }}
+              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+            />
+          </div>
+
+          <div
+            className={`space-y-3 transition-opacity ${
+              hotkeyEnabled ? "opacity-100" : "opacity-45 pointer-events-none"
+            }`}
+          >
+            {/* 静默截图快捷键 */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+              <div>
+                <div className="text-xs font-medium text-zinc-200">
+                  静默即时截图
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  仅在运行游戏时生效；不抢焦点、不打断 Magpie，右下角闪现 1.5 秒无焦点提示
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRecordingTarget((cur) =>
+                      cur === "screenshot" ? null : "screenshot"
+                    )
+                  }
+                  className={`min-w-[120px] rounded-lg border px-3 py-1.5 font-mono text-xs transition cursor-pointer ${
+                    recordingTarget === "screenshot"
+                      ? "border-fuchsia-500 bg-fuchsia-500/20 text-fuchsia-200 animate-pulse"
+                      : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-fuchsia-500/50"
+                  }`}
+                >
+                  {recordingTarget === "screenshot"
+                    ? "请按下组合键..."
+                    : screenshotHotkey}
+                </button>
+                {screenshotHotkey !== "Ctrl+Alt+S" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScreenshotHotkey("Ctrl+Alt+S");
+                      void persistSettings({ screenshotHotkey: "Ctrl+Alt+S" });
+                    }}
+                    className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                    title="恢复默认 Ctrl+Alt+S"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 悬浮速记窗快捷键 */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+              <div>
+                <div className="text-xs font-medium text-zinc-200">
+                  截屏并唤醒悬浮速记窗
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  先静默截屏再弹出毛玻璃速记小窗，自动关联当前游戏，Ctrl+Enter 秒存并隐藏
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRecordingTarget((cur) =>
+                      cur === "quickNote" ? null : "quickNote"
+                    )
+                  }
+                  className={`min-w-[120px] rounded-lg border px-3 py-1.5 font-mono text-xs transition cursor-pointer ${
+                    recordingTarget === "quickNote"
+                      ? "border-fuchsia-500 bg-fuchsia-500/20 text-fuchsia-200 animate-pulse"
+                      : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-fuchsia-500/50"
+                  }`}
+                >
+                  {recordingTarget === "quickNote"
+                    ? "请按下组合键..."
+                    : quickNoteHotkey}
+                </button>
+                {quickNoteHotkey !== "Ctrl+Alt+D" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickNoteHotkey("Ctrl+Alt+D");
+                      void persistSettings({ quickNoteHotkey: "Ctrl+Alt+D" });
+                    }}
+                    className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                    title="恢复默认 Ctrl+Alt+D"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 抓拍范围 */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+              <div>
+                <div className="text-xs font-medium text-zinc-200">
+                  截屏范围模式
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  「自动识别」会在 Magpie 缩放时截超分全屏，普通窗口游玩时截纯游戏客户区
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+                  {(
+                    [
+                      { id: "auto", label: "自动识别" },
+                      { id: "window", label: "前台窗口" },
+                      { id: "screen", label: "整个屏幕" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setCaptureMode(opt.id);
+                        void persistSettings({ captureMode: opt.id });
+                      }}
+                      className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                        captureMode === opt.id
+                          ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void api.testCaptureToast()}
+                  className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition cursor-pointer"
+                  title="在屏幕右下角预览 1.5 秒无焦点轻提示"
+                >
+                  预览提示
+                </button>
+              </div>
+            </div>
+
+            {hotkeyWarnings.length > 0 && (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-300 space-y-1">
+                {hotkeyWarnings.map((w, i) => (
+                  <div key={i}>⚠ {w}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 退出游戏后的顺手记一笔提示开关 */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="h-5 w-5 text-indigo-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  退出游戏后弹出「顺手记一笔」提示
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  结束一段游玩后在主界面底部轻提示询问是否记录本次感想，关闭后仅静默统计时长
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={postSessionJournalPrompt}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setPostSessionJournalPrompt(next);
+                void persistSettings({ postSessionJournalPrompt: next });
+              }}
+              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* ===== 分组 3：启动与工具 ===== */}
+        <div
+          ref={(el) => {
+            sectionRefs.current.tools = el;
+          }}
+          className="flex items-center gap-2 pt-3"
+        >
+          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+            启动与工具
+          </span>
+          <div className="h-px flex-1 bg-zinc-800/70" />
         </div>
 
         {/* 转区工具配置 */}
@@ -615,6 +1118,19 @@ export function SettingsView({
             />
             默认所有游戏启动时自动联动开启 Magpie
           </label>
+        </div>
+
+        {/* ===== 分组 4：资料与封面 ===== */}
+        <div
+          ref={(el) => {
+            sectionRefs.current.metadata = el;
+          }}
+          className="flex items-center gap-2 pt-3"
+        >
+          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+            资料与封面
+          </span>
+          <div className="h-px flex-1 bg-zinc-800/70" />
         </div>
 
         {/* 自动封面补全与优先数据源 */}
@@ -749,31 +1265,17 @@ export function SettingsView({
           </button>
         </div>
 
-        {/* 隐私设置 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <Shield className="h-5 w-5 text-fuchsia-400" />
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
-                  默认开启 NSFW 封面模糊
-                </h3>
-                <p className="text-xs text-zinc-500">
-                  自动模糊标记为 NSFW 的游戏封面，防止屏幕共享或旁人路过社死
-                </p>
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={nsfwBlur}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setNsfwBlur(next);
-                void persistSettings({ nsfwBlur: next });
-              }}
-              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
-            />
-          </div>
+        {/* ===== 分组 5：数据与关于 ===== */}
+        <div
+          ref={(el) => {
+            sectionRefs.current.data = el;
+          }}
+          className="flex items-center gap-2 pt-3"
+        >
+          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+            数据与关于
+          </span>
+          <div className="h-px flex-1 bg-zinc-800/70" />
         </div>
 
         {/* 本地数据库信息 */}
@@ -874,6 +1376,31 @@ export function SettingsView({
           </div>
         </div>
 
+        {/* 快速上手引导（归入数据与关于） */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <BookOpen className="h-5 w-5 text-indigo-400" />
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  使用引导教程
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  随时重新查看批量扫描导入、快捷手势与隐私保护等上手介绍
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenOnboarding}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-200 hover:border-fuchsia-500/40 hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-fuchsia-400" />
+              查看使用引导
+            </button>
+          </div>
+        </div>
+
         {/* 软件版本与联网更新 */}
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -889,6 +1416,11 @@ export function SettingsView({
                   <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
                     v{appVersion || "0.1.0"}
                   </span>
+                  {/-(preview|alpha|beta|rc)/i.test(appVersion || "") && (
+                    <span className="rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      Preview 预览版
+                    </span>
+                  )}
                   <span className="rounded-md bg-indigo-500/15 px-2 py-0.5 text-[11px] text-indigo-300">
                     {installMode === "installer" ? "安装版" : "绿色便携版"}
                   </span>
@@ -940,6 +1472,7 @@ export function SettingsView({
               </button>
             </div>
           </div>
+        </div>
         </div>
       </div>
 
@@ -1001,10 +1534,36 @@ export function SettingsView({
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-zinc-400">
-                      包含游戏库元数据、游玩时长统计、收藏夹、个人评分与笔记。
+                      包含游戏库元数据、游玩时长统计、收藏夹、游玩履历文字与个人笔记。
                     </p>
                   </div>
                 </div>
+
+                <label
+                  className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                    exportIncludeJournalImages
+                      ? "border-fuchsia-500/50 bg-fuchsia-500/10"
+                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={exportIncludeJournalImages}
+                    onChange={(e) =>
+                      setExportIncludeJournalImages(e.target.checked)
+                    }
+                    className="mt-0.5 h-4 w-4 accent-fuchsia-500 cursor-pointer"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                      <Camera className="h-4 w-4 text-amber-400" />
+                      游玩履历截图
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      履历截图均为本地保存的珍贵游玩回忆，无法联网重新下载，建议勾选打包。
+                    </p>
+                  </div>
+                </label>
 
                 <label
                   className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${

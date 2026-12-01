@@ -6,6 +6,7 @@ import type {
   BackupManifest,
   BatchImportItem,
   BatchImportSummary,
+  CaptureMode,
   Collection,
   CoverSyncSummary,
   DailyPlayStat,
@@ -15,7 +16,10 @@ import type {
   GameInput,
   GameStatus,
   ImportBackupSummary,
+  JournalEntry,
+  JournalEntryInput,
   PlaySession,
+  QuickNotePayload,
   RunningGameInfo,
   ScannedGameCandidate,
   ScraperResult,
@@ -88,7 +92,23 @@ export const api = {
     theme: string;
     startupPage: string;
     closeAction?: "ask" | "tray" | "exit";
+    hotkeyEnabled?: boolean;
+    screenshotHotkey?: string;
+    quickNoteHotkey?: string;
+    captureMode?: CaptureMode;
+    postSessionJournalPrompt?: boolean;
   }) => invoke<AppSettings>("save_settings", params),
+  getHotkeyWarnings: () => invoke<string[]>("get_hotkey_warnings"),
+  getRouteColors: () => invoke<Record<string, string>>("get_route_colors"),
+  setRouteColor: (gameId: string, route: string, color: string) =>
+    invoke<Record<string, string>>("set_route_color", { gameId, route, color }),
+  getPendingQuickNote: () =>
+    invoke<QuickNotePayload | null>("get_pending_quick_note"),
+  hideQuickNoteWindow: (cleanupImagePath?: string) =>
+    invoke<void>("hide_quick_note_window", {
+      cleanupImagePath: cleanupImagePath || null,
+    }),
+  testCaptureToast: () => invoke<void>("test_capture_toast"),
   hideToTray: () => invoke<void>("hide_to_tray"),
   exitApp: () => invoke<void>("exit_app"),
   syncMissingCovers: () => invoke<CoverSyncSummary>("sync_missing_covers"),
@@ -106,6 +126,10 @@ export const api = {
   downloadCoverImage: (url: string) =>
     invoke<string>("download_cover_image", { url }),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
+  revealInExplorer: (path: string) =>
+    invoke<void>("reveal_in_explorer", { path }),
+  saveFileCopy: (sourcePath: string, destPath: string) =>
+    invoke<void>("save_file_copy", { sourcePath, destPath }),
   changeDataDir: (newDir: string) =>
     invoke<AppSettings>("change_data_dir", { newDir }),
   scanLocalFolder: (rootDir: string) =>
@@ -133,6 +157,7 @@ export const api = {
     destPath: string;
     includeCovers: boolean;
     includeSaves: boolean;
+    includeJournalImages?: boolean;
   }) => invoke<ExportBackupSummary>("export_backup_bundle", params),
   inspectBackupBundle: (zipPath: string) =>
     invoke<BackupManifest>("inspect_backup_bundle", { zipPath }),
@@ -141,6 +166,22 @@ export const api = {
     restoreDb: boolean;
     restoreSaves: boolean;
   }) => invoke<ImportBackupSummary>("import_backup_bundle", params),
+  listJournalEntries: (gameId?: string) =>
+    invoke<JournalEntry[]>("list_journal_entries", {
+      gameId: gameId || null,
+    }),
+  saveJournalEntry: (input: JournalEntryInput) =>
+    invoke<JournalEntry>("save_journal_entry", { input }),
+  deleteJournalEntry: (id: string) =>
+    invoke<void>("delete_journal_entry", { id }),
+  importJournalImageFile: (sourcePath: string) =>
+    invoke<string>("import_journal_image_file", { sourcePath }),
+  saveJournalImageBytes: (bytes: number[], ext: string) =>
+    invoke<string>("save_journal_image_bytes", { bytes, ext }),
+  cleanupUnusedJournalImages: (paths: string[]) =>
+    invoke<void>("cleanup_unused_journal_images", { paths }),
+  saveJournalThumbnail: (originalPath: string, bytes: number[]) =>
+    invoke<string>("save_journal_thumbnail", { originalPath, bytes }),
 };
 
 export async function openExternalUrl(url: string) {
@@ -167,6 +208,21 @@ export async function pickImageFile(title = "选择图片") {
   return typeof res === "string" ? res : null;
 }
 
+export async function pickImageFiles(title = "选择截图") {
+  const res = await open({
+    title,
+    multiple: true,
+    filters: [
+      {
+        name: "图片文件",
+        extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"],
+      },
+    ],
+  });
+  if (Array.isArray(res)) return res;
+  return typeof res === "string" ? [res] : [];
+}
+
 export async function pickFolder(title = "选择文件夹") {
   const res = await open({
     title,
@@ -181,6 +237,16 @@ export async function pickBackupSavePath(defaultFileName: string) {
     title: "选择备份包保存位置",
     defaultPath: defaultFileName,
     filters: [{ name: "GalManager 备份包 (.zip)", extensions: ["zip"] }],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickImageSavePath(defaultFileName: string) {
+  const ext = defaultFileName.split(".").pop()?.toLowerCase() || "png";
+  const res = await save({
+    title: "另存为图片",
+    defaultPath: defaultFileName,
+    filters: [{ name: "图片文件", extensions: [ext, "png", "jpg", "webp"] }],
   });
   return typeof res === "string" ? res : null;
 }

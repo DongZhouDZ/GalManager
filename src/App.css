@@ -74,7 +74,36 @@
   --color-fuchsia-300: #db2777;
   --color-fuchsia-200: #be185d;
   --color-indigo-500: #a855f7;
+  --journal-card-shadow: 0 2px 8px -2px rgb(190 24 93 / 0.05), 0 1px 2px 0 rgb(24 18 22 / 0.03);
+  --journal-card-hover-shadow: 0 8px 20px -6px rgb(236 72 153 / 0.12), 0 2px 6px -1px rgb(24 18 22 / 0.04);
+  --journal-pill-shadow: 0 2px 8px -2px rgb(190 24 93 / 0.08);
   color-scheme: light;
+}
+
+:root {
+  --journal-card-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.22);
+  --journal-card-hover-shadow: 0 14px 28px -6px rgb(0 0 0 / 0.34);
+  --journal-pill-shadow: 0 6px 16px -4px rgb(0 0 0 / 0.28);
+}
+
+.journal-card-shadow {
+  box-shadow: var(--journal-card-shadow);
+}
+
+.journal-card-shadow:hover {
+  box-shadow: var(--journal-card-hover-shadow);
+}
+
+.journal-pill-shadow {
+  box-shadow: var(--journal-pill-shadow);
+}
+
+/* 独立透明悬浮窗 / 无焦点轻提示窗：清除 html/body/#root 底色，杜绝外层黑框 */
+html.overlay-window,
+html.overlay-window body,
+html.overlay-window #root {
+  background: transparent !important;
+  background-color: transparent !important;
 }
 
 @layer base {

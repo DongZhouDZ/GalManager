@@ -1,10 +1,10 @@
 {
   "name": "gal-manager",
   "private": true,
-  "version": "0.1.8",
+  "version": "0.2.0-preview.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --bypass-lock",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

@@ -97,6 +97,36 @@ pub struct AppSettings {
     pub startup_page: String,     // home | all
     pub close_action: String,     // ask | tray | exit
     pub data_dir: String,
+    #[serde(default = "default_hotkey_enabled")]
+    pub hotkey_enabled: bool,
+    #[serde(default = "default_screenshot_hotkey")]
+    pub screenshot_hotkey: String,
+    #[serde(default = "default_quick_note_hotkey")]
+    pub quick_note_hotkey: String,
+    #[serde(default = "default_capture_mode")]
+    pub capture_mode: String, // auto | window | screen
+    #[serde(default = "default_post_session_journal_prompt")]
+    pub post_session_journal_prompt: bool,
+}
+
+fn default_hotkey_enabled() -> bool {
+    true
+}
+
+fn default_post_session_journal_prompt() -> bool {
+    true
+}
+
+fn default_screenshot_hotkey() -> String {
+    "Ctrl+Alt+S".to_string()
+}
+
+fn default_quick_note_hotkey() -> String {
+    "Ctrl+Alt+D".to_string()
+}
+
+fn default_capture_mode() -> String {
+    "auto".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -227,4 +257,72 @@ pub struct TitleSyncSummary {
     pub updated: usize,
     pub skipped: usize,
     pub failed: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalImage {
+    pub id: String,
+    pub entry_id: String,
+    pub image_path: String,
+    #[serde(default)]
+    pub thumb_path: String,
+    pub caption: String,
+    pub spoiler: bool,
+    pub sort_order: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalImageInput {
+    pub id: Option<String>,
+    pub image_path: String,
+    #[serde(default)]
+    pub caption: String,
+    #[serde(default)]
+    pub spoiler: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalEntry {
+    pub id: String,
+    pub game_id: String,
+    pub entry_type: String,
+    #[serde(default)]
+    pub route: String,
+    pub title: String,
+    pub content: String,
+    pub tags: Vec<String>,
+    pub spoiler: bool,
+    pub session_duration_seconds: i64,
+    pub created_at: String,
+    pub updated_at: String,
+    pub images: Vec<JournalImage>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalEntryInput {
+    pub id: Option<String>,
+    pub game_id: String,
+    #[serde(default)]
+    pub entry_type: String,
+    #[serde(default)]
+    pub route: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub content: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub spoiler: bool,
+    #[serde(default)]
+    pub session_duration_seconds: i64,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub images: Vec<JournalImageInput>,
 }

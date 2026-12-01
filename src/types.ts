@@ -118,6 +118,8 @@ export interface Collection {
   createdAt: string;
 }
 
+export type CaptureMode = "auto" | "window" | "screen";
+
 export interface AppSettings {
   lePath: string;
   magpiePath: string;
@@ -130,6 +132,26 @@ export interface AppSettings {
   startupPage: StartupPage;
   closeAction: CloseAction;
   dataDir: string;
+  hotkeyEnabled: boolean;
+  screenshotHotkey: string;
+  quickNoteHotkey: string;
+  captureMode: CaptureMode;
+  postSessionJournalPrompt: boolean;
+}
+
+export interface QuickNotePayload {
+  imagePath: string;
+  gameId: string;
+  width: number;
+  height: number;
+  usedMagpie: boolean;
+  theme: string;
+}
+
+export interface CaptureToastPayload {
+  title: string;
+  subtitle: string;
+  theme: string;
 }
 
 export interface CoverSyncSummary {
@@ -240,6 +262,7 @@ export interface UpdateInfo {
   downloadUrl: string | null;
   assetName: string | null;
   assetSize: number | null;
+  isPrerelease?: boolean;
 }
 
 export interface UpdateDownloadProgress {
@@ -266,6 +289,8 @@ export interface BackupManifest {
   coverCount: number;
   hasDatabase: boolean;
   saves: BackupSaveEntry[];
+  journalEntryCount?: number;
+  journalImageCount?: number;
 }
 
 export interface ExportBackupSummary {
@@ -275,6 +300,7 @@ export interface ExportBackupSummary {
   savesExported: number;
   savesSkipped: number;
   totalBytes: number;
+  journalImageCount?: number;
 }
 
 export interface ImportBackupSummary {
@@ -284,6 +310,7 @@ export interface ImportBackupSummary {
   savesFallback: number;
   fallbackDir: string | null;
   clearedPaths: number;
+  journalImagesRestored?: number;
 }
 
 export type NavSection =
@@ -293,8 +320,93 @@ export type NavSection =
   | "completed"
   | "unplayed"
   | "shelved"
+  | "journal"
   | "stats"
   | "settings";
+
+export type JournalEntryType = "note" | "milestone" | "review";
+export type JournalViewMode = "ribbon" | "wave";
+export type JournalWaveGroupBy = "month" | "game";
+
+export interface JournalImage {
+  id: string;
+  entryId: string;
+  imagePath: string;
+  thumbPath?: string;
+  caption: string;
+  spoiler: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface JournalImageInput {
+  id?: string;
+  imagePath: string;
+  caption: string;
+  spoiler: boolean;
+}
+
+export interface JournalEntry {
+  id: string;
+  gameId: string;
+  entryType: JournalEntryType;
+  route: string;
+  title: string;
+  content: string;
+  tags: string[];
+  spoiler: boolean;
+  sessionDurationSeconds: number;
+  createdAt: string;
+  updatedAt: string;
+  images: JournalImage[];
+}
+
+export interface JournalEntryInput {
+  id?: string;
+  gameId: string;
+  entryType: JournalEntryType;
+  route?: string;
+  title: string;
+  content: string;
+  tags: string[];
+  spoiler: boolean;
+  sessionDurationSeconds?: number;
+  createdAt?: string;
+  images: JournalImageInput[];
+}
+
+export const JOURNAL_TYPE_META: Record<
+  JournalEntryType,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  note: {
+    label: "图文日记",
+    badgeClass: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
+    dotClass: "bg-fuchsia-400",
+  },
+  review: {
+    label: "长篇感想",
+    badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+    dotClass: "bg-indigo-400",
+  },
+  milestone: {
+    label: "里程碑",
+    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    dotClass: "bg-emerald-400",
+  },
+};
+
+export const JOURNAL_PRESET_TAGS = [
+  "名台词",
+  "泪目",
+  "神回",
+  "日常",
+  "吐槽",
+  "CG收藏",
+  "共通线",
+  "个人线",
+  "TE",
+];
 
 export type SortOption =
   | "custom"

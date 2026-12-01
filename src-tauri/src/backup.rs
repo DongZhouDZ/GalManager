@@ -32,6 +32,10 @@ pub struct BackupManifest {
     pub cover_count: usize,
     pub has_database: bool,
     pub saves: Vec<BackupSaveEntry>,
+    #[serde(default)]
+    pub journal_entry_count: usize,
+    #[serde(default)]
+    pub journal_image_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -43,6 +47,8 @@ pub struct ExportBackupSummary {
     pub saves_exported: usize,
     pub saves_skipped: usize,
     pub total_bytes: u64,
+    #[serde(default)]
+    pub journal_image_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,6 +60,8 @@ pub struct ImportBackupSummary {
     pub saves_fallback: usize,
     pub fallback_dir: Option<String>,
     pub cleared_paths: usize,
+    #[serde(default)]
+    pub journal_images_restored: usize,
 }
 
 fn normalize_slashes_lower(p: &str) -> String {
@@ -144,11 +152,12 @@ fn sanitize_folder_name(name: &str) -> String {
     }
 }
 
-fn add_dir_to_zip<W: Write + std::io::Seek>(
+fn add_dir_to_zip_with_filter<W: Write + std::io::Seek>(
     zip: &mut ZipWriter<W>,
     src_dir: &Path,
     zip_prefix: &str,
     options: SimpleFileOptions,
+    skip_top_dir: Option<&str>,
 ) -> Result<(usize, u64), String> {
     let mut file_count = 0usize;
     let mut total_bytes = 0u64;
@@ -161,6 +170,13 @@ fn add_dir_to_zip<W: Write + std::io::Seek>(
         for entry in entries.flatten() {
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().to_string();
+            if rel_prefix.is_empty()
+                && skip_top_dir
+                    .map(|s| s.eq_ignore_ascii_case(&name))
+                    .unwrap_or(false)
+            {
+                continue;
+            }
             let next_rel = if rel_prefix.is_empty() {
                 name
             } else {
@@ -190,15 +206,26 @@ fn add_dir_to_zip<W: Write + std::io::Seek>(
     Ok((file_count, total_bytes))
 }
 
-/// 一键导出备份包（galmanager.db 快照 + 可选 covers + 可选全部已配置游戏存档）
+fn add_dir_to_zip<W: Write + std::io::Seek>(
+    zip: &mut ZipWriter<W>,
+    src_dir: &Path,
+    zip_prefix: &str,
+    options: SimpleFileOptions,
+) -> Result<(usize, u64), String> {
+    add_dir_to_zip_with_filter(zip, src_dir, zip_prefix, options, None)
+}
+
+/// 一键导出备份包（galmanager.db 快照 + 可选 covers + 可选履历截图 + 可选全部已配置游戏存档）
 pub fn export_backup(
     db: &Database,
     dest_zip: &Path,
     include_covers: bool,
     include_saves: bool,
+    include_journal_images: bool,
 ) -> Result<ExportBackupSummary, String> {
     let data_dir = db.current_data_dir();
     let games = db.list_games().map_err(|e| format!("读取游戏库失败: {}", e))?;
+    let journal_entry_count = db.count_journal_entries().unwrap_or(0);
 
     if let Some(parent) = dest_zip.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("创建目标目录失败: {}", e))?;
@@ -246,6 +273,21 @@ pub fn export_backup(
             0
         };
 
+        // 2.5 可选写入游玩履历截图（跳过可自动重建的 thumbs/ 缩略图缓存目录以减小体积）
+        let journal_dir = data_dir.join("journal");
+        let journal_image_count = if include_journal_images && journal_dir.is_dir() {
+            let (cnt, _) = add_dir_to_zip_with_filter(
+                &mut zip,
+                &journal_dir,
+                "data/journal",
+                options,
+                Some("thumbs"),
+            )?;
+            cnt
+        } else {
+            0
+        };
+
         // 3. 可选写入所有配置了 save_dir 且目录存在的游戏存档
         let mut save_entries: Vec<BackupSaveEntry> = Vec::new();
         let mut saves_skipped = 0usize;
@@ -288,6 +330,8 @@ pub fn export_backup(
             cover_count,
             has_database: true,
             saves: save_entries,
+            journal_entry_count,
+            journal_image_count,
         };
         let manifest_json = serde_json::to_string_pretty(&manifest)
             .map_err(|e| format!("序列化备份清单失败: {}", e))?;
@@ -307,6 +351,7 @@ pub fn export_backup(
             saves_exported: manifest.saves.len(),
             saves_skipped,
             total_bytes,
+            journal_image_count,
         })
     })();
 
@@ -354,12 +399,13 @@ pub fn import_backup(
 
     let mut db_restored = false;
     let mut covers_restored = 0usize;
+    let mut journal_images_restored = 0usize;
     let mut saves_restored = 0usize;
     let mut saves_fallback = 0usize;
     let mut fallback_root_used = false;
     let fallback_root = data_dir.join("imported-saves");
 
-    // 1. 恢复 GalManager 数据库与封面缓存
+    // 1. 恢复 GalManager 数据库、封面缓存与游玩履历截图
     if restore_db {
         if let Ok(mut db_entry) = archive.by_name("data/galmanager.db") {
             let target_db = data_dir.join("galmanager.db");
@@ -378,9 +424,11 @@ pub fn import_backup(
             db_restored = true;
         }
 
-        // 解压封面
+        // 解压封面与履历截图
         let covers_dir = data_dir.join("covers");
+        let journal_dir = data_dir.join("journal");
         std::fs::create_dir_all(&covers_dir).ok();
+        std::fs::create_dir_all(&journal_dir).ok();
         for i in 0..archive.len() {
             let mut entry = archive
                 .by_index(i)
@@ -403,6 +451,19 @@ pub fn import_backup(
                 if let Ok(mut out) = File::create(&out_path) {
                     if std::io::copy(&mut entry, &mut out).is_ok() {
                         covers_restored += 1;
+                    }
+                }
+            } else if let Some(sub) = rel_str.strip_prefix("data/journal/") {
+                if sub.is_empty() {
+                    continue;
+                }
+                let out_path = journal_dir.join(sub);
+                if let Some(p) = out_path.parent() {
+                    std::fs::create_dir_all(p).ok();
+                }
+                if let Ok(mut out) = File::create(&out_path) {
+                    if std::io::copy(&mut entry, &mut out).is_ok() {
+                        journal_images_restored += 1;
                     }
                 }
             }
@@ -551,5 +612,115 @@ pub fn import_backup(
             None
         },
         cleared_paths,
+        journal_images_restored,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{GameInput, JournalEntryInput, JournalImageInput};
+
+    #[test]
+    fn legacy_manifest_deserializes_with_zero_journal_defaults() {
+        let legacy_json = r#"{
+            "formatVersion": 1,
+            "appVersion": "0.1.8",
+            "createdAt": "2026-10-01T12:00:00Z",
+            "gameCount": 3,
+            "coverCount": 2,
+            "hasDatabase": true,
+            "saves": []
+        }"#;
+
+        let parsed: BackupManifest = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(parsed.format_version, 1);
+        assert_eq!(parsed.game_count, 3);
+        assert_eq!(parsed.journal_entry_count, 0);
+        assert_eq!(parsed.journal_image_count, 0);
+    }
+
+    #[test]
+    fn export_and_import_backup_preserves_journal_entries_and_images() {
+        let base = std::env::temp_dir().join(format!(
+            "galmanager_backup_test_{}",
+            uuid::Uuid::new_v4()
+        ));
+        let src_dir = base.join("src_data");
+        let dst_dir = base.join("dst_data");
+        let zip_path = base.join("backup.zip");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        std::fs::create_dir_all(&dst_dir).unwrap();
+
+        let src_db = Database::new(src_dir.clone()).unwrap();
+        let game = src_db
+            .save_game(GameInput {
+                id: None,
+                title: "ATRI".to_string(),
+                original_title: String::new(),
+                developer: "Frontwing".to_string(),
+                release_date: "2020-06-19".to_string(),
+                description: String::new(),
+                cover_path: String::new(),
+                background_path: String::new(),
+                exe_path: String::new(),
+                save_dir: String::new(),
+                status: "completed".to_string(),
+                rating: 9,
+                tags: vec![],
+                use_locale_emulator: false,
+                le_profile: String::new(),
+                use_magpie: false,
+                launch_type: "local".to_string(),
+                steam_app_id: String::new(),
+                vndb_id: String::new(),
+                bangumi_id: String::new(),
+                nsfw: false,
+                notes: String::new(),
+            })
+            .unwrap();
+
+        let img_path = src_db.journal_dir().join("atri_cg.png");
+        std::fs::write(&img_path, b"fake_png_bytes").unwrap();
+        src_db
+            .save_journal_entry(JournalEntryInput {
+                id: None,
+                game_id: game.id.clone(),
+                entry_type: "note".to_string(),
+                route: "TE".to_string(),
+                title: "火箭结局".to_string(),
+                content: "高性能萝卜子！".to_string(),
+                tags: vec!["泪目".to_string()],
+                spoiler: false,
+                session_duration_seconds: 600,
+                created_at: None,
+                images: vec![JournalImageInput {
+                    id: None,
+                    image_path: img_path.to_string_lossy().to_string(),
+                    caption: String::new(),
+                    spoiler: false,
+                }],
+            })
+            .unwrap();
+
+        let exp = export_backup(&src_db, &zip_path, false, false, true).unwrap();
+        assert_eq!(exp.journal_image_count, 1);
+
+        let manifest = inspect_backup(&zip_path).unwrap();
+        assert_eq!(manifest.journal_entry_count, 1);
+        assert_eq!(manifest.journal_image_count, 1);
+
+        let dst_db = Database::new(dst_dir.clone()).unwrap();
+        let imp = import_backup(&dst_db, &zip_path, true, false).unwrap();
+        assert!(imp.db_restored);
+        assert_eq!(imp.journal_images_restored, 1);
+
+        let restored_entries = dst_db.list_journal_entries(None).unwrap();
+        assert_eq!(restored_entries.len(), 1);
+        assert_eq!(restored_entries[0].title, "火箭结局");
+        assert_eq!(restored_entries[0].images.len(), 1);
+        assert!(Path::new(&restored_entries[0].images[0].image_path).is_file());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

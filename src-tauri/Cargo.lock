@@ -1265,9 +1265,10 @@ dependencies = [
 
 [[package]]
 name = "gal-manager"
-version = "0.1.8"
+version = "0.2.0-preview.1"
 dependencies = [
  "chrono",
+ "png",
  "reqwest 0.12.28",
  "rusqlite",
  "serde",

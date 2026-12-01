@@ -1,6 +1,10 @@
-use crate::models::{AppSettings, Collection, DailyPlayStat, Game, GameInput, PlaySession};
-use chrono::Utc;
+use crate::models::{
+    AppSettings, Collection, DailyPlayStat, Game, GameInput, JournalEntry, JournalEntryInput,
+    JournalImage, PlaySession,
+};
+use chrono::{Duration, Utc};
 use rusqlite::{params, Connection, Result};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 use uuid::Uuid;
@@ -13,6 +17,7 @@ impl Database {
     pub fn new(data_dir: PathBuf) -> Result<Self> {
         std::fs::create_dir_all(&data_dir).ok();
         std::fs::create_dir_all(data_dir.join("covers")).ok();
+        std::fs::create_dir_all(data_dir.join("journal")).ok();
         let db = Self {
             data_dir: RwLock::new(data_dir),
         };
@@ -27,6 +32,7 @@ impl Database {
     pub fn switch_data_dir(&self, new_dir: PathBuf) -> Result<()> {
         std::fs::create_dir_all(&new_dir).ok();
         std::fs::create_dir_all(new_dir.join("covers")).ok();
+        std::fs::create_dir_all(new_dir.join("journal")).ok();
         {
             let mut guard = self.data_dir.write().unwrap();
             *guard = new_dir;
@@ -101,6 +107,36 @@ impl Database {
                 FOREIGN KEY(collection_id) REFERENCES collections(id) ON DELETE CASCADE,
                 FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS journal_entries (
+                id TEXT PRIMARY KEY,
+                game_id TEXT NOT NULL,
+                entry_type TEXT NOT NULL DEFAULT 'note',
+                route TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL DEFAULT '',
+                content TEXT NOT NULL DEFAULT '',
+                tags TEXT NOT NULL DEFAULT '[]',
+                spoiler INTEGER NOT NULL DEFAULT 0,
+                session_duration_seconds INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS journal_images (
+                id TEXT PRIMARY KEY,
+                entry_id TEXT NOT NULL,
+                image_path TEXT NOT NULL,
+                caption TEXT NOT NULL DEFAULT '',
+                spoiler INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_journal_entries_game_id ON journal_entries(game_id);
+            CREATE INDEX IF NOT EXISTS idx_journal_entries_created_at ON journal_entries(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_journal_images_entry_id ON journal_images(entry_id);
             ",
         )?;
 
@@ -111,6 +147,7 @@ impl Database {
             "ALTER TABLE games ADD COLUMN steam_app_id TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE games ADD COLUMN reina_id INTEGER",
             "ALTER TABLE game_collections ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE journal_entries ADD COLUMN route TEXT NOT NULL DEFAULT ''",
         ];
         for sql in migrations {
             let _ = conn.execute(sql, []);
@@ -121,6 +158,116 @@ impl Database {
 
     pub fn covers_dir(&self) -> PathBuf {
         self.current_data_dir().join("covers")
+    }
+
+    pub fn journal_dir(&self) -> PathBuf {
+        self.current_data_dir().join("journal")
+    }
+
+    pub fn journal_thumbs_dir(&self) -> PathBuf {
+        self.journal_dir().join("thumbs")
+    }
+
+    /// 根据履历原图路径计算对应的缩略图缓存路径（位于 data/journal/thumbs/<stem>.webp）
+    pub fn journal_thumb_file_for(&self, stored_or_abs: &str) -> Option<PathBuf> {
+        let normalized = self.normalize_media_path(stored_or_abs).replace('\\', "/");
+        if !normalized.starts_with("journal/") || normalized.contains("..") {
+            return None;
+        }
+        let stem = Path::new(&normalized)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty())?;
+        Some(self.journal_thumbs_dir().join(format!("{}.webp", stem)))
+    }
+
+    fn resolve_journal_thumb_path(&self, raw_stored: &str) -> String {
+        if let Some(p) = self.journal_thumb_file_for(raw_stored) {
+            if p.is_file() {
+                return p.to_string_lossy().to_string();
+            }
+        }
+        String::new()
+    }
+
+    /// 一次性读取 data/journal/thumbs/ 目录下的缩略图文件名集合，避免列表查询时逐图磁盘 stat
+    fn load_journal_thumb_index(thumbs_dir: &Path) -> std::collections::HashSet<String> {
+        let mut set = std::collections::HashSet::new();
+        if let Ok(entries) = std::fs::read_dir(thumbs_dir) {
+            for entry in entries.flatten() {
+                if let Some(name) = entry.file_name().to_str() {
+                    if name.ends_with(".webp") {
+                        set.insert(name.to_string());
+                    }
+                }
+            }
+        }
+        set
+    }
+
+    /// 基于内存目录索引快速解析缩略图绝对路径（无磁盘 I/O）
+    fn resolve_journal_thumb_with_index(
+        &self,
+        raw_stored: &str,
+        thumbs_dir: &Path,
+        thumb_index: &std::collections::HashSet<String>,
+    ) -> String {
+        if thumb_index.is_empty() {
+            return String::new();
+        }
+        let normalized = self.normalize_media_path(raw_stored).replace('\\', "/");
+        if !normalized.starts_with("journal/") || normalized.contains("..") {
+            return String::new();
+        }
+        let Some(stem) = Path::new(&normalized)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty())
+        else {
+            return String::new();
+        };
+        let file_name = format!("{}.webp", stem);
+        if thumb_index.contains(&file_name) {
+            thumbs_dir.join(file_name).to_string_lossy().to_string()
+        } else {
+            String::new()
+        }
+    }
+
+    /// 安全删除位于 data/journal/ 下的本地履历图片文件及对应缩略图缓存（忽略外部路径或仍被引用的文件）
+    fn remove_journal_file_if_local(&self, conn: &Connection, stored_or_abs: &str) {
+        let normalized = self
+            .normalize_media_path(stored_or_abs)
+            .replace('\\', "/");
+        if !normalized.starts_with("journal/") || normalized.contains("..") {
+            return;
+        }
+        let ref_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM journal_images WHERE image_path = ?1",
+                params![&normalized],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        if ref_count > 0 {
+            return;
+        }
+        if let Some(thumb) = self.journal_thumb_file_for(&normalized) {
+            if thumb.is_file() {
+                let _ = std::fs::remove_file(thumb);
+            }
+        }
+        let target = self.current_data_dir().join(&normalized);
+        if target.is_file() {
+            let _ = std::fs::remove_file(target);
+        }
+    }
+
+    /// 供取消编辑时清理未入库的临时履历截图
+    pub fn cleanup_unused_journal_image(&self, stored_or_abs: &str) -> Result<()> {
+        let conn = self.connect()?;
+        self.remove_journal_file_if_local(&conn, stored_or_abs);
+        Ok(())
     }
 
     /// 将相对路径（如 covers/xxx.jpg）解析为当前软件 data 目录下的绝对路径供前端渲染
@@ -230,6 +377,13 @@ impl Database {
         let bg_stored = self.normalize_media_path(&input.background_path);
 
         if let Some(existing_id) = input.id.filter(|s| !s.is_empty()) {
+            let old_status: Option<String> = conn
+                .query_row(
+                    "SELECT status FROM games WHERE id = ?1",
+                    params![&existing_id],
+                    |r| r.get(0),
+                )
+                .ok();
             conn.execute(
                 "UPDATE games SET
                     title = ?1, original_title = ?2, developer = ?3, release_date = ?4,
@@ -264,6 +418,9 @@ impl Database {
                     existing_id,
                 ],
             )?;
+            if old_status.as_deref() != Some("completed") && input.status == "completed" {
+                let _ = self.maybe_insert_completion_milestone(&conn, &existing_id);
+            }
             Ok(self.get_game(&existing_id)?.expect("Updated game must exist"))
         } else {
             let id = Uuid::new_v4().to_string();
@@ -306,10 +463,33 @@ impl Database {
     }
 
     pub fn delete_game(&self, id: &str) -> Result<()> {
-        let conn = self.connect()?;
-        conn.execute("DELETE FROM game_collections WHERE game_id = ?1", params![id])?;
-        conn.execute("DELETE FROM play_sessions WHERE game_id = ?1", params![id])?;
-        conn.execute("DELETE FROM games WHERE id = ?1", params![id])?;
+        let mut conn = self.connect()?;
+        let mut img_stmt = conn.prepare(
+            "SELECT ji.image_path
+             FROM journal_images ji
+             INNER JOIN journal_entries je ON ji.entry_id = je.id
+             WHERE je.game_id = ?1",
+        )?;
+        let image_paths: Vec<String> = img_stmt
+            .query_map(params![id], |r| r.get(0))?
+            .filter_map(|r| r.ok())
+            .collect();
+        drop(img_stmt);
+
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM journal_images WHERE entry_id IN (SELECT id FROM journal_entries WHERE game_id = ?1)",
+            params![id],
+        )?;
+        tx.execute("DELETE FROM journal_entries WHERE game_id = ?1", params![id])?;
+        tx.execute("DELETE FROM game_collections WHERE game_id = ?1", params![id])?;
+        tx.execute("DELETE FROM play_sessions WHERE game_id = ?1", params![id])?;
+        tx.execute("DELETE FROM games WHERE id = ?1", params![id])?;
+        tx.commit()?;
+
+        for path in image_paths {
+            self.remove_journal_file_if_local(&conn, &path);
+        }
         Ok(())
     }
 
@@ -451,7 +631,15 @@ impl Database {
         nsfw: Option<bool>,
     ) -> Result<Game> {
         let conn = self.connect()?;
-        if let Some(s) = status {
+        let old_status: Option<String> = if status.is_some() {
+            conn.query_row("SELECT status FROM games WHERE id = ?1", params![id], |r| {
+                r.get(0)
+            })
+            .ok()
+        } else {
+            None
+        };
+        if let Some(ref s) = status {
             conn.execute("UPDATE games SET status = ?1 WHERE id = ?2", params![s, id])?;
         }
         if let Some(r) = rating {
@@ -478,6 +666,9 @@ impl Database {
                 params![if flag { 1 } else { 0 }, id],
             )?;
         }
+        if status.as_deref() == Some("completed") && old_status.as_deref() != Some("completed") {
+            let _ = self.maybe_insert_completion_milestone(&conn, id);
+        }
         Ok(self.get_game(id)?.expect("Game must exist"))
     }
 
@@ -493,6 +684,14 @@ impl Database {
         let tx = conn.transaction()?;
         let mut count = 0usize;
         for id in ids {
+            let old_status: Option<String> = if status.as_deref() == Some("completed") {
+                tx.query_row("SELECT status FROM games WHERE id = ?1", params![id], |r| {
+                    r.get(0)
+                })
+                .ok()
+            } else {
+                None
+            };
             if let Some(ref s) = status {
                 tx.execute("UPDATE games SET status = ?1 WHERE id = ?2", params![s, id])?;
             }
@@ -513,6 +712,10 @@ impl Database {
                     "UPDATE games SET nsfw = ?1 WHERE id = ?2",
                     params![if flag { 1 } else { 0 }, id],
                 )?;
+            }
+            if status.as_deref() == Some("completed") && old_status.as_deref() != Some("completed")
+            {
+                let _ = self.maybe_insert_completion_milestone(&tx, id);
             }
             count += 1;
         }
@@ -727,6 +930,21 @@ impl Database {
         let close_action = get_val("close_action")
             .filter(|s| matches!(s.as_str(), "ask" | "tray" | "exit"))
             .unwrap_or_else(|| "ask".to_string());
+        let hotkey_enabled = get_val("hotkey_enabled")
+            .map(|v| v == "true")
+            .unwrap_or(true);
+        let screenshot_hotkey = get_val("screenshot_hotkey")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "Ctrl+Alt+S".to_string());
+        let quick_note_hotkey = get_val("quick_note_hotkey")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "Ctrl+Alt+D".to_string());
+        let capture_mode = get_val("capture_mode")
+            .filter(|s| matches!(s.as_str(), "auto" | "window" | "screen"))
+            .unwrap_or_else(|| "auto".to_string());
+        let post_session_journal_prompt = get_val("post_session_journal_prompt")
+            .map(|v| v == "true")
+            .unwrap_or(true);
 
         Ok(AppSettings {
             le_path,
@@ -740,6 +958,11 @@ impl Database {
             startup_page,
             close_action,
             data_dir: self.current_data_dir().to_string_lossy().to_string(),
+            hotkey_enabled,
+            screenshot_hotkey,
+            quick_note_hotkey,
+            capture_mode,
+            post_session_journal_prompt,
         })
     }
 
@@ -769,6 +992,11 @@ impl Database {
         theme: &str,
         startup_page: &str,
         close_action: &str,
+        hotkey_enabled: bool,
+        screenshot_hotkey: &str,
+        quick_note_hotkey: &str,
+        capture_mode: &str,
+        post_session_journal_prompt: bool,
     ) -> Result<AppSettings> {
         let conn = self.connect()?;
         let normalized_source = if preferred_source == "bangumi" {
@@ -781,6 +1009,21 @@ impl Database {
             "tray" => "tray",
             "exit" => "exit",
             _ => "ask",
+        };
+        let normalized_capture_mode = match capture_mode {
+            "window" => "window",
+            "screen" => "screen",
+            _ => "auto",
+        };
+        let normalized_ss_hk = if screenshot_hotkey.trim().is_empty() {
+            "Ctrl+Alt+S".to_string()
+        } else {
+            screenshot_hotkey.trim().to_string()
+        };
+        let normalized_qn_hk = if quick_note_hotkey.trim().is_empty() {
+            "Ctrl+Alt+D".to_string()
+        } else {
+            quick_note_hotkey.trim().to_string()
         };
         let pairs = [
             ("le_path", le_path.to_string()),
@@ -802,6 +1045,22 @@ impl Database {
             ("theme", theme.to_string()),
             ("startup_page", startup_page.to_string()),
             ("close_action", normalized_close.to_string()),
+            (
+                "hotkey_enabled",
+                if hotkey_enabled { "true" } else { "false" }.to_string(),
+            ),
+            ("screenshot_hotkey", normalized_ss_hk),
+            ("quick_note_hotkey", normalized_qn_hk),
+            ("capture_mode", normalized_capture_mode.to_string()),
+            (
+                "post_session_journal_prompt",
+                if post_session_journal_prompt {
+                    "true"
+                } else {
+                    "false"
+                }
+                .to_string(),
+            ),
         ];
         for (k, v) in pairs {
             conn.execute(
@@ -811,5 +1070,718 @@ impl Database {
             )?;
         }
         self.get_settings()
+    }
+
+    pub fn get_route_colors(&self) -> Result<HashMap<String, String>> {
+        let conn = self.connect()?;
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'route_colors'",
+                [],
+                |r| r.get(0),
+            )
+            .ok();
+        let map = raw
+            .and_then(|s| serde_json::from_str::<HashMap<String, String>>(&s).ok())
+            .unwrap_or_default();
+        Ok(map)
+    }
+
+    pub fn set_route_color(
+        &self,
+        game_id: &str,
+        route: &str,
+        color: &str,
+    ) -> Result<HashMap<String, String>> {
+        let mut map = self.get_route_colors()?;
+        let key = format!("{}::{}", game_id.trim(), route.trim());
+        let c = color.trim();
+        if c.is_empty() {
+            map.remove(&key);
+        } else {
+            map.insert(key, c.to_string());
+        }
+        let json = serde_json::to_string(&map).unwrap_or_else(|_| "{}".to_string());
+        let conn = self.connect()?;
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('route_colors', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![json],
+        )?;
+        Ok(map)
+    }
+
+    pub fn count_journal_entries(&self) -> Result<usize> {
+        let conn = self.connect()?;
+        let cnt: i64 = conn.query_row("SELECT COUNT(*) FROM journal_entries", [], |r| r.get(0))?;
+        Ok(cnt.max(0) as usize)
+    }
+
+    fn format_cn_duration(seconds: i64) -> String {
+        if seconds <= 0 {
+            return String::new();
+        }
+        if seconds < 60 {
+            return format!("{} 秒", seconds);
+        }
+        let hours = seconds / 3600;
+        let mins = (seconds % 3600) / 60;
+        if hours == 0 {
+            format!("{} 分钟", mins)
+        } else if mins == 0 {
+            format!("{} 小时", hours)
+        } else {
+            format!("{} 小时 {} 分钟", hours, mins)
+        }
+    }
+
+    fn maybe_insert_completion_milestone(&self, conn: &Connection, game_id: &str) -> Result<bool> {
+        let game_row: Option<(String, i64, i32)> = conn
+            .query_row(
+                "SELECT title, play_time_seconds, rating FROM games WHERE id = ?1",
+                params![game_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .ok();
+        let Some((title, play_time_seconds, rating)) = game_row else {
+            return Ok(false);
+        };
+
+        let cutoff = (Utc::now() - Duration::hours(24)).to_rfc3339();
+        let existing_recent: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM journal_entries
+                 WHERE game_id = ?1 AND entry_type = 'milestone' AND title = '已通关' AND created_at >= ?2",
+                params![game_id, cutoff],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        if existing_recent > 0 {
+            return Ok(false);
+        }
+
+        let duration_text = Self::format_cn_duration(play_time_seconds);
+        let content = match (!duration_text.is_empty(), rating > 0) {
+            (true, true) => format!(
+                "正式通关《{}》！累计游玩 {}，个人评分 {}/10。",
+                title, duration_text, rating
+            ),
+            (true, false) => format!("正式通关《{}》！累计游玩 {}。", title, duration_text),
+            (false, true) => format!("正式通关《{}》！个人评分 {}/10。", title, rating),
+            (false, false) => format!("正式通关《{}》！记录下这一刻的通关足迹。", title),
+        };
+
+        let now = Utc::now().to_rfc3339();
+        let id = Uuid::new_v4().to_string();
+        let tags_json = "[\"通关里程碑\"]";
+        conn.execute(
+            "INSERT INTO journal_entries (
+                id, game_id, entry_type, title, content, tags, spoiler,
+                session_duration_seconds, created_at, updated_at
+            ) VALUES (?1, ?2, 'milestone', '已通关', ?3, ?4, 0, ?5, ?6, ?6)",
+            params![id, game_id, content, tags_json, play_time_seconds, now],
+        )?;
+        Ok(true)
+    }
+
+    pub fn list_journal_entries(&self, game_id: Option<&str>) -> Result<Vec<JournalEntry>> {
+        let conn = self.connect()?;
+        let data_dir = self.current_data_dir();
+        let thumbs_dir = data_dir.join("journal").join("thumbs");
+        let thumb_index = Self::load_journal_thumb_index(&thumbs_dir);
+        let mut images_by_entry: HashMap<String, Vec<JournalImage>> = HashMap::new();
+
+        let resolve_path = |raw: String| -> String {
+            if raw.is_empty()
+                || raw.starts_with("http://")
+                || raw.starts_with("https://")
+                || raw.starts_with("data:")
+            {
+                return raw;
+            }
+            let p = Path::new(&raw);
+            if p.is_absolute() {
+                raw
+            } else {
+                data_dir.join(p).to_string_lossy().to_string()
+            }
+        };
+
+        if let Some(gid) = game_id {
+            let mut img_stmt = conn.prepare(
+                "SELECT ji.id, ji.entry_id, ji.image_path, ji.caption, ji.spoiler, ji.sort_order, ji.created_at
+                 FROM journal_images ji
+                 INNER JOIN journal_entries je ON ji.entry_id = je.id
+                 WHERE je.game_id = ?1
+                 ORDER BY ji.sort_order ASC, ji.created_at ASC",
+            )?;
+            let img_rows = img_stmt.query_map(params![gid], |r| {
+                let raw_path: String = r.get(2)?;
+                let thumb_path =
+                    self.resolve_journal_thumb_with_index(&raw_path, &thumbs_dir, &thumb_index);
+                Ok(JournalImage {
+                    id: r.get(0)?,
+                    entry_id: r.get(1)?,
+                    image_path: resolve_path(raw_path),
+                    thumb_path,
+                    caption: r.get(3)?,
+                    spoiler: r.get::<_, i32>(4)? != 0,
+                    sort_order: r.get(5)?,
+                    created_at: r.get(6)?,
+                })
+            })?;
+            for img in img_rows {
+                let img = img?;
+                images_by_entry
+                    .entry(img.entry_id.clone())
+                    .or_default()
+                    .push(img);
+            }
+        } else {
+            let mut img_stmt = conn.prepare(
+                "SELECT id, entry_id, image_path, caption, spoiler, sort_order, created_at
+                 FROM journal_images
+                 ORDER BY sort_order ASC, created_at ASC",
+            )?;
+            let img_rows = img_stmt.query_map([], |r| {
+                let raw_path: String = r.get(2)?;
+                let thumb_path =
+                    self.resolve_journal_thumb_with_index(&raw_path, &thumbs_dir, &thumb_index);
+                Ok(JournalImage {
+                    id: r.get(0)?,
+                    entry_id: r.get(1)?,
+                    image_path: resolve_path(raw_path),
+                    thumb_path,
+                    caption: r.get(3)?,
+                    spoiler: r.get::<_, i32>(4)? != 0,
+                    sort_order: r.get(5)?,
+                    created_at: r.get(6)?,
+                })
+            })?;
+            for img in img_rows {
+                let img = img?;
+                images_by_entry
+                    .entry(img.entry_id.clone())
+                    .or_default()
+                    .push(img);
+            }
+        }
+
+        let map_entry = |r: &rusqlite::Row<'_>| -> Result<JournalEntry> {
+            let id: String = r.get(0)?;
+            let tags_json: String = r.get(6)?;
+            let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
+            Ok(JournalEntry {
+                id,
+                game_id: r.get(1)?,
+                entry_type: r.get(2)?,
+                route: r.get(3)?,
+                title: r.get(4)?,
+                content: r.get(5)?,
+                tags,
+                spoiler: r.get::<_, i32>(7)? != 0,
+                session_duration_seconds: r.get(8)?,
+                created_at: r.get(9)?,
+                updated_at: r.get(10)?,
+                images: Vec::new(),
+            })
+        };
+
+        let mut entries = Vec::new();
+        if let Some(gid) = game_id {
+            let mut stmt = conn.prepare(
+                "SELECT id, game_id, entry_type, route, title, content, tags, spoiler,
+                        session_duration_seconds, created_at, updated_at
+                 FROM journal_entries
+                 WHERE game_id = ?1
+                 ORDER BY created_at DESC, rowid DESC",
+            )?;
+            let rows = stmt.query_map(params![gid], map_entry)?;
+            for item in rows {
+                let mut e = item?;
+                e.images = images_by_entry.remove(&e.id).unwrap_or_default();
+                entries.push(e);
+            }
+        } else {
+            let mut stmt = conn.prepare(
+                "SELECT id, game_id, entry_type, route, title, content, tags, spoiler,
+                        session_duration_seconds, created_at, updated_at
+                 FROM journal_entries
+                 ORDER BY created_at DESC, rowid DESC",
+            )?;
+            let rows = stmt.query_map([], map_entry)?;
+            for item in rows {
+                let mut e = item?;
+                e.images = images_by_entry.remove(&e.id).unwrap_or_default();
+                entries.push(e);
+            }
+        }
+
+        Ok(entries)
+    }
+
+    pub fn get_journal_entry(&self, id: &str) -> Result<Option<JournalEntry>> {
+        let conn = self.connect()?;
+        let entry_opt = conn
+            .query_row(
+                "SELECT id, game_id, entry_type, route, title, content, tags, spoiler,
+                        session_duration_seconds, created_at, updated_at
+                 FROM journal_entries
+                 WHERE id = ?1",
+                params![id],
+                |r| {
+                    let tags_json: String = r.get(6)?;
+                    let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
+                    Ok(JournalEntry {
+                        id: r.get(0)?,
+                        game_id: r.get(1)?,
+                        entry_type: r.get(2)?,
+                        route: r.get(3)?,
+                        title: r.get(4)?,
+                        content: r.get(5)?,
+                        tags,
+                        spoiler: r.get::<_, i32>(7)? != 0,
+                        session_duration_seconds: r.get(8)?,
+                        created_at: r.get(9)?,
+                        updated_at: r.get(10)?,
+                        images: Vec::new(),
+                    })
+                },
+            )
+            .ok();
+
+        let Some(mut entry) = entry_opt else {
+            return Ok(None);
+        };
+
+        let mut img_stmt = conn.prepare(
+            "SELECT id, entry_id, image_path, caption, spoiler, sort_order, created_at
+             FROM journal_images
+             WHERE entry_id = ?1
+             ORDER BY sort_order ASC, created_at ASC",
+        )?;
+        let rows = img_stmt.query_map(params![id], |r| {
+            let raw_path: String = r.get(2)?;
+            let thumb_path = self.resolve_journal_thumb_path(&raw_path);
+            Ok(JournalImage {
+                id: r.get(0)?,
+                entry_id: r.get(1)?,
+                image_path: self.resolve_media_path(raw_path),
+                thumb_path,
+                caption: r.get(3)?,
+                spoiler: r.get::<_, i32>(4)? != 0,
+                sort_order: r.get(5)?,
+                created_at: r.get(6)?,
+            })
+        })?;
+        for img in rows {
+            entry.images.push(img?);
+        }
+        Ok(Some(entry))
+    }
+
+    pub fn save_journal_entry(&self, input: JournalEntryInput) -> Result<JournalEntry> {
+        let mut conn = self.connect()?;
+        let now = Utc::now().to_rfc3339();
+        let entry_type = match input.entry_type.trim() {
+            "milestone" => "milestone",
+            "review" => "review",
+            _ => "note",
+        };
+        let tags_json = serde_json::to_string(&input.tags).unwrap_or_else(|_| "[]".to_string());
+        let custom_created_at = input
+            .created_at
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string());
+
+        let normalized_images: Vec<(String, String, String, bool)> = input
+            .images
+            .into_iter()
+            .filter(|img| !img.image_path.trim().is_empty())
+            .map(|img| {
+                let img_id = img
+                    .id
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| Uuid::new_v4().to_string());
+                let stored = self.normalize_media_path(img.image_path.trim());
+                (img_id, stored, img.caption, img.spoiler)
+            })
+            .collect();
+
+        let existing_id = input.id.filter(|s| !s.trim().is_empty());
+        let mut removed_paths: Vec<String> = Vec::new();
+        let target_id: String;
+
+        let tx = conn.transaction()?;
+        let is_existing = if let Some(ref eid) = existing_id {
+            let exists: i64 = tx
+                .query_row(
+                    "SELECT COUNT(*) FROM journal_entries WHERE id = ?1",
+                    params![eid],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            exists > 0
+        } else {
+            false
+        };
+
+        if is_existing {
+            let eid = existing_id.unwrap();
+            let mut old_stmt = tx.prepare(
+                "SELECT image_path FROM journal_images WHERE entry_id = ?1",
+            )?;
+            let old_paths: Vec<String> = old_stmt
+                .query_map(params![&eid], |r| r.get(0))?
+                .filter_map(|r| r.ok())
+                .collect();
+            drop(old_stmt);
+
+            let new_path_set: HashSet<String> = normalized_images
+                .iter()
+                .map(|(_, p, _, _)| p.replace('\\', "/"))
+                .collect();
+            for old_p in old_paths {
+                if !new_path_set.contains(&old_p.replace('\\', "/")) {
+                    removed_paths.push(old_p);
+                }
+            }
+
+            let clean_route = input.route.trim();
+            if let Some(ref ca) = custom_created_at {
+                tx.execute(
+                    "UPDATE journal_entries SET
+                        game_id = ?1, entry_type = ?2, route = ?3, title = ?4, content = ?5,
+                        tags = ?6, spoiler = ?7, session_duration_seconds = ?8,
+                        created_at = ?9, updated_at = ?10
+                     WHERE id = ?11",
+                    params![
+                        input.game_id,
+                        entry_type,
+                        clean_route,
+                        input.title,
+                        input.content,
+                        tags_json,
+                        if input.spoiler { 1 } else { 0 },
+                        input.session_duration_seconds,
+                        ca,
+                        now,
+                        eid,
+                    ],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE journal_entries SET
+                        game_id = ?1, entry_type = ?2, route = ?3, title = ?4, content = ?5,
+                        tags = ?6, spoiler = ?7, session_duration_seconds = ?8,
+                        updated_at = ?9
+                     WHERE id = ?10",
+                    params![
+                        input.game_id,
+                        entry_type,
+                        clean_route,
+                        input.title,
+                        input.content,
+                        tags_json,
+                        if input.spoiler { 1 } else { 0 },
+                        input.session_duration_seconds,
+                        now,
+                        eid,
+                    ],
+                )?;
+            }
+
+            tx.execute("DELETE FROM journal_images WHERE entry_id = ?1", params![&eid])?;
+            for (idx, (img_id, stored, caption, spoiler)) in normalized_images.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO journal_images (
+                        id, entry_id, image_path, caption, spoiler, sort_order, created_at
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    params![
+                        img_id,
+                        &eid,
+                        stored,
+                        caption,
+                        if *spoiler { 1 } else { 0 },
+                        idx as i64,
+                        now,
+                    ],
+                )?;
+            }
+            target_id = eid;
+        } else {
+            let new_id = Uuid::new_v4().to_string();
+            let created_at = custom_created_at.unwrap_or_else(|| now.clone());
+            let clean_route = input.route.trim();
+            tx.execute(
+                "INSERT INTO journal_entries (
+                    id, game_id, entry_type, route, title, content, tags, spoiler,
+                    session_duration_seconds, created_at, updated_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                params![
+                    &new_id,
+                    input.game_id,
+                    entry_type,
+                    clean_route,
+                    input.title,
+                    input.content,
+                    tags_json,
+                    if input.spoiler { 1 } else { 0 },
+                    input.session_duration_seconds,
+                    created_at,
+                    now,
+                ],
+            )?;
+            for (idx, (img_id, stored, caption, spoiler)) in normalized_images.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO journal_images (
+                        id, entry_id, image_path, caption, spoiler, sort_order, created_at
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    params![
+                        img_id,
+                        &new_id,
+                        stored,
+                        caption,
+                        if *spoiler { 1 } else { 0 },
+                        idx as i64,
+                        now,
+                    ],
+                )?;
+            }
+            target_id = new_id;
+        }
+        tx.commit()?;
+
+        for old_p in removed_paths {
+            self.remove_journal_file_if_local(&conn, &old_p);
+        }
+
+        Ok(self
+            .get_journal_entry(&target_id)?
+            .expect("Saved journal entry must exist"))
+    }
+
+    pub fn delete_journal_entry(&self, id: &str) -> Result<()> {
+        let mut conn = self.connect()?;
+        let mut stmt = conn.prepare("SELECT image_path FROM journal_images WHERE entry_id = ?1")?;
+        let image_paths: Vec<String> = stmt
+            .query_map(params![id], |r| r.get(0))?
+            .filter_map(|r| r.ok())
+            .collect();
+        drop(stmt);
+
+        let tx = conn.transaction()?;
+        tx.execute("DELETE FROM journal_images WHERE entry_id = ?1", params![id])?;
+        tx.execute("DELETE FROM journal_entries WHERE id = ?1", params![id])?;
+        tx.commit()?;
+
+        for path in image_paths {
+            self.remove_journal_file_if_local(&conn, &path);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::JournalImageInput;
+
+    fn make_temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "galmanager_db_test_{}_{}",
+            name,
+            Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn make_game_input(title: &str, status: &str) -> GameInput {
+        GameInput {
+            id: None,
+            title: title.to_string(),
+            original_title: String::new(),
+            developer: "TestSoft".to_string(),
+            release_date: "2025-01-01".to_string(),
+            description: String::new(),
+            cover_path: String::new(),
+            background_path: String::new(),
+            exe_path: String::new(),
+            save_dir: String::new(),
+            status: status.to_string(),
+            rating: 9,
+            tags: vec!["纯爱".to_string()],
+            use_locale_emulator: false,
+            le_profile: String::new(),
+            use_magpie: false,
+            launch_type: "local".to_string(),
+            steam_app_id: String::new(),
+            vndb_id: String::new(),
+            bangumi_id: String::new(),
+            nsfw: false,
+            notes: String::new(),
+        }
+    }
+
+    #[test]
+    fn legacy_5_table_db_migrates_seamlessly() {
+        let dir = make_temp_dir("legacy");
+        let db_path = dir.join("galmanager.db");
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(
+                "
+                CREATE TABLE games (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    original_title TEXT NOT NULL DEFAULT '',
+                    developer TEXT NOT NULL DEFAULT '',
+                    release_date TEXT NOT NULL DEFAULT '',
+                    description TEXT NOT NULL DEFAULT '',
+                    cover_path TEXT NOT NULL DEFAULT '',
+                    background_path TEXT NOT NULL DEFAULT '',
+                    exe_path TEXT NOT NULL DEFAULT '',
+                    save_dir TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'none',
+                    rating INTEGER NOT NULL DEFAULT 0,
+                    tags TEXT NOT NULL DEFAULT '[]',
+                    play_time_seconds INTEGER NOT NULL DEFAULT 0,
+                    last_played_at TEXT,
+                    use_locale_emulator INTEGER NOT NULL DEFAULT 0,
+                    le_profile TEXT NOT NULL DEFAULT '',
+                    vndb_id TEXT NOT NULL DEFAULT '',
+                    bangumi_id TEXT NOT NULL DEFAULT '',
+                    nsfw INTEGER NOT NULL DEFAULT 0,
+                    notes TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE play_sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    game_id TEXT NOT NULL,
+                    started_at TEXT NOT NULL,
+                    ended_at TEXT NOT NULL,
+                    duration_seconds INTEGER NOT NULL
+                );
+                CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE collections (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL);
+                CREATE TABLE game_collections (collection_id TEXT NOT NULL, game_id TEXT NOT NULL, PRIMARY KEY (collection_id, game_id));
+                INSERT INTO games (id, title, status, created_at) VALUES ('g1', '千恋万花', 'playing', '2026-01-01T00:00:00Z');
+                ",
+            )
+            .unwrap();
+        }
+
+        let db = Database::new(dir.clone()).unwrap();
+        let games = db.list_games().unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].title, "千恋万花");
+        assert!(db.journal_dir().is_dir());
+        assert_eq!(db.list_journal_entries(None).unwrap().len(), 0);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn completion_milestone_auto_creates_without_24h_duplicate() {
+        let dir = make_temp_dir("milestone");
+        let db = Database::new(dir.clone()).unwrap();
+        let game = db.save_game(make_game_input("Summer Pockets", "playing")).unwrap();
+
+        db.update_quick_fields(&game.id, Some("completed".to_string()), None, None, None, None, None)
+            .unwrap();
+        let entries = db.list_journal_entries(Some(&game.id)).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].entry_type, "milestone");
+        assert_eq!(entries[0].title, "已通关");
+        assert!(entries[0].content.contains("Summer Pockets"));
+
+        // 切回 playing 再切回 completed，24 小时内不应重复生成通关里程碑
+        db.update_quick_fields(&game.id, Some("playing".to_string()), None, None, None, None, None)
+            .unwrap();
+        db.update_quick_fields(&game.id, Some("completed".to_string()), None, None, None, None, None)
+            .unwrap();
+        let entries_after = db.list_journal_entries(Some(&game.id)).unwrap();
+        assert_eq!(entries_after.len(), 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn journal_crud_and_image_cleanup() {
+        let dir = make_temp_dir("crud");
+        let db = Database::new(dir.clone()).unwrap();
+        let game = db.save_game(make_game_input("Clannad", "playing")).unwrap();
+
+        let img1 = db.journal_dir().join("shot1.png");
+        let img2 = db.journal_dir().join("shot2.png");
+        std::fs::write(&img1, b"png1").unwrap();
+        std::fs::write(&img2, b"png2").unwrap();
+
+        let saved = db
+            .save_journal_entry(JournalEntryInput {
+                id: None,
+                game_id: game.id.clone(),
+                entry_type: "note".to_string(),
+                route: "古河渚线".to_string(),
+                title: "渚线".to_string(),
+                content: "名场面截图".to_string(),
+                tags: vec!["泪目".to_string()],
+                spoiler: true,
+                session_duration_seconds: 1200,
+                created_at: None,
+                images: vec![
+                    JournalImageInput {
+                        id: None,
+                        image_path: img1.to_string_lossy().to_string(),
+                        caption: "第一张".to_string(),
+                        spoiler: false,
+                    },
+                    JournalImageInput {
+                        id: None,
+                        image_path: img2.to_string_lossy().to_string(),
+                        caption: "第二张".to_string(),
+                        spoiler: true,
+                    },
+                ],
+            })
+            .unwrap();
+        assert_eq!(saved.images.len(), 2);
+        assert_eq!(saved.route, "古河渚线");
+
+        // 更新时移出 img1，img1 应自动从本地清理
+        let updated = db
+            .save_journal_entry(JournalEntryInput {
+                id: Some(saved.id.clone()),
+                game_id: game.id.clone(),
+                entry_type: "review".to_string(),
+                route: "After Story".to_string(),
+                title: "总评".to_string(),
+                content: "写作人生".to_string(),
+                tags: vec!["神回".to_string()],
+                spoiler: false,
+                session_duration_seconds: 1200,
+                created_at: None,
+                images: vec![JournalImageInput {
+                    id: Some(saved.images[1].id.clone()),
+                    image_path: saved.images[1].image_path.clone(),
+                    caption: "保留".to_string(),
+                    spoiler: true,
+                }],
+            })
+            .unwrap();
+        assert_eq!(updated.images.len(), 1);
+        assert_eq!(updated.route, "After Story");
+        assert!(!img1.exists());
+        assert!(img2.exists());
+
+        // 删除履历后 img2 也应清理
+        db.delete_journal_entry(&updated.id).unwrap();
+        assert!(!img2.exists());
+        assert_eq!(db.list_journal_entries(None).unwrap().len(), 0);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -4,6 +4,7 @@ import {
   ArrowUpCircle,
   BarChart3,
   BookMarked,
+  Camera,
   CheckCircle2,
   Clock,
   Eye,
@@ -40,6 +41,7 @@ interface SidebarProps {
   onRenameCollection: (col: Collection) => void;
   onDeleteCollection: (col: Collection) => void;
   games: Game[];
+  journalCount: number;
   runningGames: RunningGameInfo[];
   nsfwBlur: boolean;
   onToggleNsfwBlur: () => void;
@@ -144,6 +146,7 @@ export function Sidebar({
   onRenameCollection,
   onDeleteCollection,
   games,
+  journalCount,
   runningGames,
   nsfwBlur,
   onToggleNsfwBlur,
@@ -183,6 +186,7 @@ export function Sidebar({
   ];
 
   const isHomeActive = activeNav === "home" && !activeCollectionId;
+  const isJournalActive = activeNav === "journal" && !activeCollectionId;
   const isStatsActive = activeNav === "stats" && !activeCollectionId;
   const isSettingsActive = activeNav === "settings" && !activeCollectionId;
 
@@ -306,6 +310,36 @@ export function Sidebar({
             工具与偏好
           </div>
           <nav className="space-y-1">
+            <RippleButton
+              onClick={() => onSelectNav("journal")}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+                isJournalActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
+              }`}
+            >
+              <span className="relative z-10 flex items-center gap-2.5">
+                <motion.span
+                  animate={isJournalActive ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+                  transition={{ duration: 0.24, ease: EASE_OUT }}
+                  className="inline-flex"
+                >
+                  <Camera
+                    className={`h-4 w-4 transition-colors duration-200 ${
+                      isJournalActive ? "text-fuchsia-400" : "text-zinc-500"
+                    }`}
+                  />
+                </motion.span>
+                游玩履历
+              </span>
+              <span
+                className={`relative z-10 rounded-full px-2 py-0.5 text-xs transition-colors duration-200 ${
+                  isJournalActive
+                    ? "bg-fuchsia-500/25 text-fuchsia-200"
+                    : "bg-zinc-900 text-zinc-500"
+                }`}
+              >
+                {journalCount}
+              </span>
+            </RippleButton>
             <RippleButton
               onClick={() => onSelectNav("stats")}
               className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${

@@ -1,5 +1,7 @@
 mod backup;
+mod capture;
 mod db;
+mod hotkeys;
 mod launcher;
 mod models;
 mod scanner;
@@ -10,19 +12,22 @@ use db::Database;
 use launcher::RunningMap;
 use models::{
     AppSettings, BatchImportItem, BatchImportSummary, Collection, CoverSyncSummary,
-    CoverUpdatedPayload, DailyPlayStat, EnrichMetadataSummary, Game, GameInput,
-    MetadataUpdatedPayload, PlaySession, RunningGameInfo, ScannedGameCandidate, ScraperResult,
-    TitleSyncSummary,
+    CoverUpdatedPayload, DailyPlayStat, EnrichMetadataSummary, Game, GameInput, JournalEntry,
+    JournalEntryInput, JournalImageInput, MetadataUpdatedPayload, PlaySession, RunningGameInfo,
+    ScannedGameCandidate, ScraperResult, TitleSyncSummary,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl,
+    WebviewWindowBuilder, WindowEvent,
+};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct WindowState {
@@ -124,17 +129,43 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn is_size_fullscreen_like(window: &tauri::WebviewWindow, w: u32, h: u32) -> bool {
+    if let Ok(Some(mon)) = window.current_monitor() {
+        let ms = mon.size();
+        // 若宽高已接近整个显示器工作区（常见于 Windows 最大化过渡态误记的脏尺寸），视为铺满全屏
+        return w.saturating_add(24) >= ms.width && h.saturating_add(96) >= ms.height;
+    }
+    false
+}
+
 fn setup_window_state_persistence(window: tauri::WebviewWindow, state_path: PathBuf) {
     let cached = Arc::new(Mutex::new(load_window_state(&state_path)));
 
-    if let Some(saved) = cached.lock().unwrap().clone() {
-        let w = saved.width.clamp(960, 7680);
-        let h = saved.height.clamp(640, 4320);
-        let _ = window.set_size(PhysicalSize::new(w, h));
-        if is_position_on_any_monitor(&window, saved.x, saved.y, w, h) {
-            let _ = window.set_position(PhysicalPosition::new(saved.x, saved.y));
-        } else {
+    if let Some(mut saved) = cached.lock().unwrap().clone() {
+        let mut w = saved.width.clamp(960, 7680);
+        let mut h = saved.height.clamp(640, 4320);
+        // 自动自愈：若之前误把最大化全屏尺寸存成了普通窗口尺寸，则恢复为合理的默认还原尺寸
+        if is_size_fullscreen_like(&window, w, h) {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            w = (1200.0 * scale).round() as u32;
+            h = (760.0 * scale).round() as u32;
+            saved.width = w;
+            saved.height = h;
+            let _ = window.set_size(PhysicalSize::new(w, h));
             let _ = window.center();
+            if let Ok(pos) = window.outer_position() {
+                saved.x = pos.x;
+                saved.y = pos.y;
+            }
+            save_window_state(&state_path, &saved);
+            *cached.lock().unwrap() = Some(saved.clone());
+        } else {
+            let _ = window.set_size(PhysicalSize::new(w, h));
+            if is_position_on_any_monitor(&window, saved.x, saved.y, w, h) {
+                let _ = window.set_position(PhysicalPosition::new(saved.x, saved.y));
+            } else {
+                let _ = window.center();
+            }
         }
         if saved.maximized {
             let _ = window.maximize();
@@ -161,9 +192,10 @@ fn setup_window_state_persistence(window: tauri::WebviewWindow, state_path: Path
                         prev.maximized = true;
                         save_window_state(&state_path, prev);
                     } else {
+                        let scale = win_for_event.scale_factor().unwrap_or(1.0);
                         let next = WindowState {
-                            width: 1200,
-                            height: 760,
+                            width: (1200.0 * scale).round() as u32,
+                            height: (760.0 * scale).round() as u32,
                             x: 100,
                             y: 100,
                             maximized: true,
@@ -174,7 +206,12 @@ fn setup_window_state_persistence(window: tauri::WebviewWindow, state_path: Path
                 } else if let (Ok(size), Ok(pos)) =
                     (win_for_event.inner_size(), win_for_event.outer_position())
                 {
-                    if size.width >= 960 && size.height >= 640 && pos.x > -10000 && pos.y > -10000 {
+                    if size.width >= 960
+                        && size.height >= 640
+                        && pos.x > -10000
+                        && pos.y > -10000
+                        && !is_size_fullscreen_like(&win_for_event, size.width, size.height)
+                    {
                         let next = WindowState {
                             width: size.width,
                             height: size.height,
@@ -299,10 +336,35 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickNotePayload {
+    pub image_path: String,
+    pub game_id: String,
+    pub width: u32,
+    pub height: u32,
+    pub used_magpie: bool,
+    pub theme: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptureToastPayload {
+    pub title: String,
+    pub subtitle: String,
+    pub theme: String,
+}
+
 pub struct AppState {
     pub db: Arc<Database>,
     pub running: RunningMap,
     pub cover_syncing: Arc<AtomicBool>,
+    pub hotkeys: Arc<hotkeys::HotkeyManager>,
+    pub capture_busy: Arc<AtomicBool>,
+    pub toast_seq: Arc<AtomicU64>,
+    pub quick_note_visible: Arc<AtomicBool>,
+    pub pending_quick_note: Arc<Mutex<Option<QuickNotePayload>>>,
+    pub pending_toast: Arc<Mutex<Option<CaptureToastPayload>>>,
 }
 
 fn is_cover_missing_locally(cover_path: &str) -> bool {
@@ -323,8 +385,14 @@ fn list_games(state: State<'_, AppState>) -> Result<Vec<Game>, String> {
 }
 
 #[tauri::command]
-fn save_game(state: State<'_, AppState>, input: GameInput) -> Result<Game, String> {
-    state.db.save_game(input).map_err(|e| e.to_string())
+fn save_game(app: AppHandle, state: State<'_, AppState>, input: GameInput) -> Result<Game, String> {
+    let before = state.db.count_journal_entries().unwrap_or(0);
+    let saved = state.db.save_game(input).map_err(|e| e.to_string())?;
+    let after = state.db.count_journal_entries().unwrap_or(before);
+    if after > before {
+        let _ = app.emit("journal-updated", ());
+    }
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -394,6 +462,7 @@ fn reorder_collection_games(
 
 #[tauri::command]
 fn update_game_quick(
+    app: AppHandle,
     state: State<'_, AppState>,
     id: String,
     status: Option<String>,
@@ -403,7 +472,8 @@ fn update_game_quick(
     use_magpie: Option<bool>,
     nsfw: Option<bool>,
 ) -> Result<Game, String> {
-    state
+    let before = state.db.count_journal_entries().unwrap_or(0);
+    let updated = state
         .db
         .update_quick_fields(
             &id,
@@ -414,11 +484,17 @@ fn update_game_quick(
             use_magpie,
             nsfw,
         )
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let after = state.db.count_journal_entries().unwrap_or(before);
+    if after > before {
+        let _ = app.emit("journal-updated", ());
+    }
+    Ok(updated)
 }
 
 #[tauri::command]
 fn batch_update_games(
+    app: AppHandle,
     state: State<'_, AppState>,
     ids: Vec<String>,
     status: Option<String>,
@@ -426,10 +502,16 @@ fn batch_update_games(
     use_magpie: Option<bool>,
     nsfw: Option<bool>,
 ) -> Result<usize, String> {
-    state
+    let before = state.db.count_journal_entries().unwrap_or(0);
+    let count = state
         .db
         .batch_update_games(&ids, status, use_locale_emulator, use_magpie, nsfw)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let after = state.db.count_journal_entries().unwrap_or(before);
+    if after > before {
+        let _ = app.emit("journal-updated", ());
+    }
+    Ok(count)
 }
 
 #[tauri::command]
@@ -566,6 +648,11 @@ fn save_settings(
     theme: String,
     startup_page: String,
     close_action: Option<String>,
+    hotkey_enabled: Option<bool>,
+    screenshot_hotkey: Option<String>,
+    quick_note_hotkey: Option<String>,
+    capture_mode: Option<String>,
+    post_session_journal_prompt: Option<bool>,
 ) -> Result<AppSettings, String> {
     let existing = state.db.get_settings().ok();
     let source = preferred_source
@@ -577,7 +664,22 @@ fn save_settings(
     let resolved_close = close_action
         .or_else(|| existing.as_ref().map(|s| s.close_action.clone()))
         .unwrap_or_else(|| "ask".to_string());
-    state
+    let resolved_hk_enabled = hotkey_enabled
+        .or_else(|| existing.as_ref().map(|s| s.hotkey_enabled))
+        .unwrap_or(true);
+    let resolved_ss_hk = screenshot_hotkey
+        .or_else(|| existing.as_ref().map(|s| s.screenshot_hotkey.clone()))
+        .unwrap_or_else(|| "Ctrl+Alt+S".to_string());
+    let resolved_qn_hk = quick_note_hotkey
+        .or_else(|| existing.as_ref().map(|s| s.quick_note_hotkey.clone()))
+        .unwrap_or_else(|| "Ctrl+Alt+D".to_string());
+    let resolved_capture_mode = capture_mode
+        .or_else(|| existing.as_ref().map(|s| s.capture_mode.clone()))
+        .unwrap_or_else(|| "auto".to_string());
+    let resolved_post_session_prompt = post_session_journal_prompt
+        .or_else(|| existing.as_ref().map(|s| s.post_session_journal_prompt))
+        .unwrap_or(true);
+    let saved = state
         .db
         .save_settings(
             &le_path,
@@ -590,8 +692,20 @@ fn save_settings(
             &theme,
             &startup_page,
             &resolved_close,
+            resolved_hk_enabled,
+            &resolved_ss_hk,
+            &resolved_qn_hk,
+            &resolved_capture_mode,
+            resolved_post_session_prompt,
         )
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    state.hotkeys.reload(hotkeys::HotkeyConfig {
+        enabled: saved.hotkey_enabled,
+        screenshot_hotkey: saved.screenshot_hotkey.clone(),
+        quick_note_hotkey: saved.quick_note_hotkey.clone(),
+    });
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -778,6 +892,41 @@ fn open_folder(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn reveal_in_explorer(path: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    if !p.exists() {
+        return Err(format!("文件不存在: {}", p.display()));
+    }
+    if p.is_file() {
+        let normalized = p.to_string_lossy().replace('/', "\\");
+        Command::new("explorer")
+            .arg(format!("/select,{}", normalized))
+            .spawn()
+            .map_err(|e| format!("定位文件失败: {}", e))?;
+    } else {
+        Command::new("explorer")
+            .arg(p)
+            .spawn()
+            .map_err(|e| format!("打开目录失败: {}", e))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn save_file_copy(source_path: String, dest_path: String) -> Result<(), String> {
+    let src = Path::new(&source_path);
+    if !src.is_file() {
+        return Err("源文件不存在".to_string());
+    }
+    let dst = Path::new(&dest_path);
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建目标目录失败: {}", e))?;
+    }
+    std::fs::copy(src, dst).map_err(|e| format!("另存为失败: {}", e))?;
+    Ok(())
+}
+
+#[tauri::command]
 fn change_data_dir(state: State<'_, AppState>, new_dir: String) -> Result<AppSettings, String> {
     let default_dir = default_portable_data_dir();
     let target_dir = if new_dir.trim().is_empty() {
@@ -818,6 +967,11 @@ fn change_data_dir(state: State<'_, AppState>, new_dir: String) -> Result<AppSet
         let target_covers = target_dir.join("covers");
         if current_covers.exists() {
             copy_dir_recursive(&current_covers, &target_covers)?;
+        }
+        let current_journal = current_dir.join("journal");
+        let target_journal = target_dir.join("journal");
+        if current_journal.exists() {
+            copy_dir_recursive(&current_journal, &target_journal)?;
         }
     }
     let current_win = current_dir.join("window-state.json");
@@ -1362,19 +1516,142 @@ async fn sync_game_titles(
 }
 
 #[tauri::command]
+fn list_journal_entries(
+    state: State<'_, AppState>,
+    game_id: Option<String>,
+) -> Result<Vec<JournalEntry>, String> {
+    state
+        .db
+        .list_journal_entries(game_id.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_journal_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: JournalEntryInput,
+) -> Result<JournalEntry, String> {
+    let saved = state
+        .db
+        .save_journal_entry(input)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("journal-updated", ());
+    Ok(saved)
+}
+
+#[tauri::command]
+fn delete_journal_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), String> {
+    state
+        .db
+        .delete_journal_entry(&id)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("journal-updated", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn import_journal_image_file(
+    state: State<'_, AppState>,
+    source_path: String,
+) -> Result<String, String> {
+    let src = Path::new(&source_path);
+    if !src.is_file() {
+        return Err("所选截图文件不存在".to_string());
+    }
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_lowercase())
+        .filter(|e| matches!(e.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp"))
+        .unwrap_or_else(|| "png".to_string());
+    let journal_dir = state.db.journal_dir();
+    std::fs::create_dir_all(&journal_dir).map_err(|e| format!("创建履历图片目录失败: {}", e))?;
+    let dst = journal_dir.join(format!("{}.{}", uuid::Uuid::new_v4(), ext));
+    std::fs::copy(src, &dst).map_err(|e| format!("复制履历截图失败: {}", e))?;
+    Ok(dst.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn save_journal_image_bytes(
+    state: State<'_, AppState>,
+    bytes: Vec<u8>,
+    ext: String,
+) -> Result<String, String> {
+    if bytes.is_empty() {
+        return Err("图片数据为空".to_string());
+    }
+    if bytes.len() > 25 * 1024 * 1024 {
+        return Err("单张截图大小不能超过 25 MB".to_string());
+    }
+    let lower_ext = ext.trim().trim_start_matches('.').to_lowercase();
+    let safe_ext = if matches!(
+        lower_ext.as_str(),
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp"
+    ) {
+        lower_ext
+    } else {
+        "png".to_string()
+    };
+    let journal_dir = state.db.journal_dir();
+    std::fs::create_dir_all(&journal_dir).map_err(|e| format!("创建履历图片目录失败: {}", e))?;
+    let dst = journal_dir.join(format!("{}.{}", uuid::Uuid::new_v4(), safe_ext));
+    std::fs::write(&dst, &bytes).map_err(|e| format!("写入履历截图失败: {}", e))?;
+    Ok(dst.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn cleanup_unused_journal_images(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<(), String> {
+    for path in paths {
+        let _ = state.db.cleanup_unused_journal_image(&path);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn save_journal_thumbnail(
+    state: State<'_, AppState>,
+    original_path: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
+    if bytes.is_empty() || bytes.len() > 2 * 1024 * 1024 {
+        return Err("缩略图数据无效".to_string());
+    }
+    let Some(thumb_path) = state.db.journal_thumb_file_for(&original_path) else {
+        return Err("仅支持为本地履历截图生成缩略图缓存".to_string());
+    };
+    if let Some(parent) = thumb_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建缩略图目录失败: {}", e))?;
+    }
+    std::fs::write(&thumb_path, &bytes).map_err(|e| format!("写入缩略图失败: {}", e))?;
+    Ok(thumb_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 async fn export_backup_bundle(
     state: State<'_, AppState>,
     dest_path: String,
     include_covers: Option<bool>,
     include_saves: Option<bool>,
+    include_journal_images: Option<bool>,
 ) -> Result<backup::ExportBackupSummary, String> {
     let db = state.db.clone();
     let dest = PathBuf::from(dest_path);
     let covers = include_covers.unwrap_or(false);
     let saves = include_saves.unwrap_or(true);
-    tokio::task::spawn_blocking(move || backup::export_backup(&db, &dest, covers, saves))
-        .await
-        .map_err(|e| format!("导出任务异常: {}", e))?
+    let journal_images = include_journal_images.unwrap_or(true);
+    tokio::task::spawn_blocking(move || {
+        backup::export_backup(&db, &dest, covers, saves, journal_images)
+    })
+    .await
+    .map_err(|e| format!("导出任务异常: {}", e))?
 }
 
 #[tauri::command]
@@ -1424,6 +1701,271 @@ async fn download_and_install_update(
     updater::download_and_install_update(app, download_url, asset_name, install_mode).await
 }
 
+fn ensure_quick_note_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    if let Some(win) = app.get_webview_window("quick-note") {
+        return Some(win);
+    }
+    let win = WebviewWindowBuilder::new(
+        app,
+        "quick-note",
+        WebviewUrl::App("index.html".into()),
+    )
+    .title("GalManager 悬浮速记")
+    .decorations(false)
+    .transparent(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .visible(false)
+    .shadow(true)
+    .inner_size(560.0, 560.0)
+    .build()
+    .ok()?;
+
+    let w_clone = win.clone();
+    let app_for_close = app.clone();
+    win.on_window_event(move |ev| {
+        if let WindowEvent::CloseRequested { api, .. } = ev {
+            api.prevent_close();
+            if let Some(st) = app_for_close.try_state::<AppState>() {
+                st.quick_note_visible.store(false, Ordering::SeqCst);
+            }
+            let _ = w_clone.hide();
+        }
+    });
+
+    Some(win)
+}
+
+fn show_capture_toast(app: &AppHandle, title: String, subtitle: String) {
+    let light = app
+        .try_state::<AppState>()
+        .and_then(|st| st.db.get_settings().ok())
+        .map(|s| s.theme == "sakura")
+        .unwrap_or(false);
+    capture::show_native_toast(title, subtitle, light);
+}
+
+fn pick_active_running_game(running: &RunningMap) -> Option<(String, String)> {
+    let map = running.lock().ok()?;
+    map.values()
+        .max_by(|a, b| a.info.started_at.cmp(&b.info.started_at))
+        .map(|g| (g.info.game_id.clone(), g.info.title.clone()))
+}
+
+fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    if state
+        .capture_busy
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+
+    let db = state.db.clone();
+    let running = state.running.clone();
+    let busy = state.capture_busy.clone();
+    let pending_qn = state.pending_quick_note.clone();
+    let qn_visible = state.quick_note_visible.clone();
+
+    std::thread::spawn(move || {
+        struct BusyReset(Arc<AtomicBool>);
+        impl Drop for BusyReset {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::SeqCst);
+            }
+        }
+        let _guard = BusyReset(busy);
+
+        let settings = match db.get_settings() {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+
+        match action {
+            hotkeys::HotkeyAction::SilentScreenshot => {
+                // 1.B: 仅在 GalManager 检测到游戏运行时生效，否则静默忽略
+                let Some((game_id, game_title)) = pick_active_running_game(&running) else {
+                    return;
+                };
+                let dest = db
+                    .journal_dir()
+                    .join(format!("shot_{}.png", uuid::Uuid::new_v4()));
+                match capture::capture_screen_to_png(&dest, &settings.capture_mode) {
+                    Ok(cap) => {
+                        let input = JournalEntryInput {
+                            id: None,
+                            game_id,
+                            entry_type: "note".to_string(),
+                            route: String::new(),
+                            title: String::new(),
+                            content: String::new(),
+                            tags: Vec::new(),
+                            spoiler: false,
+                            session_duration_seconds: 0,
+                            created_at: None,
+                            images: vec![JournalImageInput {
+                                id: None,
+                                image_path: dest.to_string_lossy().to_string(),
+                                caption: String::new(),
+                                spoiler: false,
+                            }],
+                        };
+                        if db.save_journal_entry(input).is_ok() {
+                            let _ = app.emit("journal-updated", ());
+                            let sub = format!(
+                                "{}×{}{}",
+                                cap.width,
+                                cap.height,
+                                if cap.used_magpie { " · Magpie" } else { "" }
+                            );
+                            show_capture_toast(
+                                &app,
+                                format!("已截图保存到《{}》", game_title),
+                                sub,
+                            );
+                        } else {
+                            let _ = std::fs::remove_file(&dest);
+                        }
+                    }
+                    Err(err) => {
+                        show_capture_toast(&app, "截图失败".to_string(), err);
+                    }
+                }
+            }
+            hotkeys::HotkeyAction::QuickNote => {
+                // 若速记窗已打开，按同一快捷键则收起
+                if qn_visible.load(Ordering::SeqCst) {
+                    qn_visible.store(false, Ordering::SeqCst);
+                    if let Some(w) = app.get_webview_window("quick-note") {
+                        #[cfg(target_os = "windows")]
+                        if let Ok(hwnd) = w.hwnd() {
+                            capture::hide_window_native(hwnd.0 as isize);
+                        }
+                        let _ = w.hide();
+                    }
+                    return;
+                }
+
+                // 先静默截屏，再弹出悬浮速记窗（确保速记窗不会被拍进截图）
+                let dest = db
+                    .journal_dir()
+                    .join(format!("shot_{}.png", uuid::Uuid::new_v4()));
+                let cap_res = capture::capture_screen_to_png(&dest, &settings.capture_mode);
+                let (image_path, width, height, used_magpie) = match cap_res {
+                    Ok(c) => (
+                        dest.to_string_lossy().to_string(),
+                        c.width,
+                        c.height,
+                        c.used_magpie,
+                    ),
+                    Err(_) => (String::new(), 0, 0, false),
+                };
+
+                // 优先选中正在运行的游戏，否则默认最近游玩的一款
+                let default_game_id = if let Some((gid, _)) = pick_active_running_game(&running) {
+                    gid
+                } else {
+                    db.list_games()
+                        .ok()
+                        .and_then(|mut gs| {
+                            gs.sort_by(|a, b| b.last_played_at.cmp(&a.last_played_at));
+                            gs.first().map(|g| g.id.clone())
+                        })
+                        .unwrap_or_default()
+                };
+
+                let payload = QuickNotePayload {
+                    image_path,
+                    game_id: default_game_id,
+                    width,
+                    height,
+                    used_magpie,
+                    theme: settings.theme.clone(),
+                };
+                *pending_qn.lock().unwrap() = Some(payload.clone());
+
+                // 当前已在独立后台线程，直接创建并显示窗口（严禁套 run_on_main_thread 防止 WebView2 死锁）
+                if let Some(win) = ensure_quick_note_window(&app) {
+                    qn_visible.store(true, Ordering::SeqCst);
+                    let _ = win.center();
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                    let _ = win.emit("quick-note-open", &payload);
+                }
+            }
+        }
+    });
+}
+
+#[tauri::command]
+fn get_route_colors(state: State<'_, AppState>) -> Result<HashMap<String, String>, String> {
+    state.db.get_route_colors().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_route_color(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    route: String,
+    color: String,
+) -> Result<HashMap<String, String>, String> {
+    let map = state
+        .db
+        .set_route_color(&game_id, &route, &color)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("route-colors-updated", &map);
+    Ok(map)
+}
+
+#[tauri::command]
+fn get_hotkey_warnings(state: State<'_, AppState>) -> Vec<String> {
+    state.hotkeys.warnings()
+}
+
+#[tauri::command]
+fn get_pending_quick_note(state: State<'_, AppState>) -> Option<QuickNotePayload> {
+    state.pending_quick_note.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+fn get_pending_capture_toast(state: State<'_, AppState>) -> Option<CaptureToastPayload> {
+    state.pending_toast.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+fn hide_quick_note_window(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    cleanup_image_path: Option<String>,
+) {
+    state.quick_note_visible.store(false, Ordering::SeqCst);
+    if let Ok(mut guard) = state.pending_quick_note.lock() {
+        *guard = None;
+    }
+    if let Some(path) = cleanup_image_path {
+        if !path.trim().is_empty() {
+            let _ = state.db.cleanup_unused_journal_image(&path);
+        }
+    }
+    if let Some(win) = app.get_webview_window("quick-note") {
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
+async fn test_capture_toast(app: AppHandle) {
+    show_capture_toast(
+        &app,
+        "已截图保存到《示例作品》".to_string(),
+        "无焦点轻提示 · 不会打断游戏与 Magpie".to_string(),
+    );
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1438,10 +1980,35 @@ pub fn run() {
             let db = Arc::new(Database::new(data_dir).expect("Failed to initialize SQLite DB"));
             let running = Arc::new(Mutex::new(HashMap::new()));
             let cover_syncing = Arc::new(AtomicBool::new(false));
+            let initial_settings = db.get_settings().ok();
+            let hk_config = hotkeys::HotkeyConfig {
+                enabled: initial_settings
+                    .as_ref()
+                    .map(|s| s.hotkey_enabled)
+                    .unwrap_or(true),
+                screenshot_hotkey: initial_settings
+                    .as_ref()
+                    .map(|s| s.screenshot_hotkey.clone())
+                    .unwrap_or_else(|| "Ctrl+Alt+S".to_string()),
+                quick_note_hotkey: initial_settings
+                    .as_ref()
+                    .map(|s| s.quick_note_hotkey.clone())
+                    .unwrap_or_else(|| "Ctrl+Alt+D".to_string()),
+            };
+            let app_handle_for_hk = app.handle().clone();
+            let hotkey_manager = Arc::new(hotkeys::HotkeyManager::start(hk_config, move |action| {
+                handle_hotkey_trigger(app_handle_for_hk.clone(), action);
+            }));
             app.manage(AppState {
                 db,
                 running,
                 cover_syncing,
+                hotkeys: hotkey_manager,
+                capture_busy: Arc::new(AtomicBool::new(false)),
+                toast_seq: Arc::new(AtomicU64::new(0)),
+                quick_note_visible: Arc::new(AtomicBool::new(false)),
+                pending_quick_note: Arc::new(Mutex::new(None)),
+                pending_toast: Arc::new(Mutex::new(None)),
             });
             if let Some(main_win) = app.get_webview_window("main") {
                 setup_window_state_persistence(main_win, window_state_path);
@@ -1479,6 +2046,8 @@ pub fn run() {
             scrape_metadata,
             download_cover_image,
             open_folder,
+            reveal_in_explorer,
+            save_file_copy,
             change_data_dir,
             scan_local_folder,
             scan_steam_games,
@@ -1491,6 +2060,20 @@ pub fn run() {
             export_backup_bundle,
             inspect_backup_bundle,
             import_backup_bundle,
+            list_journal_entries,
+            save_journal_entry,
+            delete_journal_entry,
+            import_journal_image_file,
+            save_journal_image_bytes,
+            cleanup_unused_journal_images,
+            save_journal_thumbnail,
+            get_hotkey_warnings,
+            get_route_colors,
+            set_route_color,
+            get_pending_quick_note,
+            get_pending_capture_toast,
+            hide_quick_note_window,
+            test_capture_toast,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
