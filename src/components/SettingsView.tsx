@@ -369,7 +369,14 @@ export function SettingsView({
         parts.push(`${summary.journalImageCount} 张履历截图`);
       }
       if (exportIncludeCovers) parts.push(`${summary.coverCount} 张封面`);
-      onNotify(`备份导出成功（${parts.join("、")}，共 ${sizeText}）`);
+      if (exportIncludeSaves && summary.savesSkipped > 0) {
+        onNotify(
+          `备份已导出（${parts.join("、")}，共 ${sizeText}），但有 ${summary.savesSkipped} 份存档目录无法读取已跳过，请检查盘符或权限后再清理原文件`,
+          true
+        );
+      } else {
+        onNotify(`备份导出成功（${parts.join("、")}，共 ${sizeText}）`);
+      }
     } catch (err) {
       onNotify(`导出备份失败: ${String(err)}`, true);
     } finally {

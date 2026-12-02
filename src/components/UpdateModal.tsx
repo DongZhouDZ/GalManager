@@ -260,6 +260,18 @@ export function UpdateModal({
       await handleOpenReleasePage();
       return;
     }
+    try {
+      const running = await api.getRunningGames();
+      if (running.length > 0) {
+        const names = running.map((g) => `《${g.title}》`).join("、");
+        const msg = `检测到 ${names} 正在运行，请先结束游戏后再执行更新，以免丢失本次游玩时长。`;
+        setErrorMsg(msg);
+        onNotify(msg, true);
+        return;
+      }
+    } catch {
+      // 后端下载入口仍会再次校验运行中游戏
+    }
     setDownloading(true);
     setErrorMsg(null);
     setProgress({

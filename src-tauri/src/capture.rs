@@ -235,6 +235,7 @@ mod win {
         fn GetDC(hwnd: HWND) -> HDC;
         fn ReleaseDC(hwnd: HWND, hdc: HDC) -> i32;
         fn GetForegroundWindow() -> HWND;
+        fn GetClassNameW(hwnd: HWND, class_name: *mut u16, max_count: i32) -> i32;
         fn FindWindowW(lp_class_name: *const u16, lp_window_name: *const u16) -> HWND;
         fn IsWindowVisible(hwnd: HWND) -> BOOL;
         fn IsIconic(hwnd: HWND) -> BOOL;
@@ -396,12 +397,38 @@ mod win {
         }
     }
 
+    // Magpie v0.9 ~ v0.11+ 标准缩放宿主窗口类名
+    const MAGPIE_CLASSES: [&str; 2] = [
+        "Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22",
+        "Magpie.ScalingWindow",
+    ];
+
+    fn window_pid(hwnd: HWND) -> Option<u32> {
+        let mut pid = 0;
+        let thread_id = unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        (thread_id != 0 && pid != 0 && pid != std::process::id()).then_some(pid)
+    }
+
+    fn is_magpie_scaling_window(hwnd: HWND) -> bool {
+        let mut name = [0u16; 256];
+        let len = unsafe { GetClassNameW(hwnd, name.as_mut_ptr(), name.len() as i32) };
+        len > 0
+            && MAGPIE_CLASSES.iter().any(|class| {
+                class
+                    .encode_utf16()
+                    .eq(name[..len as usize].iter().copied())
+            })
+    }
+
+    pub fn foreground_window_owner() -> (isize, Option<u32>, bool) {
+        let hwnd = unsafe { GetForegroundWindow() };
+        match window_pid(hwnd) {
+            Some(pid) => (hwnd, Some(pid), is_magpie_scaling_window(hwnd)),
+            None => (hwnd, None, false),
+        }
+    }
+
     fn detect_magpie_rect() -> Option<RECT> {
-        // Magpie v0.9 ~ v0.11+ 标准缩放宿主窗口类名
-        const MAGPIE_CLASSES: [&str; 2] = [
-            "Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22",
-            "Magpie.ScalingWindow",
-        ];
         unsafe {
             for cls in MAGPIE_CLASSES {
                 let wide = to_wide(cls);
@@ -417,25 +444,9 @@ mod win {
     }
 
     fn foreground_client_rect() -> Option<RECT> {
+        let hwnd = unsafe { GetForegroundWindow() };
+        let client = window_client_rect(hwnd)?;
         unsafe {
-            let hwnd = GetForegroundWindow();
-            if hwnd == 0 || IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
-                return None;
-            }
-            let mut pid = 0u32;
-            GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid == std::process::id() {
-                return None;
-            }
-            let mut client = RECT::default();
-            if GetClientRect(hwnd, &mut client) == 0 {
-                return None;
-            }
-            let w = client.right - client.left;
-            let h = client.bottom - client.top;
-            if w < 160 || h < 120 {
-                return None;
-            }
             let mut top_left = POINT { x: 0, y: 0 };
             if ClientToScreen(hwnd, &mut top_left) == 0 {
                 return None;
@@ -443,9 +454,23 @@ mod win {
             Some(RECT {
                 left: top_left.x,
                 top: top_left.y,
-                right: top_left.x + w,
-                bottom: top_left.y + h,
+                right: top_left.x + client.right,
+                bottom: top_left.y + client.bottom,
             })
+        }
+    }
+
+    fn window_client_rect(hwnd: HWND) -> Option<RECT> {
+        window_pid(hwnd)?;
+        unsafe {
+            if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+                return None;
+            }
+            let mut client = RECT::default();
+            if GetClientRect(hwnd, &mut client) == 0 || client.right < 160 || client.bottom < 120 {
+                return None;
+            }
+            Some(client)
         }
     }
 
@@ -541,6 +566,43 @@ mod win {
             }
         };
 
+        capture_rect_to_file(dest_path, format, rect, 0, used_magpie, mode_used)
+    }
+
+    pub fn capture_window_to_file(
+        dest_path: &Path,
+        hwnd: isize,
+        expected_pid: u32,
+        is_magpie: bool,
+        mode: &str,
+        format: &str,
+    ) -> Result<CaptureResult, String> {
+        if window_pid(hwnd) != Some(expected_pid)
+            || is_magpie_scaling_window(hwnd) != is_magpie
+            || unsafe { IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 }
+        {
+            return Err("已确认的游戏窗口不可用".into());
+        }
+
+        let used_magpie = is_magpie && !matches!(mode, "screen" | "window");
+        if mode == "screen" || used_magpie {
+            let rect = monitor_rect_for_window(hwnd).ok_or("无法获取游戏窗口所在屏幕")?;
+            let mode_used = if used_magpie { "magpie_screen" } else { "screen" };
+            capture_rect_to_file(dest_path, format, rect, 0, used_magpie, mode_used)
+        } else {
+            let rect = window_client_rect(hwnd).ok_or("无法获取已确认的游戏窗口客户区")?;
+            capture_rect_to_file(dest_path, format, rect, hwnd, false, "window")
+        }
+    }
+
+    fn capture_rect_to_file(
+        dest_path: &Path,
+        format: &str,
+        rect: RECT,
+        source_window: HWND,
+        used_magpie: bool,
+        mode_used: &'static str,
+    ) -> Result<CaptureResult, String> {
         let width = (rect.right - rect.left).max(1) as u32;
         let height = (rect.bottom - rect.top).max(1) as u32;
         let use_jpeg = format != "png";
@@ -550,19 +612,19 @@ mod win {
         }
 
         unsafe {
-            let screen_dc = GetDC(0);
+            let screen_dc = GetDC(source_window);
             if screen_dc == 0 {
                 return Err("获取屏幕上下文失败".to_string());
             }
             let mem_dc = CreateCompatibleDC(screen_dc);
             if mem_dc == 0 {
-                ReleaseDC(0, screen_dc);
+                ReleaseDC(source_window, screen_dc);
                 return Err("创建内存画布失败".to_string());
             }
             let hbm = CreateCompatibleBitmap(screen_dc, width as i32, height as i32);
             if hbm == 0 {
                 DeleteDC(mem_dc);
-                ReleaseDC(0, screen_dc);
+                ReleaseDC(source_window, screen_dc);
                 return Err("创建位图缓冲失败".to_string());
             }
             let old_obj = SelectObject(mem_dc, hbm);
@@ -581,7 +643,7 @@ mod win {
                 SelectObject(mem_dc, old_obj);
                 DeleteObject(hbm);
                 DeleteDC(mem_dc);
-                ReleaseDC(0, screen_dc);
+                ReleaseDC(source_window, screen_dc);
                 return Err("截屏 BitBlt 失败".to_string());
             }
 
@@ -591,7 +653,7 @@ mod win {
                 let jpg_res = save_hbitmap_as_jpeg(hbm, dest_path, 92);
                 DeleteObject(hbm);
                 DeleteDC(mem_dc);
-                ReleaseDC(0, screen_dc);
+                ReleaseDC(source_window, screen_dc);
                 jpg_res?;
                 return Ok(CaptureResult {
                     width,
@@ -637,7 +699,7 @@ mod win {
             SelectObject(mem_dc, old_obj);
             DeleteObject(hbm);
             DeleteDC(mem_dc);
-            ReleaseDC(0, screen_dc);
+            ReleaseDC(source_window, screen_dc);
 
             if scanlines == 0 {
                 return Err("读取截屏像素数据失败".to_string());
@@ -1109,13 +1171,39 @@ mod win {
 
     pub fn hide_window_native(_hwnd: isize) {}
     pub fn show_native_toast(_title: String, _subtitle: String, _light: bool) {}
+    pub fn foreground_window_owner() -> (isize, Option<u32>, bool) {
+        (0, None, false)
+    }
+
+    pub fn capture_window_to_file(
+        dest_path: &Path,
+        _hwnd: isize,
+        _expected_pid: u32,
+        _is_magpie: bool,
+        mode: &str,
+        format: &str,
+    ) -> Result<CaptureResult, String> {
+        capture_screen_to_file(dest_path, mode, format)
+    }
 }
 
-pub use win::{capture_screen_to_file, hide_window_native, show_native_toast};
+pub use win::{
+    capture_screen_to_file, capture_window_to_file, foreground_window_owner, hide_window_native,
+    show_native_toast,
+};
 
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn confirmed_capture_rejects_invalid_window_without_fallback() {
+        let dest = std::env::temp_dir().join(format!("galmanager_cap_test_{}.jpg", uuid::Uuid::new_v4()));
+        for (mode, is_magpie) in [("auto", false), ("auto", true), ("window", false), ("screen", false)] {
+            assert!(capture_window_to_file(&dest, 0, u32::MAX, is_magpie, mode, "jpg").is_err());
+            assert!(!dest.exists());
+        }
+    }
 
     #[test]
     fn gdiplus_jpeg_capture_produces_valid_compact_file() {

@@ -186,6 +186,14 @@ pub struct SessionEndedPayload {
     pub game_id: String,
     pub duration_seconds: i64,
     pub total_play_time_seconds: i64,
+    #[serde(default = "default_saved_true")]
+    pub saved: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+fn default_saved_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

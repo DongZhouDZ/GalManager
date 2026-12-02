@@ -229,6 +229,11 @@ export function GameModal({
       onNotify("请填写游戏名称", true);
       return;
     }
+    const trimmedSteamId = steamAppId.trim();
+    if (launchType === "steam" && (!trimmedSteamId || !/^\d+$/.test(trimmedSteamId))) {
+      onNotify("Steam 启动模式请填写纯数字 App ID（例如 1234560）", true);
+      return;
+    }
     setSaving(true);
     try {
       const tags = tagsText

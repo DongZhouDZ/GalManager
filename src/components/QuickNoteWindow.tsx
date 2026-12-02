@@ -118,9 +118,13 @@ export function QuickNoteWindow() {
     const unlistenPromise = listen<QuickNotePayload>("quick-note-open", (ev) => {
       applyPayload(ev.payload);
     });
+    const unlistenResumePromise = listen("quick-note-resume", () => {
+      window.setTimeout(() => textareaRef.current?.focus(), 60);
+    });
 
     return () => {
       void unlistenPromise.then((fn) => fn());
+      void unlistenResumePromise.then((fn) => fn());
     };
   }, []);
 

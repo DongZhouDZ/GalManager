@@ -195,6 +195,8 @@ export interface SessionEndedPayload {
   gameId: string;
   durationSeconds: number;
   totalPlayTimeSeconds: number;
+  saved?: boolean;
+  error?: string;
 }
 
 export interface ScannedGameCandidate {
@@ -279,8 +281,15 @@ export interface BackupSaveEntry {
   title: string;
   originalSaveDir: string;
   portableSaveDir: string | null;
+  resolvedTargetDir?: string;
   fileCount: number;
   totalBytes: number;
+}
+
+export interface FailedSaveItem {
+  gameId: string;
+  title: string;
+  reason: string;
 }
 
 export interface BackupManifest {
@@ -313,6 +322,7 @@ export interface ImportBackupSummary {
   fallbackDir: string | null;
   clearedPaths: number;
   journalImagesRestored?: number;
+  failedSaves?: FailedSaveItem[];
 }
 
 export type NavSection =

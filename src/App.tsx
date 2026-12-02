@@ -392,14 +392,21 @@ function App() {
     const unlistenSession = listen<SessionEndedPayload>(
       "game-session-ended",
       (event) => {
-        const { gameId, durationSeconds } = event.payload;
+        const { gameId, durationSeconds, saved, error } = event.payload;
         refreshAll();
+        const gameTitle =
+          gamesRef.current.find((g) => g.id === gameId)?.title ?? "这部作品";
+        if (saved === false) {
+          notify(
+            `记录「${gameTitle}」本次游玩时长失败${error ? `：${error}` : ""}`,
+            true
+          );
+          return;
+        }
         if (
           durationSeconds >= 5 &&
           settingsRef.current.postSessionJournalPrompt !== false
         ) {
-          const gameTitle =
-            gamesRef.current.find((g) => g.id === gameId)?.title ?? "这部作品";
           notify(
             `刚结束了「${gameTitle}」的游玩（+${formatPlayTime(
               durationSeconds

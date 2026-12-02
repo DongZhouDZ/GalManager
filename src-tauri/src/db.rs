@@ -6,11 +6,12 @@ use chrono::{Duration, Utc};
 use rusqlite::{params, Connection, Result};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
+use std::sync::{Mutex, RwLock};
 use uuid::Uuid;
 
 pub struct Database {
     data_dir: RwLock<PathBuf>,
+    pub directory_operation: Mutex<()>,
 }
 
 impl Database {
@@ -20,6 +21,7 @@ impl Database {
         std::fs::create_dir_all(data_dir.join("journal")).ok();
         let db = Self {
             data_dir: RwLock::new(data_dir),
+            directory_operation: Mutex::new(()),
         };
         db.init()?;
         Ok(db)
@@ -29,16 +31,37 @@ impl Database {
         self.data_dir.read().unwrap().clone()
     }
 
-    pub fn switch_data_dir(&self, new_dir: PathBuf) -> Result<()> {
-        std::fs::create_dir_all(&new_dir).ok();
-        std::fs::create_dir_all(new_dir.join("covers")).ok();
-        std::fs::create_dir_all(new_dir.join("journal")).ok();
-        {
-            let mut guard = self.data_dir.write().unwrap();
-            *guard = new_dir;
+    pub fn switch_data_dir(&self, prepared_dir: PathBuf) {
+        *self.data_dir.write().unwrap() = prepared_dir;
+    }
+
+    pub fn validate_file(path: &Path) -> std::result::Result<(), String> {
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| format!("无法读取数据库 {}: {}", path.display(), e))?;
+        let check: String = conn
+            .query_row("PRAGMA quick_check", [], |row| row.get(0))
+            .map_err(|e| format!("数据库完整性校验失败: {}", e))?;
+        if check != "ok" {
+            return Err(format!("数据库完整性校验失败: {}", check));
         }
-        self.init()?;
-        Ok(())
+        conn.query_row(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='games'",
+            [],
+            |_| Ok(()),
+        )
+        .map_err(|e| format!("数据库缺少作品表 games: {}", e))
+    }
+
+    pub fn snapshot(&self, path: &Path) -> std::result::Result<(), String> {
+        self.connect()
+            .and_then(|conn| conn.execute("VACUUM INTO ?1", [path.to_string_lossy().as_ref()]))
+            .map_err(|e| format!("创建数据库快照失败: {}", e))?;
+        Self::validate_file(path)?;
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.sync_all())
+            .map_err(|e| format!("数据库快照刷盘失败: {}", e))
     }
 
     pub fn connect(&self) -> Result<Connection> {
@@ -752,13 +775,14 @@ impl Database {
         ended_at: &str,
         duration_seconds: i64,
     ) -> Result<i64> {
-        let conn = self.connect()?;
-        conn.execute(
+        let mut conn = self.connect()?;
+        let tx = conn.transaction()?;
+        tx.execute(
             "INSERT INTO play_sessions (game_id, started_at, ended_at, duration_seconds)
              VALUES (?1, ?2, ?3, ?4)",
             params![game_id, started_at, ended_at, duration_seconds],
         )?;
-        conn.execute(
+        let changed = tx.execute(
             "UPDATE games
              SET play_time_seconds = play_time_seconds + ?1,
                  last_played_at = ?2,
@@ -766,11 +790,15 @@ impl Database {
              WHERE id = ?3",
             params![duration_seconds, ended_at, game_id],
         )?;
-        let total: i64 = conn.query_row(
+        if changed != 1 {
+            return Err(rusqlite::Error::QueryReturnedNoRows);
+        }
+        let total: i64 = tx.query_row(
             "SELECT play_time_seconds FROM games WHERE id = ?1",
             params![game_id],
             |row| row.get(0),
         )?;
+        tx.commit()?;
         Ok(total)
     }
 
@@ -975,13 +1003,16 @@ impl Database {
         id: &str,
         title: &str,
         original_title: &str,
-    ) -> Result<Game> {
+    ) -> Result<Option<Game>> {
         let conn = self.connect()?;
-        conn.execute(
+        let changed = conn.execute(
             "UPDATE games SET title = ?1, original_title = ?2 WHERE id = ?3",
             params![title, original_title, id],
         )?;
-        Ok(self.get_game(id)?.expect("Updated game must exist"))
+        if changed == 0 {
+            return Ok(None);
+        }
+        self.get_game(id)
     }
 
     pub fn save_settings(
@@ -1631,6 +1662,40 @@ mod tests {
             nsfw: false,
             notes: String::new(),
         }
+    }
+
+    #[test]
+    fn play_session_rolls_back_when_game_update_fails() {
+        let dir = make_temp_dir("session_rollback");
+        let db = Database::new(dir.clone()).unwrap();
+        let game = db.save_game(make_game_input("回滚", "unplayed")).unwrap();
+        db.connect().unwrap().execute_batch(
+            "CREATE TRIGGER fail_update BEFORE UPDATE ON games BEGIN SELECT RAISE(ABORT, 'test'); END;"
+        ).unwrap();
+        assert!(
+            db.record_play_session(&game.id, "start", "end", 30)
+                .is_err()
+        );
+        assert!(db.list_play_sessions(&game.id).unwrap().is_empty());
+        let after = db.get_game(&game.id).unwrap().unwrap();
+        assert_eq!(after.play_time_seconds, game.play_time_seconds);
+        assert_eq!(after.last_played_at, game.last_played_at);
+        assert_eq!(after.status, game.status);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn title_sync_skips_deleted_game() {
+        let dir = make_temp_dir("deleted_title");
+        let db = Database::new(dir.clone()).unwrap();
+        let game = db.save_game(make_game_input("旧标题", "unplayed")).unwrap();
+        db.delete_game(&game.id).unwrap();
+        assert!(
+            db.update_game_titles(&game.id, "新标题", "")
+                .unwrap()
+                .is_none()
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

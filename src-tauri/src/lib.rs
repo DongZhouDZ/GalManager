@@ -318,19 +318,70 @@ fn resolve_portable_data_dir() -> PathBuf {
     default_portable_data_dir()
 }
 
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
-    if !src.exists() {
+/// 同目录临时文件，失败时自动清理；关闭所有句柄后可直接 rename 提交。
+struct TempFile(PathBuf);
+
+impl TempFile {
+    fn new(dir: &Path) -> std::io::Result<Self> {
+        let path = dir.join(format!(".galmanager-{}.tmp", uuid::Uuid::new_v4()));
+        std::fs::File::create_new(&path)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+// 修复旧版直接拷贝留下的截断文件，同时保留目标库已有的独立图片。
+fn is_partial_copy(source: &Path, target: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let mut source = std::fs::File::open(source)?;
+    let mut target = std::fs::File::open(target)?;
+    if target.metadata()?.len() >= source.metadata()?.len() {
+        return Ok(false);
+    }
+    let mut a = [0; 8192];
+    let mut b = [0; 8192];
+    loop {
+        let n = target.read(&mut b)?;
+        if n == 0 {
+            return Ok(true);
+        }
+        source.read_exact(&mut a[..n])?;
+        if a[..n] != b[..n] {
+            return Ok(false);
+        }
+    }
+}
+
+fn copy_media_tree(src: &Path, dst: &Path, replace_existing: bool) -> std::io::Result<()> {
+    for dir in [src, dst] {
+        backup::reject_link(dir).map_err(std::io::Error::other)?;
+    }
+    std::fs::create_dir_all(dst)?;
+    if !src.try_exists()? {
         return Ok(());
     }
-    std::fs::create_dir_all(dst).map_err(|e| format!("创建目录失败: {}", e))?;
-    let entries = std::fs::read_dir(src).map_err(|e| format!("读取目录失败: {}", e))?;
-    for entry in entries.flatten() {
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
         let from = entry.path();
         let to = dst.join(entry.file_name());
-        if from.is_dir() {
-            copy_dir_recursive(&from, &to)?;
-        } else if !to.exists() {
-            std::fs::copy(&from, &to).map_err(|e| format!("复制文件失败: {}", e))?;
+        backup::reject_link(&from).map_err(std::io::Error::other)?;
+        backup::reject_link(&to).map_err(std::io::Error::other)?;
+        if entry.file_type()?.is_dir() {
+            copy_media_tree(&from, &to, replace_existing)?;
+        } else if to.is_dir() {
+            return Err(std::io::Error::other(format!(
+                "目标文件是目录: {}",
+                to.display()
+            )));
+        } else if replace_existing || !to.try_exists()? || is_partial_copy(&from, &to)? {
+            let tmp = TempFile::new(dst)?;
+            std::fs::copy(&from, &tmp.0)?;
+            std::fs::rename(&tmp.0, &to)?;
         }
     }
     Ok(())
@@ -358,6 +409,7 @@ pub struct CaptureToastPayload {
 pub struct AppState {
     pub db: Arc<Database>,
     pub running: RunningMap,
+    updating: Mutex<bool>,
     pub cover_syncing: Arc<AtomicBool>,
     pub hotkeys: Arc<hotkeys::HotkeyManager>,
     pub capture_busy: Arc<AtomicBool>,
@@ -705,12 +757,16 @@ fn save_settings(
         )
         .map_err(|e| e.to_string())?;
 
-    state.hotkeys.reload(hotkeys::HotkeyConfig {
-        enabled: saved.hotkey_enabled,
-        screenshot_hotkey: saved.screenshot_hotkey.clone(),
-        quick_note_hotkey: saved.quick_note_hotkey.clone(),
-    });
+    reload_hotkeys(&state.hotkeys, &saved);
     Ok(saved)
+}
+
+fn reload_hotkeys(hotkeys: &hotkeys::HotkeyManager, settings: &AppSettings) {
+    hotkeys.reload(hotkeys::HotkeyConfig {
+        enabled: settings.hotkey_enabled,
+        screenshot_hotkey: settings.screenshot_hotkey.clone(),
+        quick_note_hotkey: settings.quick_note_hotkey.clone(),
+    });
 }
 
 #[tauri::command]
@@ -844,6 +900,11 @@ fn launch_game(
     state: State<'_, AppState>,
     game_id: String,
 ) -> Result<RunningGameInfo, String> {
+    let updating = state.updating.lock().map_err(|_| "无法检查更新状态")?;
+    if *updating {
+        return Err("更新进行中，请等待更新完成再启动游戏".into());
+    }
+    let _operation = state.db.directory_operation.lock().map_err(|_| "数据目录正忙")?;
     launcher::launch_and_track(app, state.db.clone(), state.running.clone(), game_id)
 }
 
@@ -931,6 +992,19 @@ fn save_file_copy(source_path: String, dest_path: String) -> Result<(), String> 
     Ok(())
 }
 
+fn ensure_no_database_sidecars(dir: &Path) -> Result<(), String> {
+    for suffix in ["-wal", "-shm", "-journal"] {
+        if dir
+            .join(format!("galmanager.db{}", suffix))
+            .try_exists()
+            .map_err(|e| format!("检查数据库日志失败: {}", e))?
+        {
+            return Err("目标数据库仍有活动日志，请关闭占用数据库的程序后重试".into());
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn change_data_dir(state: State<'_, AppState>, new_dir: String) -> Result<AppSettings, String> {
     let default_dir = default_portable_data_dir();
@@ -940,7 +1014,33 @@ fn change_data_dir(state: State<'_, AppState>, new_dir: String) -> Result<AppSet
         PathBuf::from(new_dir.trim())
     };
 
-    let current_dir = state.db.current_data_dir();
+    let settings = migrate_data_dir(
+        &state.db,
+        &state.running,
+        target_dir,
+        &default_dir,
+        data_dir_pointer_file,
+    )?;
+    reload_hotkeys(&state.hotkeys, &settings);
+    Ok(settings)
+}
+
+fn migrate_data_dir(
+    db: &Database,
+    running: &launcher::RunningMap,
+    target_dir: PathBuf,
+    default_dir: &Path,
+    pointer_path: impl FnOnce() -> PathBuf,
+) -> Result<AppSettings, String> {
+    let _operation = db.directory_operation.lock().map_err(|_| "数据目录正忙")?;
+    if !running
+        .lock()
+        .map_err(|_| "无法检查游戏运行状态")?
+        .is_empty()
+    {
+        return Err("请先结束正在运行的游戏再切换数据目录".into());
+    }
+    let current_dir = db.current_data_dir();
     let norm = |p: &Path| {
         p.to_string_lossy()
             .trim_end_matches(|c| c == '\\' || c == '/')
@@ -959,47 +1059,168 @@ fn change_data_dir(state: State<'_, AppState>, new_dir: String) -> Result<AppSet
 
     std::fs::create_dir_all(&target_dir).map_err(|e| format!("无法创建目标目录: {}", e))?;
 
-    // 如果目标目录里尚未有数据库，则自动把当前数据与封面缓存完整迁移过去；
-    // 如果目标目录已有现成的 galmanager.db，则直接安全复用，不覆盖老数据。
+    let source = current_dir
+        .canonicalize()
+        .map_err(|e| format!("无法解析当前目录: {}", e))?;
+    let target = target_dir
+        .canonicalize()
+        .map_err(|e| format!("无法解析目标目录: {}", e))?;
+    if target.starts_with(&source)
+        || ["covers", "journal"]
+            .iter()
+            .any(|n| source.starts_with(target.join(n)))
+    {
+        return Err("数据目录不能与迁移中的目录重叠".into());
+    }
+
     let target_db = target_dir.join("galmanager.db");
-    let current_db = current_dir.join("galmanager.db");
-    let should_migrate = !target_db.exists();
-    if should_migrate {
-        if current_db.exists() {
-            std::fs::copy(&current_db, &target_db).map_err(|e| format!("迁移数据库失败: {}", e))?;
-        }
-        let current_covers = current_dir.join("covers");
-        let target_covers = target_dir.join("covers");
-        if current_covers.exists() {
-            copy_dir_recursive(&current_covers, &target_covers)?;
-        }
-        let current_journal = current_dir.join("journal");
-        let target_journal = target_dir.join("journal");
-        if current_journal.exists() {
-            copy_dir_recursive(&current_journal, &target_journal)?;
-        }
+    backup::reject_link(&target_db)?;
+    let needs_snapshot = !target_db
+        .try_exists()
+        .map_err(|e| format!("检查目标数据库失败: {}", e))?;
+    if !needs_snapshot {
+        Database::validate_file(&target_db).map_err(|e| {
+            format!("目标目录已有损坏的数据库文件，请更换空目录或手动处理: {}", e)
+        })?;
+    }
+    for name in ["covers", "journal"] {
+        copy_media_tree(
+            &current_dir.join(name),
+            &target_dir.join(name),
+            needs_snapshot,
+        )
+        .map_err(|e| format!("迁移 {} 目录失败: {}", name, e))?;
     }
     let current_win = current_dir.join("window-state.json");
     let target_win = target_dir.join("window-state.json");
-    if current_win.exists() && !target_win.exists() {
-        let _ = std::fs::copy(&current_win, &target_win);
+    if current_win.is_file() && !target_win.exists() {
+        std::fs::copy(&current_win, &target_win).map_err(|e| format!("迁移窗口配置失败: {}", e))?;
     }
+    if needs_snapshot {
+        let tmp = TempFile::new(&target_dir).map_err(|e| format!("创建临时数据库失败: {}", e))?;
+        db.snapshot(&tmp.0)?;
+        ensure_no_database_sidecars(&target_dir)?;
+        std::fs::rename(&tmp.0, &target_db).map_err(|e| format!("迁移数据库失败: {}", e))?;
+    }
+    Database::validate_file(&target_db)?;
+    let prepared =
+        Database::new(target_dir.clone()).map_err(|e| format!("初始化目标数据库失败: {}", e))?;
+    prepared
+        .list_games()
+        .map_err(|e| format!("读取目标游戏库失败: {}", e))?;
+    let settings = prepared
+        .get_settings()
+        .map_err(|e| format!("读取目标配置失败: {}", e))?;
 
-    // 写入指针文件（切回默认目录时删除指针文件）
-    let pointer = data_dir_pointer_file();
-    if norm(&target_dir) == norm(&default_dir) {
-        let _ = std::fs::remove_file(&pointer);
+    let pointer = pointer_path();
+    if norm(&target_dir) == norm(default_dir) {
+        match std::fs::remove_file(&pointer) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("清除目录配置失败: {}", e));
+            }
+            _ => {}
+        }
     } else {
-        std::fs::write(&pointer, target_dir.to_string_lossy().as_bytes())
+        let parent = pointer.parent().ok_or("目录配置路径无效")?;
+        let tmp = TempFile::new(parent).map_err(|e| format!("创建临时目录配置失败: {}", e))?;
+        std::fs::write(&tmp.0, target_dir.to_string_lossy().as_bytes())
+            .and_then(|_| {
+                std::fs::File::options()
+                    .write(true)
+                    .open(&tmp.0)?
+                    .sync_all()
+            })
+            .and_then(|_| std::fs::rename(&tmp.0, &pointer))
             .map_err(|e| format!("保存目录配置失败: {}", e))?;
     }
+    db.switch_data_dir(target_dir);
+    Ok(settings)
+}
 
-    state
-        .db
-        .switch_data_dir(target_dir)
-        .map_err(|e| format!("切换数据目录失败: {}", e))?;
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
 
-    state.db.get_settings().map_err(|e| e.to_string())
+    #[test]
+    fn migration_preserves_existing_corrupt_target_database() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let source = root.join("source");
+        let target = root.join("target");
+        let pointer = root.join("data-dir.txt");
+        let db = Database::new(source.clone()).unwrap();
+        let running = launcher::RunningMap::default();
+        std::fs::create_dir(&target).unwrap();
+        let corrupt = target.join("galmanager.db");
+        std::fs::write(&corrupt, b"damaged database to preserve").unwrap();
+        std::fs::write(&pointer, b"original data pointer").unwrap();
+        std::fs::write(db.covers_dir().join("image.png"), b"cover").unwrap();
+
+        let error = migrate_data_dir(&db, &running, target.clone(), &source, || pointer.clone())
+            .unwrap_err();
+        assert!(error.contains("目标目录已有损坏的数据库文件，请更换空目录或手动处理"));
+        assert_eq!(
+            std::fs::read(corrupt).unwrap(),
+            b"damaged database to preserve"
+        );
+        assert_eq!(std::fs::read(pointer).unwrap(), b"original data pointer");
+        assert_eq!(db.current_data_dir(), source);
+        assert!(!target.join("covers").exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn interrupted_migration_repairs_media_before_switching() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let source = root.join("source");
+        let target = root.join("target");
+        let pointer = root.join("data-dir.txt");
+        let db = Database::new(source.clone()).unwrap();
+        let running = launcher::RunningMap::default();
+        let target_db = Database::new(target.clone()).unwrap();
+        target_db
+            .connect()
+            .unwrap()
+            .execute("INSERT INTO settings VALUES ('marker','target')", [])
+            .unwrap();
+        std::fs::write(&pointer, source.to_str().unwrap()).unwrap();
+        std::fs::write(source.join("covers/image"), b"complete").unwrap();
+        std::fs::write(target.join("covers/image"), b"com").unwrap();
+        std::fs::write(source.join("journal/image"), b"journal").unwrap();
+        std::fs::create_dir(target.join("journal/image")).unwrap();
+        assert!(
+            migrate_data_dir(&db, &running, target.clone(), &source, || pointer.clone()).is_err()
+        );
+        assert_eq!(db.current_data_dir(), source);
+        assert_eq!(
+            std::fs::read_to_string(&pointer).unwrap(),
+            source.to_str().unwrap()
+        );
+        std::fs::remove_dir(target.join("journal/image")).unwrap();
+        migrate_data_dir(&db, &running, target.clone(), &source, || pointer.clone()).unwrap();
+        assert_eq!(db.current_data_dir(), target);
+        assert_eq!(
+            std::fs::read_to_string(&pointer).unwrap(),
+            target.to_str().unwrap()
+        );
+        assert_eq!(
+            std::fs::read(target.join("covers/image")).unwrap(),
+            b"complete"
+        );
+        assert_eq!(
+            std::fs::read(target.join("journal/image")).unwrap(),
+            b"journal"
+        );
+        assert_eq!(
+            db.connect()
+                .unwrap()
+                .query_row("SELECT value FROM settings WHERE key='marker'", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+            "target"
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }
 
 #[tauri::command]
@@ -1491,22 +1712,25 @@ async fn sync_game_titles(
             || (next_title == game.title && next_original == game.original_title)
         {
             skipped += 1;
-        } else if let Ok(saved) =
-            state
+        } else {
+            match state
                 .db
                 .update_game_titles(&game.id, &next_title, &next_original)
-        {
-            updated_count += 1;
-            let _ = app.emit(
-                "game-metadata-updated",
-                MetadataUpdatedPayload {
-                    game: saved,
-                    current: idx + 1,
-                    total,
-                },
-            );
-        } else {
-            failed += 1;
+            {
+                Ok(Some(game)) => {
+                    updated_count += 1;
+                    let _ = app.emit(
+                        "game-metadata-updated",
+                        MetadataUpdatedPayload {
+                            game,
+                            current: idx + 1,
+                            total,
+                        },
+                    );
+                }
+                Ok(None) => skipped += 1,
+                Err(_) => failed += 1,
+            }
         }
 
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -1660,9 +1884,13 @@ async fn export_backup_bundle(
 }
 
 #[tauri::command]
-async fn inspect_backup_bundle(zip_path: String) -> Result<backup::BackupManifest, String> {
+async fn inspect_backup_bundle(
+    state: State<'_, AppState>,
+    zip_path: String,
+) -> Result<backup::BackupManifest, String> {
     let path = PathBuf::from(zip_path);
-    tokio::task::spawn_blocking(move || backup::inspect_backup(&path))
+    let data_dir = state.db.current_data_dir();
+    tokio::task::spawn_blocking(move || backup::inspect_backup(&path, &data_dir))
         .await
         .map_err(|e| format!("解析备份任务异常: {}", e))?
 }
@@ -1674,13 +1902,28 @@ async fn import_backup_bundle(
     restore_db: bool,
     restore_saves: bool,
 ) -> Result<backup::ImportBackupSummary, String> {
+    if restore_db {
+        let has_running = !state
+            .running
+            .lock()
+            .map_err(|_| "无法检查游戏运行状态")?
+            .is_empty();
+        if has_running {
+            return Err("请先结束正在运行的游戏，再恢复数据库备份".to_string());
+        }
+    }
     let db = state.db.clone();
     let path = PathBuf::from(zip_path);
-    tokio::task::spawn_blocking(move || {
+    let summary = tokio::task::spawn_blocking(move || {
         backup::import_backup(&db, &path, restore_db, restore_saves)
     })
     .await
-    .map_err(|e| format!("导入任务异常: {}", e))?
+    .map_err(|e| format!("导入任务异常: {}", e))??;
+    if summary.db_restored {
+        let settings = state.db.get_settings().map_err(|e| e.to_string())?;
+        reload_hotkeys(&state.hotkeys, &settings);
+    }
+    Ok(summary)
 }
 
 #[tauri::command]
@@ -1703,7 +1946,29 @@ async fn download_and_install_update(
     asset_name: String,
     install_mode: String,
 ) -> Result<(), String> {
-    updater::download_and_install_update(app, download_url, asset_name, install_mode).await
+    let state = app.state::<AppState>();
+    {
+        let mut updating = state.updating.lock().map_err(|_| "无法检查更新状态")?;
+        if !state
+            .running
+            .lock()
+            .map_err(|_| "无法检查游戏运行状态")?
+            .is_empty()
+        {
+            return Err("请先结束正在运行的游戏，再更新 GalManager".into());
+        }
+        if *updating {
+            return Err("更新已在进行中".into());
+        }
+        *updating = true;
+    }
+    // 旧版前端仍传入这两个参数。安装分支完全使用后端检测结果。
+    let _ = (asset_name, install_mode);
+    let result = updater::download_and_install_update(app.clone(), download_url).await;
+    if result.is_err() {
+        *state.updating.lock().map_err(|_| "无法重置更新状态")? = false;
+    }
+    result
 }
 
 fn ensure_quick_note_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
@@ -1753,9 +2018,77 @@ fn show_capture_toast(app: &AppHandle, title: String, subtitle: String) {
 
 fn pick_active_running_game(running: &RunningMap) -> Option<(String, String)> {
     let map = running.lock().ok()?;
-    map.values()
-        .max_by(|a, b| a.info.started_at.cmp(&b.info.started_at))
+    launcher::most_recent_running_game(&map)
         .map(|g| (g.info.game_id.clone(), g.info.title.clone()))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum QuickNoteHotkeyAction {
+    Hide,
+    Resume,
+    Capture,
+}
+
+fn quick_note_hotkey_action(
+    visible: &AtomicBool,
+    pending: &Mutex<Option<QuickNotePayload>>,
+) -> Option<QuickNoteHotkeyAction> {
+    if visible.swap(false, Ordering::SeqCst) {
+        return Some(QuickNoteHotkeyAction::Hide);
+    }
+    let pending = pending.lock().ok()?;
+    if pending.is_some() {
+        Some(QuickNoteHotkeyAction::Resume)
+    } else {
+        Some(QuickNoteHotkeyAction::Capture)
+    }
+}
+
+#[cfg(test)]
+mod quick_note_tests {
+    use super::*;
+
+    #[test]
+    fn quick_note_hotkey_resumes_draft_until_explicit_close() {
+        let visible = AtomicBool::new(false);
+        let pending = Mutex::new(None);
+        assert_eq!(
+            quick_note_hotkey_action(&visible, &pending),
+            Some(QuickNoteHotkeyAction::Capture)
+        );
+        *pending.lock().unwrap() = Some(QuickNotePayload {
+            image_path: "draft.jpg".into(),
+            game_id: "game".into(),
+            width: 640,
+            height: 480,
+            used_magpie: false,
+            theme: String::new(),
+        });
+        visible.store(true, Ordering::SeqCst);
+
+        assert_eq!(
+            quick_note_hotkey_action(&visible, &pending),
+            Some(QuickNoteHotkeyAction::Hide)
+        );
+        assert!(!visible.load(Ordering::SeqCst));
+        assert_eq!(
+            quick_note_hotkey_action(&visible, &pending),
+            Some(QuickNoteHotkeyAction::Resume)
+        );
+        visible.store(true, Ordering::SeqCst);
+        assert_eq!(
+            pending.lock().unwrap().as_ref().unwrap().image_path,
+            "draft.jpg"
+        );
+
+        // hide_quick_note_window 在用户保存或取消后显式清空草稿。
+        visible.store(false, Ordering::SeqCst);
+        *pending.lock().unwrap() = None;
+        assert_eq!(
+            quick_note_hotkey_action(&visible, &pending),
+            Some(QuickNoteHotkeyAction::Capture)
+        );
+    }
 }
 
 fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
@@ -1789,6 +2122,9 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
             Ok(s) => s,
             Err(_) => return,
         };
+        if !settings.hotkey_enabled {
+            return;
+        }
 
         let cap_ext = if settings.capture_format == "png" {
             "png"
@@ -1798,15 +2134,31 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
 
         match action {
             hotkeys::HotkeyAction::SilentScreenshot => {
-                // 1.B: 仅在 GalManager 检测到游戏运行时生效，否则静默忽略
-                let Some((game_id, game_title)) = pick_active_running_game(&running) else {
+                let (hwnd, foreground_pid, is_magpie) = capture::foreground_window_owner();
+                let (game_id, game_title) =
+                    match launcher::screenshot_owner(&running, foreground_pid, is_magpie) {
+                        launcher::ScreenshotOwner::NoRunningGame => return,
+                        launcher::ScreenshotOwner::UnrelatedForeground => {
+                            show_capture_toast(
+                                &app,
+                                "当前前台不是运行中的游戏".to_string(),
+                                "请切回游戏窗口后再按截图热键".to_string(),
+                            );
+                            return;
+                        }
+                        launcher::ScreenshotOwner::Game { id, title } => (id, title),
+                    };
+                let Some(foreground_pid) = foreground_pid else {
                     return;
                 };
                 let dest = db
                     .journal_dir()
                     .join(format!("shot_{}.{}", uuid::Uuid::new_v4(), cap_ext));
-                match capture::capture_screen_to_file(
+                match capture::capture_window_to_file(
                     &dest,
+                    hwnd,
+                    foreground_pid,
+                    is_magpie,
                     &settings.capture_mode,
                     &settings.capture_format,
                 ) {
@@ -1852,17 +2204,28 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
                 }
             }
             hotkeys::HotkeyAction::QuickNote => {
-                // 若速记窗已打开，按同一快捷键则收起
-                if qn_visible.load(Ordering::SeqCst) {
-                    qn_visible.store(false, Ordering::SeqCst);
-                    if let Some(w) = app.get_webview_window("quick-note") {
-                        #[cfg(target_os = "windows")]
-                        if let Ok(hwnd) = w.hwnd() {
-                            capture::hide_window_native(hwnd.0 as isize);
+                match quick_note_hotkey_action(&qn_visible, &pending_qn) {
+                    Some(QuickNoteHotkeyAction::Hide) => {
+                        if let Some(w) = app.get_webview_window("quick-note") {
+                            #[cfg(target_os = "windows")]
+                            if let Ok(hwnd) = w.hwnd() {
+                                capture::hide_window_native(hwnd.0 as isize);
+                            }
+                            let _ = w.hide();
                         }
-                        let _ = w.hide();
+                        return;
                     }
-                    return;
+                    Some(QuickNoteHotkeyAction::Resume) => {
+                        if let Some(win) = ensure_quick_note_window(&app) {
+                            qn_visible.store(true, Ordering::SeqCst);
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                            let _ = win.emit("quick-note-resume", ());
+                        }
+                        return;
+                    }
+                    Some(QuickNoteHotkeyAction::Capture) => {}
+                    None => return,
                 }
 
                 // 先静默截屏，再弹出悬浮速记窗（确保速记窗不会被拍进截图）
@@ -2021,6 +2384,7 @@ pub fn run() {
             app.manage(AppState {
                 db,
                 running,
+                updating: Mutex::new(false),
                 cover_syncing,
                 hotkeys: hotkey_manager,
                 capture_busy: Arc::new(AtomicBool::new(false)),

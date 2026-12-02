@@ -98,19 +98,29 @@ export function BackupImportModal({
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
                 result
-                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-400"
+                  ? (result.failedSaves?.length ?? 0) > 0
+                    ? "border-amber-500/35 bg-amber-500/15 text-amber-400"
+                    : "border-emerald-500/35 bg-emerald-500/15 text-emerald-400"
                   : "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-400"
               }`}
             >
               {result ? (
-                <CheckCircle2 className="h-5 w-5" />
+                (result.failedSaves?.length ?? 0) > 0 ? (
+                  <AlertTriangle className="h-5 w-5" />
+                ) : (
+                  <CheckCircle2 className="h-5 w-5" />
+                )
               ) : (
                 <ArchiveRestore className="h-5 w-5" />
               )}
             </div>
             <div>
               <h3 className="text-base font-semibold text-zinc-100">
-                {result ? "备份恢复完成" : "确认导入备份包"}
+                {result
+                  ? (result.failedSaves?.length ?? 0) > 0
+                    ? "备份恢复完成（部分存档失败）"
+                    : "备份恢复完成"
+                  : "确认导入备份包"}
               </h3>
               <p className="text-xs text-zinc-500">
                 导出时间：{formatDateTime(manifest.createdAt)} · 来源 v
@@ -173,7 +183,34 @@ export function BackupImportModal({
                   </span>
                 </div>
               )}
+              {(result.failedSaves?.length ?? 0) > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-400">恢复失败的存档</span>
+                  <span className="font-medium text-rose-400">
+                    {result.failedSaves!.length} 部作品
+                  </span>
+                </div>
+              )}
             </div>
+
+            {(result.failedSaves?.length ?? 0) > 0 && (
+              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200 space-y-1.5">
+                <div className="font-medium text-rose-300">
+                  以下作品的存档未能完成恢复（原文件已尽力保留）：
+                </div>
+                <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                  {result.failedSaves!.map((f) => (
+                    <div
+                      key={`${f.gameId}-${f.title}`}
+                      className="rounded-lg bg-black/25 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <div className="font-medium text-rose-100">{f.title}</div>
+                      <div className="text-rose-300/90 break-all">{f.reason}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {result.fallbackDir && (
               <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-amber-200 space-y-2">
@@ -277,18 +314,25 @@ export function BackupImportModal({
                       : "位于系统用户目录（AppData / 文档）的存档会自动适配当前电脑用户名；找不到对应盘符的存档将兜底解压到数据目录中。"}
                   </p>
                   {manifest.saves.length > 0 && (
-                    <div className="mt-2 max-h-24 overflow-y-auto rounded-xl border border-zinc-800/70 bg-zinc-950/70 px-2.5 py-1.5 space-y-1">
+                    <div className="mt-2 max-h-32 overflow-y-auto rounded-xl border border-zinc-800/70 bg-zinc-950/70 px-2.5 py-1.5 space-y-1.5">
                       {manifest.saves.map((s) => (
-                        <div
-                          key={s.gameId}
-                          className="flex items-center justify-between gap-2 text-[11px]"
-                        >
-                          <span className="truncate text-zinc-300">
-                            {s.title}
-                          </span>
-                          <span className="shrink-0 text-zinc-500">
-                            {s.fileCount} 文件 · {formatBytes(s.totalBytes)}
-                          </span>
+                        <div key={s.gameId} className="space-y-0.5 text-[11px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-zinc-300">
+                              {s.title}
+                            </span>
+                            <span className="shrink-0 text-zinc-500">
+                              {s.fileCount} 文件 · {formatBytes(s.totalBytes)}
+                            </span>
+                          </div>
+                          {(s.resolvedTargetDir || s.originalSaveDir) && (
+                            <div
+                              className="truncate font-mono text-[10px] text-zinc-500"
+                              title={s.resolvedTargetDir || s.originalSaveDir}
+                            >
+                              写入位置：{s.resolvedTargetDir || s.originalSaveDir}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
