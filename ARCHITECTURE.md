@@ -34,6 +34,7 @@ GalManager/
 │   ├── motion.ts                   # Motion 动画预设与过渡配置
 │   ├── types.ts                    # 前后端共享类型、STATUS_META、THEME_PRESETS、JOURNAL_TYPE_META
 │   ├── api.ts                      # Tauri invoke 封装、文件选择器、时长中文格式化工具
+│   ├── journalLayout.ts            # 游玩履历双视图纯函数（月份分组、卡片分类、真 Masonry 最短列分栏、作品胶片轨排序与发色渐变、旧视图偏好兼容）
 │   ├── journalThumb.ts             # 前端 Canvas 异步生成 640px WebP 缩略图并落盘缓存
 │   ├── routeColors.ts              # 10 种 Galgame 经典发色色板与跨窗口同步路线配色 Store
 │   ├── App.tsx                     # 顶层状态编排、全局右键接管、多选逻辑、事件监听、弹窗托管
@@ -44,7 +45,7 @@ GalManager/
 │       ├── LibraryFilterBar.tsx    # 顶部多维筛选条（状态多选、社团搜索下拉、标签多选交集、启动来源切换与已选胶囊）
 │       ├── GameDetail.tsx          # 沉浸式详情页、启动/停止、LE/Magpie 开关、评分/笔记、手动补录游玩时段、单游戏时长趋势柱形图、本作游玩履历联动
 │       ├── GamePlaytimeChart.tsx   # 单游戏时长统计柱形图（日/周/月/年/全部 5 尺度切换、周期翻页与点击柱条下钻次级尺度）
-│       ├── JournalView.tsx         # 游玩履历照片墙（主视图「蜿蜒时光画廊」+ 切换视图「S 型顶部轨道画卷分组」+ 双模式独立缩放 + rAF 合并测量 + 分批加载与分组折叠）
+│       ├── JournalView.tsx         # 游玩履历双视图（主视图「CG 手账画廊」真 Masonry 瀑布流+全宽通关横幅+常驻流动浮现 + 切换视图「作品胶片轨」拖拽惯性与翻页箭头 + 单作平行路线轨）
 │       ├── JournalEditorModal.tsx  # 新建/编辑游玩履历弹窗（可搜索作品选择、可选攻略路线与代表色定制、Ctrl+V 剪贴板贴图、拖拽传图、单图剧透与从暂存截图池预填多图）
 │       ├── JournalLightboxModal.tsx# 履历沉浸式灯箱弹窗（左键全屏缩放看大图、悬停悬浮工具条 & 右键复制/另存为/定位原路径、路线改色、剧透解锁与编辑删除）
 │       ├── PendingScreenshotsModal.tsx # 待整理游戏截图挑选弹窗（按作品分组、勾选/删除废图/另存为、一键带多图进履历编辑器汇总）
@@ -129,7 +130,7 @@ GalManager/
 6. **`pending_screenshots`**：静默截图待整理暂存池（增量建表，100% 兼容旧版数据库）
    - `id`、`game_id`、`image_path`（`journal/<uuid>.<ext>` 相对路径）、`width`、`height`、`used_magpie`、`created_at`
 
-> 前端另有少量纯 UI 偏好存于 `localStorage`：`galmanager.cardWidth`（海报墙缩放宽度）、`galmanager.randomScope`（主页抽签范围）、`galmanager.journalViewMode`（履历视图模式 `ribbon | wave`）、`galmanager.journalWaveGroupBy`（画卷分组方式 `month | game`）等。
+> 前端另有少量纯 UI 偏好存于 `localStorage`：`galmanager.cardWidth`（海报墙缩放宽度）、`galmanager.randomScope`（主页抽签范围）、`galmanager.journalViewMode`（履历视图模式 `gallery | tracks`，兼容旧值 `ribbon | wave`）、`galmanager.journalGalleryScale`（手账画廊缩放）、`galmanager.journalTrackCardWidth`（胶片轨卡片宽度）等。
 
 ---
 

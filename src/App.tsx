@@ -1659,7 +1659,7 @@ function App() {
                 isLibraryNav && (
                   <>
                     {/* 顶部工具栏 */}
-                    <header className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+                    <header className="relative z-30 flex flex-wrap items-center justify-between gap-4 px-6 py-5">
                       <div className="flex items-baseline gap-3">
                         <h2 className="text-xl font-bold tracking-tight text-zinc-100">
                           {activeCollection

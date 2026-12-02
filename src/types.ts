@@ -349,7 +349,7 @@ export type NavSection =
   | "settings";
 
 export type JournalEntryType = "note" | "milestone" | "review";
-export type JournalViewMode = "ribbon" | "wave";
+export type JournalViewMode = "gallery" | "tracks";
 export type JournalWaveGroupBy = "month" | "game";
 
 export interface JournalImage {

@@ -3,8 +3,6 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
-  useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,35 +14,48 @@ import {
   Calendar,
   Camera,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Eye,
   EyeOff,
-  Filter,
+  Film,
   Gamepad2,
   GitBranch,
   Image as ImageIcon,
-  Layers,
+  LayoutGrid,
   Pencil,
   Plus,
   Search,
   Sparkles,
+  Star,
   Trash2,
-  Waves,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import { formatDateTime, formatPlayTime, resolveImageSrc } from "../api";
+import {
+  classifyJournalCard,
+  computeGalleryColumns,
+  distributeToMasonryColumns,
+  groupJournalByGameTrack,
+  groupJournalByMonth,
+  normalizeJournalViewMode,
+  segmentMonthEntries,
+  type JournalGameTrack,
+} from "../journalLayout";
 import { ensureJournalThumbnail, getCachedThumbPath } from "../journalThumb";
 import { EASE_OUT } from "../motion";
 import { resolveRouteColorPreset, useRouteColors } from "../routeColors";
 import {
   JOURNAL_TYPE_META,
+  STATUS_META,
   type Game,
   type JournalEntry,
   type JournalEntryType,
+  type JournalImage,
   type JournalViewMode,
-  type JournalWaveGroupBy,
 } from "../types";
 import { CustomSelect } from "./CustomSelect";
 import { GameSearchSelect } from "./GameSearchSelect";
@@ -67,33 +78,24 @@ interface JournalViewProps {
 }
 
 const VIEW_MODE_KEY = "galmanager.journalViewMode";
-const GROUP_BY_KEY = "galmanager.journalWaveGroupBy";
-const RIBBON_SCALE_KEY = "galmanager.journalRibbonScale";
-const WAVE_SIZE_KEY = "galmanager.journalWaveCardSize";
+const GALLERY_SCALE_KEY = "galmanager.journalGalleryScale";
+const TRACK_CARD_WIDTH_KEY = "galmanager.journalTrackCardWidth";
 
-const RIBBON_MIN = 70;
-const RIBBON_MAX = 130;
-const RIBBON_DEFAULT = 100;
+const GALLERY_MIN = 70;
+const GALLERY_MAX = 130;
+const GALLERY_DEFAULT = 100;
 
-const WAVE_MIN = 180;
-const WAVE_MAX = 420;
-const WAVE_DEFAULT = 260;
+const TRACK_MIN = 200;
+const TRACK_MAX = 360;
+const TRACK_DEFAULT = 256;
 
-const PAGE_BATCH_SIZE = 30;
+const PAGE_BATCH_SIZE = 36;
 
 function loadViewMode(): JournalViewMode {
   try {
-    return localStorage.getItem(VIEW_MODE_KEY) === "wave" ? "wave" : "ribbon";
+    return normalizeJournalViewMode(localStorage.getItem(VIEW_MODE_KEY));
   } catch {
-    return "ribbon";
-  }
-}
-
-function loadWaveGroupBy(): JournalWaveGroupBy {
-  try {
-    return localStorage.getItem(GROUP_BY_KEY) === "game" ? "game" : "month";
-  } catch {
-    return "month";
+    return "gallery";
   }
 }
 
@@ -107,96 +109,66 @@ function loadNumberPref(key: string, min: number, max: number, fallback: number)
   return fallback;
 }
 
-function formatMonthKey(iso: string): string {
+function formatShortDate(iso: string): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "未知时间";
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatMonthLabel(monthKey: string): string {
-  const m = monthKey.match(/^(\d{4})-(\d{2})$/);
-  if (!m) return monthKey;
-  return `${m[1]} 年 ${Number(m[2])} 月`;
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${m}-${day}`;
 }
 
 /**
- * 识别横图 / 方图 / 竖图并展示完整画幅（绝不裁切边缘），
- * 优先渲染本地轻量缩略图，若尚未缓存则后台静默生成，加载完毕后触发曲线重测。
+ * 履历缩略图懒渲染组件：优先用 WebP 轻量缩略图，不存在则后台异步生成
  */
-function AdaptiveJournalImage({
-  originalPath,
-  thumbPath,
-  alt,
-  masked,
-  maxPortraitHeight = 440,
-  onImageLoaded,
+const JournalThumbImage = memo(function JournalThumbImage({
+  image,
+  className,
+  blurred,
+  alt = "",
 }: {
-  originalPath: string;
-  thumbPath?: string;
-  alt: string;
-  masked: boolean;
-  maxPortraitHeight?: number;
-  onImageLoaded?: () => void;
+  image: JournalImage;
+  className?: string;
+  blurred?: boolean;
+  alt?: string;
 }) {
-  const [orientation, setOrientation] = useState<
-    "landscape" | "portrait" | "square"
-  >("landscape");
-  const [loaded, setLoaded] = useState(false);
-
-  const effectivePath =
-    thumbPath || getCachedThumbPath(originalPath) || originalPath;
-  const src = resolveImageSrc(effectivePath);
+  const [thumbPath, setThumbPath] = useState<string>(
+    () => image.thumbPath || getCachedThumbPath(image.imagePath) || ""
+  );
 
   useEffect(() => {
-    if (!thumbPath && !getCachedThumbPath(originalPath) && originalPath) {
-      const timer = window.setTimeout(() => {
-        void ensureJournalThumbnail(originalPath);
-      }, 250);
-      return () => window.clearTimeout(timer);
+    const known = image.thumbPath || getCachedThumbPath(image.imagePath) || "";
+    setThumbPath(known);
+    if (known) {
+      return;
     }
-  }, [originalPath, thumbPath]);
+    let cancelled = false;
+    void ensureJournalThumbnail(image.imagePath).then((p) => {
+      if (!cancelled && p) setThumbPath(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [image.imagePath, image.thumbPath]);
+
+  const src = resolveImageSrc(thumbPath || image.imagePath);
 
   return (
-    <div
-      className={`relative flex w-full items-center justify-center overflow-hidden bg-zinc-950/75 ${
-        orientation === "portrait" ? "px-1 py-1" : ""
+    <img
+      src={src}
+      alt={alt}
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className={`${className ?? ""} ${
+        blurred ? "blur-xl scale-110 brightness-75" : ""
       }`}
-    >
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        onLoad={(e) => {
-          const { naturalWidth, naturalHeight } = e.currentTarget;
-          if (naturalWidth > 0 && naturalHeight > 0) {
-            if (naturalHeight > naturalWidth * 1.08) {
-              setOrientation("portrait");
-            } else if (naturalWidth > naturalHeight * 1.08) {
-              setOrientation("landscape");
-            } else {
-              setOrientation("square");
-            }
-          }
-          setLoaded(true);
-          onImageLoaded?.();
-        }}
-        style={
-          orientation === "portrait"
-            ? { maxHeight: `${maxPortraitHeight}px` }
-            : undefined
-        }
-        className={`block transition duration-300 ${
-          orientation === "portrait"
-            ? "h-auto w-auto max-w-full rounded-lg object-contain"
-            : "h-auto w-full object-contain"
-        } ${loaded ? "opacity-100" : "opacity-0"} ${
-          masked ? "blur-xl scale-105" : "group-hover:scale-[1.015]"
-        }`}
-      />
-    </div>
+    />
   );
-}
+});
 
+/**
+ * 顶部紧凑缩放滑条
+ */
 function ScaleSliderControl({
   value,
   min,
@@ -216,13 +188,13 @@ function ScaleSliderControl({
 }) {
   return (
     <div
-      className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/85 px-2.5 py-1 text-xs text-zinc-400"
-      title="拖动滑条或按住 Ctrl + 滚轮缩放，点击数字恢复默认"
+      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/85 px-2.5 py-1 text-[11px] text-zinc-400"
+      title="按住 Ctrl + 滚轮也可快速缩放，点击百分比重置"
     >
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - step))}
-        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition cursor-pointer"
+        className="rounded p-0.5 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
         title="缩小"
       >
         <ZoomOut className="h-3.5 w-3.5" />
@@ -234,12 +206,12 @@ function ScaleSliderControl({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1.5 w-24 accent-fuchsia-500 cursor-pointer"
+        className="h-1 w-20 accent-fuchsia-500 cursor-pointer"
       />
       <button
         type="button"
         onClick={() => onChange(Math.min(max, value + step))}
-        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition cursor-pointer"
+        className="rounded p-0.5 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
         title="放大"
       >
         <ZoomIn className="h-3.5 w-3.5" />
@@ -247,8 +219,8 @@ function ScaleSliderControl({
       <button
         type="button"
         onClick={() => onChange(defaultValue)}
-        className="min-w-[42px] text-right font-mono text-[11px] text-zinc-300 hover:text-fuchsia-300 transition cursor-pointer"
-        title="点击恢复默认大小"
+        className="ml-0.5 min-w-[36px] text-center font-mono text-[10px] text-zinc-400 hover:text-fuchsia-300 transition cursor-pointer"
+        title="点击重置默认尺寸"
       >
         {label}
       </button>
@@ -256,13 +228,528 @@ function ScaleSliderControl({
   );
 }
 
-function RibbonTimeline({
+/**
+ * 手账画廊单张卡片（支持 4 种自动形态：通关横幅 / 多图拼图 / 单图 CG / 名台词便签）
+ */
+const GalleryEntryCard = memo(function GalleryEntryCard({
+  entry,
+  game,
+  nsfwBlur,
+  revealed,
+  routeColors,
+  onToggleReveal,
+  onOpenEntry,
+  onEditEntry,
+  onDeleteEntry,
+  onSelectGame,
+}: {
+  entry: JournalEntry;
+  game?: Game;
+  nsfwBlur: boolean;
+  revealed: boolean;
+  routeColors: Record<string, string>;
+  onToggleReveal: (id: string) => void;
+  onOpenEntry: (entry: JournalEntry, imageIndex?: number) => void;
+  onEditEntry: (entry: JournalEntry) => void;
+  onDeleteEntry: (entry: JournalEntry) => void;
+  onSelectGame: (gameId: string) => void;
+}) {
+  const variant = classifyJournalCard(entry);
+  const hasRoute = entry.route.trim().length > 0;
+  const routePreset = hasRoute
+    ? resolveRouteColorPreset(routeColors, entry.gameId, entry.route)
+    : null;
+  const typeMeta = JOURNAL_TYPE_META[entry.entryType] ?? JOURNAL_TYPE_META.note;
+  const isNsfwBlurred = Boolean(nsfwBlur && game?.nsfw && !revealed);
+  const isEntrySpoilerBlurred = Boolean(entry.spoiler && !revealed);
+  const anyMasked = isEntrySpoilerBlurred || isNsfwBlurred;
+
+  const actionButtons = (
+    <div
+      className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {entry.spoiler && (
+        <button
+          type="button"
+          onClick={() => onToggleReveal(entry.id)}
+          className="rounded-lg bg-zinc-900/90 p-1.5 text-zinc-300 hover:bg-amber-500/20 hover:text-amber-300 transition cursor-pointer"
+          title={revealed ? "重新遮罩剧透" : "临时展开剧透"}
+        >
+          {revealed ? (
+            <EyeOff className="h-3.5 w-3.5" />
+          ) : (
+            <Eye className="h-3.5 w-3.5" />
+          )}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => onEditEntry(entry)}
+        className="rounded-lg bg-zinc-900/90 p-1.5 text-zinc-300 hover:bg-fuchsia-500/20 hover:text-fuchsia-300 transition cursor-pointer"
+        title="编辑履历"
+      >
+        <Pencil className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onDeleteEntry(entry)}
+        className="rounded-lg bg-zinc-900/90 p-1.5 text-zinc-300 hover:bg-rose-500/20 hover:text-rose-400 transition cursor-pointer"
+        title="删除履历"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+
+  // 1) 通关里程碑纪念横幅（多列下横跨 2 列，成为月份内的视觉高潮）
+  if (variant === "milestone-banner") {
+    const coverSrc = game?.coverPath ? resolveImageSrc(game.coverPath) : "";
+    const leadImage = entry.images[0];
+    const leadImageMasked = Boolean(
+      leadImage && (isEntrySpoilerBlurred || isNsfwBlurred || (leadImage.spoiler && !revealed))
+    );
+    return (
+      <article
+        onClick={() =>
+          isEntrySpoilerBlurred ? onToggleReveal(entry.id) : onOpenEntry(entry, 0)
+        }
+        className="group relative w-full overflow-hidden rounded-2xl border border-emerald-500/35 bg-zinc-900/80 transition duration-200 hover:border-emerald-400/55 journal-card-shadow cursor-pointer"
+      >
+        {coverSrc && (
+          <img
+            src={coverSrc}
+            alt=""
+            loading="lazy"
+            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-2xl"
+          />
+        )}
+        <div className="relative flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-4">
+            {leadImage ? (
+              <div
+                onClick={(e) => {
+                  if (!leadImageMasked) return;
+                  e.stopPropagation();
+                  onToggleReveal(entry.id);
+                }}
+                className="relative h-22 w-36 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-zinc-950/60"
+              >
+                <JournalThumbImage
+                  image={leadImage}
+                  blurred={leadImageMasked}
+                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+                {leadImageMasked && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                      <EyeOff className="h-3 w-3 text-amber-300" />
+                      点击查看
+                    </span>
+                  </div>
+                )}
+                {entry.images.length > 1 && (
+                  <span className="absolute right-1.5 bottom-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                    {entry.images.length} 图
+                  </span>
+                )}
+              </div>
+            ) : coverSrc ? (
+              <div className="h-22 w-16 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-zinc-950/60 shadow-md">
+                <img
+                  src={coverSrc}
+                  alt=""
+                  loading="lazy"
+                  className={`h-full w-full object-cover ${
+                    isNsfwBlurred ? "blur-md scale-110" : ""
+                  }`}
+                />
+              </div>
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-400">
+                <Award className="h-7 w-7" />
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500">
+                  <Award className="h-3 w-3" />
+                  里程碑
+                </span>
+                {game && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectGame(game.id);
+                    }}
+                    className="truncate text-xs font-medium text-zinc-300 hover:text-fuchsia-300 transition cursor-pointer"
+                  >
+                    《{game.title}》
+                  </button>
+                )}
+                {routePreset && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${routePreset.badgeClass}`}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: routePreset.dotColor }}
+                    />
+                    {entry.route}
+                  </span>
+                )}
+                <span className="text-[11px] text-zinc-500">
+                  {formatDateTime(entry.createdAt)}
+                </span>
+              </div>
+
+              <h3 className="text-base font-semibold text-zinc-100">
+                {entry.title || (game ? `达成《${game.title}》里程碑` : "通关里程碑")}
+              </h3>
+
+              {entry.content && (
+                <p
+                  className={`line-clamp-2 text-xs leading-relaxed text-zinc-400 ${
+                    isEntrySpoilerBlurred ? "blur-sm select-none" : ""
+                  }`}
+                >
+                  {entry.content}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+            {actionButtons}
+            <div className="flex items-center gap-3 text-xs">
+              {game && game.playTimeSeconds > 0 && (
+                <span className="inline-flex items-center gap-1 text-zinc-400">
+                  <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                  {formatPlayTime(game.playTimeSeconds)}
+                </span>
+              )}
+              {game && game.rating > 0 && (
+                <span className="inline-flex items-center gap-1 font-semibold text-amber-400">
+                  <Star className="h-3.5 w-3.5 fill-amber-400" />
+                  {game.rating}/10
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  // 2) 纯文字 / 名台词随笔便签卡（无截图时也有精致呼吸感）
+  if (variant === "quote-note") {
+    return (
+      <article
+        onClick={() =>
+          isEntrySpoilerBlurred
+            ? onToggleReveal(entry.id)
+            : onOpenEntry(entry, 0)
+        }
+        className="group relative flex flex-col justify-between rounded-2xl border border-zinc-800/90 bg-zinc-900/75 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 journal-card-shadow cursor-pointer"
+        style={
+          routePreset
+            ? { borderColor: routePreset.lineColor }
+            : undefined
+        }
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {game && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectGame(game.id);
+                }}
+                className="max-w-[160px] truncate rounded-full border border-zinc-800 bg-zinc-950/70 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-300 transition cursor-pointer"
+              >
+                {game.title}
+              </button>
+            )}
+            {routePreset && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${routePreset.badgeClass}`}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: routePreset.dotColor }}
+                />
+                {entry.route}
+              </span>
+            )}
+          </div>
+          {actionButtons}
+        </div>
+
+        <div className="my-3.5 space-y-1.5">
+          <div
+            className="font-serif text-2xl leading-none opacity-55"
+            style={{
+              color: routePreset
+                ? routePreset.dotColor
+                : "var(--color-fuchsia-400)",
+            }}
+          >
+            “
+          </div>
+          {entry.title && (
+            <h3 className="text-sm font-semibold text-zinc-100">
+              {entry.title}
+            </h3>
+          )}
+          {isEntrySpoilerBlurred ? (
+            <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/12 px-3 py-2 text-xs font-medium text-amber-500">
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              <span>含剧透文字，点击临时查看</span>
+            </div>
+          ) : (
+            <p className="line-clamp-5 whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">
+              {entry.content || "（空白记录）"}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 pt-2.5 text-[11px] text-zinc-500">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[10px] ${typeMeta.badgeClass}`}
+            >
+              {typeMeta.label}
+            </span>
+            {entry.tags.slice(0, 2).map((tag) => (
+              <span key={tag} className="text-[10px] text-zinc-400">
+                #{tag}
+              </span>
+            ))}
+          </div>
+          <span>{formatDateTime(entry.createdAt)}</span>
+        </div>
+      </article>
+    );
+  }
+
+  // 3) 多图拼图卡（1 大 + 2 小） & 4) 单图 CG 卡
+  const isCollage = variant === "collage";
+  const extraCount = Math.max(0, entry.images.length - 3);
+
+  return (
+    <article
+      onClick={() =>
+        anyMasked ? onToggleReveal(entry.id) : onOpenEntry(entry, 0)
+      }
+      className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-800/90 bg-zinc-900/75 transition duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 journal-card-shadow cursor-pointer"
+    >
+      {/* 图片区域 */}
+      <div className="relative bg-zinc-950/70">
+        {isCollage ? (
+          entry.images.length === 2 ? (
+            /* 2 张图改为左右并排紧凑双格，避免上下堆叠拉出过高卡片 */
+            <div className="grid grid-cols-2 gap-1 p-1.5">
+              {entry.images.slice(0, 2).map((img, idx) => (
+                <div
+                  key={img.id || idx}
+                  onClick={(e) => {
+                    if (anyMasked) return;
+                    e.stopPropagation();
+                    onOpenEntry(entry, idx);
+                  }}
+                  className="relative aspect-[4/3] overflow-hidden rounded-xl bg-zinc-900"
+                >
+                  <JournalThumbImage
+                    image={img}
+                    blurred={anyMasked || (img.spoiler && !revealed)}
+                    className="h-full w-full object-cover transition duration-300 hover:scale-105"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1 p-1.5">
+              {/* 主图 */}
+              <div
+                onClick={(e) => {
+                  if (anyMasked) return;
+                  e.stopPropagation();
+                  onOpenEntry(entry, 0);
+                }}
+                className="relative col-span-2 aspect-[16/9] overflow-hidden rounded-xl bg-zinc-900"
+              >
+                <JournalThumbImage
+                  image={entry.images[0]}
+                  blurred={
+                    anyMasked || (entry.images[0].spoiler && !revealed)
+                  }
+                  className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                />
+              </div>
+              {/* 副图 1 */}
+              <div
+                onClick={(e) => {
+                  if (anyMasked) return;
+                  e.stopPropagation();
+                  onOpenEntry(entry, 1);
+                }}
+                className="relative aspect-[16/10] overflow-hidden rounded-lg bg-zinc-900"
+              >
+                <JournalThumbImage
+                  image={entry.images[1]}
+                  blurred={
+                    anyMasked || (entry.images[1].spoiler && !revealed)
+                  }
+                  className="h-full w-full object-cover transition duration-300 hover:scale-105"
+                />
+              </div>
+              {/* 副图 2（若有 ≥3 张） */}
+              {entry.images[2] && (
+                <div
+                  onClick={(e) => {
+                    if (anyMasked) return;
+                    e.stopPropagation();
+                    onOpenEntry(entry, 2);
+                  }}
+                  className="relative aspect-[16/10] overflow-hidden rounded-lg bg-zinc-900"
+                >
+                  <JournalThumbImage
+                    image={entry.images[2]}
+                    blurred={
+                      anyMasked || (entry.images[2].spoiler && !revealed)
+                    }
+                    className="h-full w-full object-cover transition duration-300 hover:scale-105"
+                  />
+                  {extraCount > 0 && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white backdrop-blur-[1px]">
+                      +{extraCount} 张
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        ) : (
+          <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-900">
+            <JournalThumbImage
+              image={entry.images[0]}
+              blurred={
+                anyMasked || (entry.images[0].spoiler && !revealed)
+              }
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            />
+          </div>
+        )}
+
+        {/* 左上游戏名胶囊 */}
+        {game && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectGame(game.id);
+            }}
+            className="absolute top-2.5 left-2.5 max-w-[60%] truncate rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm hover:bg-fuchsia-500 transition cursor-pointer"
+          >
+            {game.title}
+          </button>
+        )}
+
+        {/* 右上快捷操作 */}
+        <div className="absolute top-2 right-2">{actionButtons}</div>
+
+        {/* 剧透 / NSFW 中心提示徽章 */}
+        {anyMasked && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+              <EyeOff className="h-3.5 w-3.5 text-amber-300" />
+              {isEntrySpoilerBlurred ? "含剧透 · 点击查看" : "NSFW · 点击查看"}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* 卡片正文区 */}
+      <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {routePreset && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${routePreset.badgeClass}`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: routePreset.dotColor }}
+                  />
+                  {entry.route}
+                </span>
+              )}
+              {entry.entryType !== "note" && (
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] ${typeMeta.badgeClass}`}
+                >
+                  {typeMeta.label}
+                </span>
+              )}
+            </div>
+            <span className="text-zinc-500">
+              {formatDateTime(entry.createdAt)}
+            </span>
+          </div>
+
+          {entry.title && (
+            <h3 className="line-clamp-1 text-sm font-semibold text-zinc-100">
+              {entry.title}
+            </h3>
+          )}
+
+          {entry.content && (
+            <p
+              className={`line-clamp-3 text-xs leading-relaxed text-zinc-400 ${
+                isEntrySpoilerBlurred ? "blur-sm select-none" : ""
+              }`}
+            >
+              {entry.content}
+            </p>
+          )}
+        </div>
+
+        {(entry.tags.length > 0 || entry.sessionDurationSeconds > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-800/60 pt-2 text-[10px] text-zinc-500">
+            <div className="flex flex-wrap gap-1.5">
+              {entry.tags.slice(0, 3).map((tag) => (
+                <span key={tag} className="text-zinc-400">
+                  #{tag}
+                </span>
+              ))}
+            </div>
+            {entry.sessionDurationSeconds > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {formatPlayTime(entry.sessionDurationSeconds)}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+});
+
+/**
+ * 视图 1：CG 手账瀑布流画廊
+ */
+function HandcraftGalleryView({
   entries,
   totalFilteredCount,
   gameMap,
   nsfwBlur,
-  ribbonScale,
-  onChangeRibbonScale,
+  galleryScale,
+  onChangeGalleryScale,
   canShowRoutes,
   showRoutes,
   onToggleShowRoutes,
@@ -277,146 +764,53 @@ function RibbonTimeline({
   totalFilteredCount: number;
   gameMap: Map<string, Game>;
   nsfwBlur: boolean;
-  ribbonScale: number;
-  onChangeRibbonScale: (next: number) => void;
+  galleryScale: number;
+  onChangeGalleryScale: (next: number) => void;
   canShowRoutes: boolean;
   showRoutes: boolean;
   onToggleShowRoutes: () => void;
   revealedIds: Set<string>;
-  onToggleReveal: (entryId: string) => void;
+  onToggleReveal: (id: string) => void;
   onOpenEntry: (entry: JournalEntry, imageIndex?: number) => void;
   onEditEntry: (entry: JournalEntry) => void;
   onDeleteEntry: (entry: JournalEntry) => void;
   onSelectGame: (gameId: string) => void;
 }) {
-  const gradId = useId().replace(/:/g, "");
   const routeColors = useRouteColors();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const dotRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const [svgSize, setSvgSize] = useState({ width: 0, height: 0 });
-  const [curvePath, setCurvePath] = useState("");
-  const [nodePoints, setNodePoints] = useState<
-    { id: string; x: number; y: number; kind: "month" | "entry" }[]
-  >([]);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(1200);
 
-  const items = useMemo(() => {
-    const out: (
-      | { kind: "month"; key: string; label: string }
-      | { kind: "entry"; key: string; entry: JournalEntry; side: "left" | "right" }
-    )[] = [];
-    let lastMonth = "";
-    let entryIndex = 0;
-    for (const entry of entries) {
-      const mKey = formatMonthKey(entry.createdAt);
-      if (mKey !== lastMonth) {
-        out.push({
-          kind: "month",
-          key: `month-${mKey}`,
-          label: formatMonthLabel(mKey),
-        });
-        lastMonth = mKey;
-      }
-      out.push({
-        kind: "entry",
-        key: `entry-${entry.id}`,
-        entry,
-        side: entryIndex % 2 === 0 ? "left" : "right",
-      });
-      entryIndex += 1;
-    }
-    return out;
-  }, [entries]);
-
-  const measureCurve = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    const pts: { id: string; x: number; y: number; kind: "month" | "entry" }[] =
-      [];
-    for (const item of items) {
-      const el = dotRefs.current.get(item.key);
-      if (!el) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) continue;
-      pts.push({
-        id: item.key,
-        x: r.left - rect.left + r.width / 2,
-        y: r.top - rect.top + r.height / 2,
-        kind: item.kind,
-      });
-    }
-
-    if (pts.length === 0) {
-      setCurvePath("");
-      setNodePoints([]);
-      return;
-    }
-
-    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-    for (let i = 1; i < pts.length; i += 1) {
-      const prev = pts[i - 1];
-      const cur = pts[i];
-      const dy = cur.y - prev.y;
-      const c1y = prev.y + dy * 0.48;
-      const c2y = cur.y - dy * 0.48;
-      d += ` C ${prev.x.toFixed(1)} ${c1y.toFixed(1)}, ${cur.x.toFixed(
-        1
-      )} ${c2y.toFixed(1)}, ${cur.x.toFixed(1)} ${cur.y.toFixed(1)}`;
-    }
-
-    setSvgSize({ width: rect.width, height: rect.height });
-    setCurvePath(d);
-    setNodePoints(pts);
-  }, [items]);
-
-  const measureRafRef = useRef<number | null>(null);
-  const scheduleMeasure = useCallback(() => {
-    if (measureRafRef.current !== null) return;
-    measureRafRef.current = window.requestAnimationFrame(() => {
-      measureRafRef.current = null;
-      measureCurve();
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    setContainerWidth(el.clientWidth || 1200);
+    const ro = new ResizeObserver((list) => {
+      const w = list[0]?.contentRect.width;
+      if (w && w > 0) setContainerWidth(w);
     });
-  }, [measureCurve]);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  useLayoutEffect(() => {
-    scheduleMeasure();
-    const container = containerRef.current;
-    if (!container || typeof ResizeObserver === "undefined") {
-      return () => {
-        if (measureRafRef.current !== null) {
-          window.cancelAnimationFrame(measureRafRef.current);
-          measureRafRef.current = null;
-        }
-      };
-    }
-    const ro = new ResizeObserver(() => {
-      scheduleMeasure();
-    });
-    ro.observe(container);
-    return () => {
-      if (measureRafRef.current !== null) {
-        window.cancelAnimationFrame(measureRafRef.current);
-        measureRafRef.current = null;
-      }
-      ro.disconnect();
-    };
-  }, [scheduleMeasure, ribbonScale]);
+  const deferredScale = useDeferredValue(galleryScale);
+  const columns = computeGalleryColumns(deferredScale, containerWidth);
+  const monthGroups = useMemo(() => groupJournalByMonth(entries), [entries]);
 
-  const deferredScale = useDeferredValue(ribbonScale);
-  const maxWidthPx = Math.round(980 * (deferredScale / 100));
-  const maxPortraitHeight = Math.round(440 * (deferredScale / 100));
+  const gridColsClass =
+    columns === 4
+      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      : columns === 3
+        ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+        : columns === 2
+          ? "grid-cols-1 sm:grid-cols-2"
+          : "grid-cols-1 max-w-2xl mx-auto";
 
   return (
-    <div
-      className="mx-auto w-full pb-4"
-      style={{ maxWidth: `${Math.max(maxWidthPx, 680)}px` }}
-    >
-      {/* 内容区顶部子栏（时光画廊专属缩放滑条 + 单作平行路线轨入口） */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+    <div ref={wrapperRef} className="mx-auto w-full max-w-[1600px] space-y-6 pb-4">
+      {/* 顶部子工具栏 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
         <span className="text-xs text-zinc-500">
-          时光画廊 · 显示 {entries.length} / {totalFilteredCount} 条记忆
+          手账画廊 · 显示 {entries.length} / {totalFilteredCount} 条记忆
         </span>
         <div className="flex flex-wrap items-center gap-2.5">
           {canShowRoutes && (
@@ -434,976 +828,625 @@ function RibbonTimeline({
             </button>
           )}
           <ScaleSliderControl
-            value={ribbonScale}
-            min={RIBBON_MIN}
-            max={RIBBON_MAX}
+            value={galleryScale}
+            min={GALLERY_MIN}
+            max={GALLERY_MAX}
             step={5}
-            defaultValue={RIBBON_DEFAULT}
-            label={`${ribbonScale}%`}
-            onChange={onChangeRibbonScale}
+            defaultValue={GALLERY_DEFAULT}
+            label={`${galleryScale}%`}
+            onChange={onChangeGalleryScale}
           />
         </div>
       </div>
 
-      <div
-        ref={containerRef}
-        className="relative mx-auto py-4 transition-[max-width] duration-150"
-        style={{ maxWidth: `${maxWidthPx}px` }}
-      >
-        {curvePath && svgSize.width > 0 && (
-          <svg
-            width={svgSize.width}
-            height={svgSize.height}
-            className="pointer-events-none absolute inset-0 z-0 overflow-visible"
-          >
-            <defs>
-              <linearGradient
-                id={`ribbon-grad-${gradId}`}
-                x1="0%"
-                y1="0%"
-                x2="0%"
-                y2="100%"
-              >
-                <stop
-                  offset="0%"
-                  style={{
-                    stopColor: "var(--color-fuchsia-400)",
-                    stopOpacity: 0.95,
-                  }}
-                />
-                <stop
-                  offset="50%"
-                  style={{
-                    stopColor: "var(--color-indigo-500)",
-                    stopOpacity: 0.95,
-                  }}
-                />
-                <stop
-                  offset="100%"
-                  style={{
-                    stopColor: "var(--color-fuchsia-500)",
-                    stopOpacity: 0.9,
-                  }}
-                />
-              </linearGradient>
-            </defs>
+      {/* 按月份分区的真瀑布流手账（里程碑全宽独立行 + 普通卡片最短列自动填缝 + 流动浮现动画） */}
+      {monthGroups.map((group) => {
+        const segments = segmentMonthEntries(group.entries);
+        return (
+          <section key={group.key} className="space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1 text-xs font-semibold text-zinc-200">
+                <Calendar className="h-3.5 w-3.5 text-fuchsia-400" />
+                {group.label}
+              </span>
+              <div className="h-px flex-1 bg-zinc-800/70" />
+              <span className="text-[11px] text-zinc-500">
+                {group.entryCount} 条记忆
+                {group.imageCount > 0 ? ` · ${group.imageCount} 张截图` : ""}
+              </span>
+            </div>
 
-            <path
-              d={curvePath}
-              fill="none"
-              stroke={`url(#ribbon-grad-${gradId})`}
-              strokeWidth={9}
-              strokeLinecap="round"
-              opacity={0.14}
-            />
-            <path
-              d={curvePath}
-              fill="none"
-              stroke={`url(#ribbon-grad-${gradId})`}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              opacity={0.78}
-            />
-
-            {nodePoints.map((pt) =>
-              pt.kind === "entry" ? (
-                <g key={pt.id}>
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={7}
-                    style={{ fill: "var(--color-fuchsia-500)" }}
-                    opacity={0.18}
-                  />
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={4}
-                    style={{
-                      fill: "var(--color-fuchsia-400)",
-                      stroke: "var(--color-zinc-950)",
+            {segments.map((seg, segIdx) => {
+              if (seg.kind === "milestone") {
+                return (
+                  <motion.div
+                    key={seg.entry.id}
+                    initial={{ opacity: 0, y: 28, scale: 0.96 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{
+                      once: false,
+                      amount: 0.08,
+                      margin: "0px 0px -24px 0px",
                     }}
-                    strokeWidth={2}
-                  />
-                </g>
-              ) : null
-            )}
-          </svg>
-        )}
+                    transition={{ duration: 0.36, ease: EASE_OUT }}
+                  >
+                    <GalleryEntryCard
+                      entry={seg.entry}
+                      game={gameMap.get(seg.entry.gameId)}
+                      nsfwBlur={nsfwBlur}
+                      revealed={revealedIds.has(seg.entry.id)}
+                      routeColors={routeColors}
+                      onToggleReveal={onToggleReveal}
+                      onOpenEntry={onOpenEntry}
+                      onEditEntry={onEditEntry}
+                      onDeleteEntry={onDeleteEntry}
+                      onSelectGame={onSelectGame}
+                    />
+                  </motion.div>
+                );
+              }
 
-        <div className="relative z-10 space-y-7">
-          {items.map((item) => {
-            if (item.kind === "month") {
+              const masonryCols = distributeToMasonryColumns(
+                seg.entries,
+                columns
+              );
               return (
                 <div
-                  key={item.key}
-                  className="flex items-center justify-start md:justify-center pl-4 md:pl-0"
+                  key={`${group.key}-grid-${segIdx}`}
+                  className={`grid gap-4 items-start ${gridColsClass}`}
                 >
-                  <div
-                    ref={(el) => {
-                      if (el) dotRefs.current.set(item.key, el);
-                      else dotRefs.current.delete(item.key);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-full border border-fuchsia-500/35 bg-zinc-900/95 px-4 py-1.5 text-xs font-semibold text-zinc-100 journal-pill-shadow backdrop-blur-md"
-                  >
-                    <Calendar className="h-3.5 w-3.5 text-fuchsia-400" />
-                    <span>{item.label}</span>
-                  </div>
+                  {masonryCols.map((colItems, colIdx) => (
+                    <div key={colIdx} className="flex min-w-0 flex-col gap-4">
+                      {colItems.map(({ entry }) => (
+                        <motion.div
+                          key={entry.id}
+                          initial={{ opacity: 0, y: 28, scale: 0.96 }}
+                          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                          viewport={{
+                            once: false,
+                            amount: 0.08,
+                            margin: "0px 0px -24px 0px",
+                          }}
+                          transition={{
+                            duration: 0.36,
+                            delay: colIdx * 0.04,
+                            ease: EASE_OUT,
+                          }}
+                        >
+                          <GalleryEntryCard
+                            entry={entry}
+                            game={gameMap.get(entry.gameId)}
+                            nsfwBlur={nsfwBlur}
+                            revealed={revealedIds.has(entry.id)}
+                            routeColors={routeColors}
+                            onToggleReveal={onToggleReveal}
+                            onOpenEntry={onOpenEntry}
+                            onEditEntry={onEditEntry}
+                            onDeleteEntry={onDeleteEntry}
+                            onSelectGame={onSelectGame}
+                          />
+                        </motion.div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
               );
-            }
-
-            const { entry, side } = item;
-            const game = gameMap.get(entry.gameId);
-            const typeMeta =
-              JOURNAL_TYPE_META[entry.entryType] ?? JOURNAL_TYPE_META.note;
-            const isMilestone = entry.entryType === "milestone";
-            const firstImg = entry.images[0];
-            const isRevealed = revealedIds.has(entry.id);
-            const hasSpoiler =
-              entry.spoiler ||
-              Boolean(firstImg?.spoiler) ||
-              Boolean(nsfwBlur && game?.nsfw);
-            const shouldMask = hasSpoiler && !isRevealed;
-
-            const cardEl = (
-              <article
-                onClick={() => onOpenEntry(entry, 0)}
-                className={`group relative rounded-2xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 journal-card-shadow cursor-pointer ${
-                  isMilestone
-                    ? "border-emerald-500/35 bg-gradient-to-br from-emerald-500/10 via-zinc-900/90 to-zinc-900/90"
-                    : "border-zinc-800/90 bg-zinc-900/80 hover:border-fuchsia-500/40"
-                } backdrop-blur-md`}
-              >
-                <div className="mb-2.5 flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {game ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectGame(game.id);
-                          }}
-                          className="truncate text-xs font-semibold text-fuchsia-300 hover:underline cursor-pointer"
-                        >
-                          {game.title}
-                        </button>
-                      ) : (
-                        <span className="text-xs font-semibold text-zinc-400">
-                          已移除的作品
-                        </span>
-                      )}
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${typeMeta.badgeClass}`}
-                      >
-                        {isMilestone && <Award className="h-2.5 w-2.5" />}
-                        {typeMeta.label}
-                      </span>
-                      {entry.route && (
-                        <span
-                          className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                            resolveRouteColorPreset(
-                              routeColors,
-                              entry.gameId,
-                              entry.route
-                            ).badgeClass
-                          }`}
-                        >
-                          <GitBranch className="h-2.5 w-2.5" />
-                          {entry.route}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
-                      <span>{formatDateTime(entry.createdAt)}</span>
-                      {entry.sessionDurationSeconds > 0 && (
-                        <span className="inline-flex items-center gap-1 text-indigo-400">
-                          <Clock className="h-3 w-3" />
-                          {formatPlayTime(entry.sessionDurationSeconds)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditEntry(entry);
-                      }}
-                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
-                      title="编辑"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteEntry(entry);
-                      }}
-                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
-                      title="删除"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {firstImg && (
-                  <div className="relative mb-3 pt-1">
-                    {entry.images.length > 1 && (
-                      <div className="pointer-events-none absolute inset-x-3 top-0 bottom-2 rounded-xl border border-zinc-700/60 bg-zinc-800/70 rotate-1.5" />
-                    )}
-                    <div className="relative overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
-                      <AdaptiveJournalImage
-                        originalPath={firstImg.imagePath}
-                        thumbPath={firstImg.thumbPath}
-                        alt={entry.title || game?.title || "游玩截图"}
-                        masked={shouldMask}
-                        maxPortraitHeight={maxPortraitHeight}
-                        onImageLoaded={scheduleMeasure}
-                      />
-                      {entry.images.length > 1 && (
-                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
-                          <Layers className="h-3 w-3" />+{entry.images.length - 1} 图
-                        </span>
-                      )}
-                      {shouldMask && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleReveal(entry.id);
-                          }}
-                          className="absolute inset-0 flex items-center justify-center bg-black/40 text-white transition hover:bg-black/30 cursor-pointer"
-                        >
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-medium backdrop-blur-sm">
-                            <Eye className="h-3.5 w-3.5 text-amber-300" />
-                            {entry.spoiler || firstImg.spoiler
-                              ? "含剧透 · 点击展开"
-                              : "NSFW · 点击查看"}
-                          </span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {entry.title && (
-                  <h4 className="mb-1 text-sm font-semibold text-zinc-100">
-                    {entry.title}
-                  </h4>
-                )}
-
-                {entry.spoiler && !isRevealed && !firstImg ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleReveal(entry.id);
-                    }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 py-3 text-xs text-amber-300 hover:bg-amber-500/20 transition cursor-pointer"
-                  >
-                    <EyeOff className="h-3.5 w-3.5" />
-                    剧透内容已折叠 · 点击展开
-                  </button>
-                ) : (
-                  entry.content && (
-                    <p
-                      className={`whitespace-pre-line text-xs leading-relaxed text-zinc-300 line-clamp-4 ${
-                        entry.spoiler && !isRevealed ? "blur-sm select-none" : ""
-                      }`}
-                    >
-                      {entry.content}
-                    </p>
-                  )
-                )}
-
-                {entry.tags.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {entry.tags.slice(0, 5).map((t) => (
-                      <span
-                        key={t}
-                        className="rounded-full border border-zinc-800 bg-zinc-950/70 px-2 py-0.5 text-[10px] text-zinc-400"
-                      >
-                        #{t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </article>
-            );
-
-            return (
-              <div key={item.key} className="relative">
-                <div className="flex items-start gap-4 md:hidden">
-                  <div className="pt-6 pl-3">
-                    <div className="h-3 w-3 rounded-full bg-fuchsia-400 ring-4 ring-fuchsia-500/20" />
-                  </div>
-                  <div className="min-w-0 flex-1">{cardEl}</div>
-                </div>
-
-                <div className="hidden md:grid md:grid-cols-[1fr_92px_1fr] md:items-center">
-                  <div className={side === "left" ? "pr-2" : ""}>
-                    {side === "left" ? cardEl : null}
-                  </div>
-
-                  <div className="relative flex h-full items-center justify-center">
-                    <div
-                      ref={(el) => {
-                        if (el) dotRefs.current.set(item.key, el);
-                        else dotRefs.current.delete(item.key);
-                      }}
-                      className={`h-3 w-3 rounded-full transition-transform ${
-                        side === "left" ? "-translate-x-5" : "translate-x-5"
-                      }`}
-                    />
-                  </div>
-
-                  <div className={side === "right" ? "pl-2" : ""}>
-                    {side === "right" ? cardEl : null}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+            })}
+          </section>
+        );
+      })}
     </div>
   );
 }
 
 /**
- * 单个画卷分组：
- * - 曲线严格走在每行卡片上方的专属轨道通道内，每张卡片顶部居中伸出小锚点挂在轨道上，绝不穿过图片/文字；
- * - 奇数行左→右、行尾右侧半圆弧 U 型弯向下折返，偶数行真正从右→左排布，往复形成标准 S 型；
- * - 哪怕只有 1 张卡片，顶部也有统一轨道与发光节点，上下视觉逻辑完全一致；
- * - 支持一键折叠/展开分组以优化长期堆积后的渲染性能。
+ * 单条作品横向胶片轨
  */
-const WaveGroupSection = memo(function WaveGroupSection({
-  group,
-  groupBy,
-  gameMap,
-  waveCardSize,
+const GameTrackRow = memo(function GameTrackRow({
+  track,
+  cardWidth,
   collapsed,
   onToggleCollapse,
   nsfwBlur,
   revealedIds,
+  routeColors,
   onToggleReveal,
   onOpenEntry,
   onEditEntry,
   onDeleteEntry,
   onSelectGame,
+  onOpenGameRoutes,
 }: {
-  group: { key: string; title: string; game?: Game; entries: JournalEntry[] };
-  groupBy: JournalWaveGroupBy;
-  gameMap: Map<string, Game>;
-  waveCardSize: number;
+  track: JournalGameTrack;
+  cardWidth: number;
   collapsed: boolean;
   onToggleCollapse: () => void;
   nsfwBlur: boolean;
   revealedIds: Set<string>;
-  onToggleReveal: (entryId: string) => void;
+  routeColors: Record<string, string>;
+  onToggleReveal: (id: string) => void;
   onOpenEntry: (entry: JournalEntry, imageIndex?: number) => void;
   onEditEntry: (entry: JournalEntry) => void;
   onDeleteEntry: (entry: JournalEntry) => void;
   onSelectGame: (gameId: string) => void;
+  onOpenGameRoutes: (gameId: string) => void;
 }) {
-  const gradId = useId().replace(/:/g, "");
-  const routeColors = useRouteColors();
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const anchorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const [cols, setCols] = useState(4);
-  const [svgSize, setSvgSize] = useState({ width: 0, height: 0 });
-  const [trackPath, setTrackPath] = useState("");
-  const [trackDots, setTrackDots] = useState<{ x: number; y: number }[]>([]);
+  const railRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    startX: number;
+    startScrollLeft: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number; // px / ms（scrollLeft 方向）
+    moved: boolean;
+  }>({
+    active: false,
+    startX: 0,
+    startScrollLeft: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+    moved: false,
+  });
+  const inertiaRafRef = useRef<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
-  const totalImages = useMemo(
-    () => group.entries.reduce((sum, e) => sum + e.images.length, 0),
-    [group.entries]
-  );
+  const stopInertia = useCallback(() => {
+    if (inertiaRafRef.current !== null) {
+      window.cancelAnimationFrame(inertiaRafRef.current);
+      inertiaRafRef.current = null;
+    }
+  }, []);
 
-  // 根据容器可用宽度与用户设定的 waveCardSize 精确计算每行列数
-  const computeCols = useCallback(() => {
-    const el = wrapperRef.current;
+  const game = track.game;
+  const statusMeta = game ? STATUS_META[game.status] : null;
+  const coverSrc = game?.coverPath ? resolveImageSrc(game.coverPath) : "";
+  const coverNsfw = Boolean(nsfwBlur && game?.nsfw);
+
+  const updateScrollArrows = useCallback(() => {
+    const el = railRef.current;
     if (!el) return;
-    // wrapper 左右各留 28px 外弧走廊
-    const innerWidth = Math.max(220, el.clientWidth - 56);
-    const gap = 16;
-    const nextCols = Math.max(
-      1,
-      Math.floor((innerWidth + gap) / (waveCardSize + gap))
-    );
-    setCols((prev) => (prev === nextCols ? prev : nextCols));
-  }, [waveCardSize]);
+    setCanScrollLeft(el.scrollLeft > 8);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  }, []);
 
-  // 将组内条目切成按 S 型排布的行
-  const rows = useMemo(() => {
-    const out: JournalEntry[][] = [];
-    for (let i = 0; i < group.entries.length; i += cols) {
-      out.push(group.entries.slice(i, i + cols));
-    }
-    return out;
-  }, [group.entries, cols]);
-
-  // 测量每行所有卡片顶部轨道锚点，生成零穿图的标准 S 型轨道曲线
-  const measureSTrack = useCallback(() => {
+  useEffect(() => {
     if (collapsed) return;
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return;
-    const wRect = wrapper.getBoundingClientRect();
-    if (wRect.width <= 0 || wRect.height <= 0) return;
+    updateScrollArrows();
+    const el = railRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(updateScrollArrows);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [collapsed, cardWidth, track.entries.length, updateScrollArrows]);
 
-    const rowPoints: { x: number; y: number }[][] = [];
-    for (const rowEntries of rows) {
-      const pts: { x: number; y: number }[] = [];
-      for (const entry of rowEntries) {
-        const el = anchorRefs.current.get(entry.id);
-        if (!el) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) continue;
-        pts.push({
-          x: r.left - wRect.left + r.width / 2,
-          y: r.top - wRect.top + r.height / 2,
-        });
-      }
-      if (pts.length > 0) rowPoints.push(pts);
-    }
+  useEffect(() => {
+    const startInertia = (initialVelocity: number) => {
+      stopInertia();
+      const el = railRef.current;
+      if (!el || Math.abs(initialVelocity) < 0.08) return;
+      let v = Math.max(-3.6, Math.min(3.6, initialVelocity));
+      let prevTime = performance.now();
 
-    if (rowPoints.length === 0) {
-      setTrackPath("");
-      setTrackDots([]);
-      return;
-    }
-
-    const leftTrackX = 14;
-    const rightTrackX = Math.max(leftTrackX + 60, wRect.width - 14);
-    const allDots: { x: number; y: number }[] = [];
-    let d = "";
-
-    rowPoints.forEach((pts, rIdx) => {
-      // pts 已经按逻辑顺序（第 0 行左→右，第 1 行右→左，第 2 行左→右）
-      const isLTR = rIdx % 2 === 0;
-      const y = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
-      const firstPt = { x: pts[0].x, y };
-      const lastPt = { x: pts[pts.length - 1].x, y };
-
-      pts.forEach((p) => allDots.push({ x: p.x, y }));
-
-      if (rIdx === 0) {
-        // 第 1 行统一从左侧短引导线优雅切入，即使只有 1 张卡片也逻辑一致
-        const leadX = Math.max(leftTrackX, firstPt.x - 42);
-        d = `M ${leadX.toFixed(1)} ${y.toFixed(1)} L ${firstPt.x.toFixed(
-          1
-        )} ${y.toFixed(1)}`;
-      }
-
-      // 同行相邻节点之间用极其克制的柔和细波浪连接（完全在卡片上方轨道内）
-      for (let i = 1; i < pts.length; i += 1) {
-        const prev = { x: pts[i - 1].x, y };
-        const cur = { x: pts[i].x, y };
-        const dx = cur.x - prev.x;
-        const amp = (i % 2 === 1 ? -1 : 1) * 4.5;
-        d += ` C ${(prev.x + dx * 0.35).toFixed(1)} ${(y + amp).toFixed(
-          1
-        )}, ${(cur.x - dx * 0.35).toFixed(1)} ${(y - amp).toFixed(
-          1
-        )}, ${cur.x.toFixed(1)} ${y.toFixed(1)}`;
-      }
-
-      const hasNextRow = rIdx < rowPoints.length - 1;
-      if (hasNextRow) {
-        const nextRow = rowPoints[rIdx + 1];
-        const nextY = nextRow.reduce((acc, p) => acc + p.y, 0) / nextRow.length;
-        const nextFirstX = nextRow[0].x;
-        const turnOuterX = isLTR ? rightTrackX : leftTrackX;
-        const turnRadius = Math.min(28, Math.abs(nextY - y) * 0.38);
-        const turnInnerX = isLTR
-          ? Math.max(lastPt.x, nextFirstX, turnOuterX - turnRadius)
-          : Math.min(lastPt.x, nextFirstX, turnOuterX + turnRadius);
-
-        // 先平直延伸到外弧入口，再用标准半圆弧优雅 U 型折返到下一行轨道
-        d += ` L ${turnInnerX.toFixed(1)} ${y.toFixed(1)}`;
-        d += ` C ${turnOuterX.toFixed(1)} ${y.toFixed(
-          1
-        )}, ${turnOuterX.toFixed(1)} ${nextY.toFixed(
-          1
-        )}, ${turnInnerX.toFixed(1)} ${nextY.toFixed(1)}`;
-        d += ` L ${nextFirstX.toFixed(1)} ${nextY.toFixed(1)}`;
-      } else {
-        // 末行尾端留一小段收尾短轨，视觉平衡对称
-        const tailX = isLTR
-          ? Math.min(rightTrackX, lastPt.x + 42)
-          : Math.max(leftTrackX, lastPt.x - 42);
-        d += ` L ${tailX.toFixed(1)} ${y.toFixed(1)}`;
-      }
-    });
-
-    setSvgSize({ width: wRect.width, height: wRect.height });
-    setTrackPath(d);
-    setTrackDots(allDots);
-  }, [collapsed, rows]);
-
-  const measureRafRef = useRef<number | null>(null);
-  const scheduleMeasure = useCallback(() => {
-    if (measureRafRef.current !== null) return;
-    measureRafRef.current = window.requestAnimationFrame(() => {
-      measureRafRef.current = null;
-      measureSTrack();
-    });
-  }, [measureSTrack]);
-
-  useLayoutEffect(() => {
-    if (collapsed) return;
-    computeCols();
-    scheduleMeasure();
-    const wrapper = wrapperRef.current;
-    if (!wrapper || typeof ResizeObserver === "undefined") {
-      return () => {
-        if (measureRafRef.current !== null) {
-          window.cancelAnimationFrame(measureRafRef.current);
-          measureRafRef.current = null;
+      const step = (now: number) => {
+        const dt = Math.min(32, Math.max(1, now - prevTime));
+        prevTime = now;
+        const target = railRef.current;
+        if (!target) {
+          inertiaRafRef.current = null;
+          return;
         }
+        const before = target.scrollLeft;
+        target.scrollLeft = before + v * dt;
+        // 帧率无关阻尼（60Hz/144Hz/240Hz 手感一致）
+        v *= Math.pow(0.92, dt / 16.67);
+        const hitEdge = Math.abs(target.scrollLeft - before) < 0.1;
+        if (Math.abs(v) < 0.02 || hitEdge) {
+          inertiaRafRef.current = null;
+          return;
+        }
+        inertiaRafRef.current = window.requestAnimationFrame(step);
       };
-    }
-    const ro = new ResizeObserver(() => {
-      computeCols();
-      scheduleMeasure();
-    });
-    ro.observe(wrapper);
-    return () => {
-      if (measureRafRef.current !== null) {
-        window.cancelAnimationFrame(measureRafRef.current);
-        measureRafRef.current = null;
-      }
-      ro.disconnect();
+      inertiaRafRef.current = window.requestAnimationFrame(step);
     };
-  }, [collapsed, computeCols, scheduleMeasure, waveCardSize]);
 
-  const maxPortraitHeight = Math.round(waveCardSize * 1.4);
-  const estimatedHeight = collapsed
-    ? 72
-    : Math.max(240, rows.length * Math.round(waveCardSize * 1.15) + 96);
+    const endDrag = () => {
+      const st = dragStateRef.current;
+      if (!st.active) return;
+      st.active = false;
+      setDragging(false);
+      // 若松手前鼠标已静止超过 70ms，不触发惯性
+      const stale = performance.now() - st.lastTime > 70;
+      const releaseVelocity = stale ? 0 : st.velocity;
+      st.velocity = 0;
+      if (st.moved && Math.abs(releaseVelocity) >= 0.08) {
+        startInertia(releaseVelocity);
+      }
+      // 稍后复位 moved，确保紧随其后的 click 回调能识别刚才是否发生了拖拽
+      window.setTimeout(() => {
+        dragStateRef.current.moved = false;
+      }, 0);
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      const st = dragStateRef.current;
+      const el = railRef.current;
+      if (!st.active || !el) return;
+      if ((e.buttons & 1) === 0) {
+        endDrag();
+        return;
+      }
+      const now = performance.now();
+      const dxTotal = e.clientX - st.startX;
+      if (Math.abs(dxTotal) > 5) st.moved = true;
+      const dt = Math.max(1, now - st.lastTime);
+      const instantV = -(e.clientX - st.lastX) / dt;
+      // 指数平滑采样速度，消除偶发跳帧抖动
+      st.velocity = st.velocity * 0.45 + instantV * 0.55;
+      st.lastX = e.clientX;
+      st.lastTime = now;
+      el.scrollLeft = st.startScrollLeft - dxTotal;
+    };
+    const cancelDrag = () => {
+      stopInertia();
+      const st = dragStateRef.current;
+      st.velocity = 0;
+      st.moved = false;
+      if (!st.active) return;
+      st.active = false;
+      setDragging(false);
+    };
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", endDrag);
+    window.addEventListener("blur", cancelDrag);
+    return () => {
+      stopInertia();
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", endDrag);
+      window.removeEventListener("blur", cancelDrag);
+    };
+  }, [stopInertia]);
+
+  const handleRailMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    const el = railRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 4) return;
+    stopInertia();
+    const now = performance.now();
+    dragStateRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+      lastX: e.clientX,
+      lastTime: now,
+      velocity: 0,
+      moved: false,
+    };
+    setDragging(true);
+  };
+
+  const scrollRailBy = (direction: -1 | 1) => {
+    stopInertia();
+    const el = railRef.current;
+    if (!el) return;
+    const step = Math.max(cardWidth * 1.4, el.clientWidth * 0.72);
+    el.scrollBy({ left: direction * step, behavior: "smooth" });
+  };
 
   return (
-    <section
-      className="rounded-2xl border border-zinc-800/55 bg-zinc-900/25 p-4"
-      style={{
-        contentVisibility: "auto",
-        containIntrinsicSize: `auto ${estimatedHeight}px`,
-      }}
-    >
-      {/* 组头（支持点击折叠/展开） */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2.5">
+    <section className="rounded-2xl border border-zinc-800/85 bg-zinc-900/55 p-4 journal-card-shadow">
+      <div className="flex flex-col gap-4 md:flex-row md:items-stretch">
+        {/* 左侧作品封面锚点卡 */}
+        <div className="flex shrink-0 flex-row gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/65 p-3 md:w-48 md:flex-col">
           <button
             type="button"
-            onClick={onToggleCollapse}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition cursor-pointer"
-            title={collapsed ? "展开该组画卷" : "折叠该组画卷"}
+            onClick={() => onSelectGame(track.gameId)}
+            className="group/cover relative h-24 w-18 shrink-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 md:h-44 md:w-full cursor-pointer"
+            title="打开作品详情页"
           >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform duration-200 ${
-                collapsed ? "-rotate-90" : ""
-              }`}
-            />
+            {coverSrc ? (
+              <img
+                src={coverSrc}
+                alt={game?.title ?? ""}
+                loading="lazy"
+                className={`h-full w-full object-cover transition duration-300 group-hover/cover:scale-105 ${
+                  coverNsfw ? "blur-lg scale-110" : ""
+                }`}
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                <Gamepad2 className="h-8 w-8" />
+              </div>
+            )}
+            {statusMeta && game?.status !== "none" && (
+              <span
+                className={`absolute top-2 left-2 rounded-full border px-2 py-0.5 text-[10px] font-medium backdrop-blur-md ${statusMeta.badgeClass}`}
+              >
+                {statusMeta.label}
+              </span>
+            )}
           </button>
 
-          {groupBy === "game" && group.game ? (
-            <button
-              type="button"
-              onClick={() => onSelectGame(group.game!.id)}
-              className="group flex items-center gap-2.5 text-left cursor-pointer"
-            >
-              <div className="h-8 w-6 overflow-hidden rounded-md border border-zinc-800 bg-zinc-900">
-                {group.game.coverPath ? (
-                  <img
-                    src={resolveImageSrc(group.game.coverPath)}
-                    alt=""
-                    className={`h-full w-full object-cover ${
-                      nsfwBlur && group.game.nsfw ? "blur-sm" : ""
-                    }`}
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-zinc-600">
-                    <Gamepad2 className="h-3.5 w-3.5" />
-                  </div>
-                )}
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+            <div>
+              <button
+                type="button"
+                onClick={() => onSelectGame(track.gameId)}
+                className="line-clamp-2 text-left text-sm font-semibold text-zinc-100 hover:text-fuchsia-300 transition cursor-pointer"
+              >
+                {game?.title ?? "未知作品"}
+              </button>
+              <div className="mt-1 text-[11px] text-zinc-500">
+                {track.entryCount} 条回忆
+                {track.imageCount > 0 ? ` · ${track.imageCount} 图` : ""}
               </div>
-              <h3 className="text-sm font-semibold text-zinc-100 group-hover:text-fuchsia-300 transition">
-                {group.title}
-              </h3>
-            </button>
-          ) : (
+              {game && game.playTimeSeconds > 0 && (
+                <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                  <Clock className="h-3 w-3 text-fuchsia-400" />
+                  {formatPlayTime(game.playTimeSeconds)}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {track.routeCount >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenGameRoutes(track.gameId)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/12 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20 transition cursor-pointer"
+                  title="展开该作多条路线平行泳道"
+                >
+                  <GitBranch className="h-3 w-3" />
+                  路线轨 ({track.routeCount})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+              >
+                {collapsed ? (
+                  <>
+                    <ChevronRight className="h-3 w-3" />
+                    展开
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3 w-3" />
+                    收起
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 右侧横向发光胶片轨 */}
+        {collapsed ? (
+          <div className="flex flex-1 items-center justify-between rounded-xl border border-dashed border-zinc-800/80 px-4 py-3 text-xs text-zinc-500">
+            <span>
+              已折叠 {track.entryCount} 条记忆（最近记录：
+              {formatDateTime(track.latestAt)}）
+            </span>
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="flex items-center gap-2 text-left cursor-pointer"
+              className="text-fuchsia-400 hover:text-fuchsia-300 cursor-pointer"
             >
-              <span className="h-2.5 w-2.5 rounded-full bg-fuchsia-400" />
-              <h3 className="text-sm font-semibold text-zinc-100">
-                {group.title}
-              </h3>
+              点击展开
             </button>
-          )}
-        </div>
-
-        <span className="text-xs text-zinc-500">
-          {group.entries.length} 条记录
-          {totalImages > 0 ? ` · ${totalImages} 张截图` : ""}
-        </span>
-      </div>
-
-      {/* 组内标准 S 型顶部轨道 + 卡片行 */}
-      {!collapsed && (
-        <div ref={wrapperRef} className="relative mt-3 px-7 pt-1 pb-3">
-          {trackPath && svgSize.width > 0 && (
-            <svg
-              width={svgSize.width}
-              height={svgSize.height}
-              className="pointer-events-none absolute inset-0 z-0 overflow-visible"
-            >
-              <defs>
-                <linearGradient
-                  id={`strack-grad-${gradId}`}
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="100%"
-                >
-                  <stop
-                    offset="0%"
-                    style={{
-                      stopColor: "var(--color-fuchsia-400)",
-                      stopOpacity: 0.92,
-                    }}
-                  />
-                  <stop
-                    offset="50%"
-                    style={{
-                      stopColor: "var(--color-indigo-500)",
-                      stopOpacity: 0.92,
-                    }}
-                  />
-                  <stop
-                    offset="100%"
-                    style={{
-                      stopColor: "var(--color-fuchsia-400)",
-                      stopOpacity: 0.92,
-                    }}
-                  />
-                </linearGradient>
-              </defs>
-
-              <path
-                d={trackPath}
-                fill="none"
-                stroke={`url(#strack-grad-${gradId})`}
-                strokeWidth={7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={0.14}
-              />
-              <path
-                d={trackPath}
-                fill="none"
-                stroke={`url(#strack-grad-${gradId})`}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={0.78}
-              />
-
-              {trackDots.map((pt, idx) => (
-                <g key={idx}>
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={6}
-                    style={{ fill: "var(--color-fuchsia-500)" }}
-                    opacity={0.18}
-                  />
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={3.5}
-                    style={{
-                      fill: "var(--color-fuchsia-400)",
-                      stroke: "var(--color-zinc-950)",
-                    }}
-                    strokeWidth={1.5}
-                  />
-                </g>
-              ))}
-            </svg>
-          )}
-
-          <div className="relative z-10 space-y-6">
-            {rows.map((rowEntries, rIdx) => {
-              const isLTR = rIdx % 2 === 0;
-              // 偶数行从右往左排布，确保第 2 行第 1 张卡片就在第 1 行末张正下方，构成真正 S 型
-              return (
-                <div
-                  key={`${group.key}-row-${rIdx}`}
-                  className="grid items-start gap-4"
-                  style={{
-                    gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-                    direction: isLTR ? "ltr" : "rtl",
-                  }}
-                >
-                  {rowEntries.map((entry) => {
-                    const game = gameMap.get(entry.gameId);
-                    const firstImg = entry.images[0];
-                    const isRevealed = revealedIds.has(entry.id);
-                    const hasSpoiler =
-                      entry.spoiler ||
-                      Boolean(firstImg?.spoiler) ||
-                      Boolean(nsfwBlur && game?.nsfw);
-                    const shouldMask = hasSpoiler && !isRevealed;
-                    const typeMeta =
-                      JOURNAL_TYPE_META[entry.entryType] ??
-                      JOURNAL_TYPE_META.note;
-
-                    return (
-                      <div
-                        key={entry.id}
-                        style={{ direction: "ltr" }}
-                        className="flex flex-col items-stretch"
-                      >
-                        {/* 卡片上方专属轨道挂点 + 短挂针（线在上方走，绝不穿图） */}
-                        <div className="flex flex-col items-center">
-                          <div
-                            ref={(el) => {
-                              if (el) anchorRefs.current.set(entry.id, el);
-                              else anchorRefs.current.delete(entry.id);
-                            }}
-                            className="h-3 w-3"
-                          />
-                          <div className="h-3.5 w-px bg-gradient-to-b from-fuchsia-400/70 to-zinc-700/60" />
-                        </div>
-
-                        {firstImg ? (
-                          <article
-                            onClick={() => onOpenEntry(entry, 0)}
-                            className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-800/90 bg-zinc-900/92 journal-card-shadow transition hover:-translate-y-0.5 hover:border-fuchsia-500/45 cursor-pointer"
-                          >
-                            <div className="relative overflow-hidden bg-zinc-950">
-                              <AdaptiveJournalImage
-                                originalPath={firstImg.imagePath}
-                                thumbPath={firstImg.thumbPath}
-                                alt={entry.title || game?.title || "截图"}
-                                masked={shouldMask}
-                                maxPortraitHeight={maxPortraitHeight}
-                                onImageLoaded={scheduleMeasure}
-                              />
-
-                              {entry.images.length > 1 && (
-                                <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
-                                  <Layers className="h-3 w-3" />+
-                                  {entry.images.length - 1}
-                                </span>
-                              )}
-
-                              <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onEditEntry(entry);
-                                  }}
-                                  className="rounded-lg bg-black/60 p-1.5 text-white/85 backdrop-blur-sm hover:bg-black/85 hover:text-white cursor-pointer"
-                                  title="编辑"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onDeleteEntry(entry);
-                                  }}
-                                  className="rounded-lg bg-black/60 p-1.5 text-white/85 backdrop-blur-sm hover:bg-rose-600 hover:text-white cursor-pointer"
-                                  title="删除"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-
-                              {shouldMask && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onToggleReveal(entry.id);
-                                  }}
-                                  className="absolute inset-0 flex items-center justify-center bg-black/45 text-white transition hover:bg-black/35 cursor-pointer"
-                                >
-                                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-medium backdrop-blur-sm">
-                                    <Eye className="h-3.5 w-3.5 text-amber-300" />
-                                    {entry.spoiler || firstImg.spoiler
-                                      ? "含剧透 · 点击展开"
-                                      : "NSFW · 点击查看"}
-                                  </span>
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="space-y-1 border-t border-zinc-800/80 bg-zinc-900/95 px-3 py-2.5">
-                              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                                <span className="truncate font-medium text-fuchsia-300">
-                                  {groupBy === "month"
-                                    ? game?.title ?? "未知作品"
-                                    : formatDateTime(entry.createdAt)}
-                                </span>
-                                {entry.route ? (
-                                  <span
-                                    className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] ${
-                                      resolveRouteColorPreset(
-                                        routeColors,
-                                        entry.gameId,
-                                        entry.route
-                                      ).badgeClass
-                                    }`}
-                                  >
-                                    <GitBranch className="h-2.5 w-2.5" />
-                                    {entry.route}
-                                  </span>
-                                ) : (
-                                  <span className="shrink-0 text-[10px] text-zinc-500">
-                                    {groupBy === "month"
-                                      ? formatDateTime(entry.createdAt)
-                                      : typeMeta.label}
-                                  </span>
-                                )}
-                              </div>
-                              {(entry.title || entry.content) && !shouldMask && (
-                                <p className="truncate text-xs text-zinc-200">
-                                  {entry.title || entry.content}
-                                </p>
-                              )}
-                            </div>
-                          </article>
-                        ) : (
-                          <article
-                            onClick={() => onOpenEntry(entry, 0)}
-                            className={`group flex flex-col justify-between rounded-2xl border p-3.5 journal-card-shadow transition hover:-translate-y-0.5 cursor-pointer ${
-                              entry.entryType === "milestone"
-                                ? "border-emerald-500/35 bg-gradient-to-br from-emerald-500/10 to-zinc-900/95"
-                                : "border-zinc-800/90 bg-zinc-900/90 hover:border-fuchsia-500/40"
-                            }`}
-                          >
-                            <div>
-                              <div className="mb-2 flex items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-1">
-                                  <span
-                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${typeMeta.badgeClass}`}
-                                  >
-                                    {entry.entryType === "milestone" && (
-                                      <Award className="h-2.5 w-2.5" />
-                                    )}
-                                    {typeMeta.label}
-                                  </span>
-                                  {entry.route && (
-                                    <span
-                                      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] ${
-                                        resolveRouteColorPreset(
-                                          routeColors,
-                                          entry.gameId,
-                                          entry.route
-                                        ).badgeClass
-                                      }`}
-                                    >
-                                      <GitBranch className="h-2.5 w-2.5" />
-                                      {entry.route}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onEditEntry(entry);
-                                    }}
-                                    className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
-                                  >
-                                    <Pencil className="h-3 w-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onDeleteEntry(entry);
-                                    }}
-                                    className="rounded p-1 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
-                                  >
-                                    <Trash2 className="h-3 w-3" />
-                                  </button>
-                                </div>
-                              </div>
-
-                              {entry.title && (
-                                <h4 className="mb-1 truncate text-xs font-semibold text-zinc-100">
-                                  {entry.title}
-                                </h4>
-                              )}
-
-                              {shouldMask ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onToggleReveal(entry.id);
-                                  }}
-                                  className="mt-2 inline-flex items-center gap-1 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 cursor-pointer"
-                                >
-                                  <EyeOff className="h-3 w-3" />
-                                  剧透折叠 · 点击展开
-                                </button>
-                              ) : (
-                                <p className="line-clamp-4 whitespace-pre-line text-xs leading-relaxed text-zinc-300">
-                                  {entry.content}
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-zinc-500">
-                              <span className="truncate">
-                                {groupBy === "month"
-                                  ? game?.title ?? ""
-                                  : formatDateTime(entry.createdAt)}
-                              </span>
-                              {entry.sessionDurationSeconds > 0 && (
-                                <span className="shrink-0 text-indigo-400">
-                                  {formatPlayTime(entry.sessionDurationSeconds)}
-                                </span>
-                              )}
-                            </div>
-                          </article>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="group/rail relative flex-1 min-w-0">
+            {canScrollLeft && (
+              <button
+                type="button"
+                onClick={() => scrollRailBy(-1)}
+                className="absolute top-1/2 left-1.5 z-20 -translate-y-1/2 rounded-full border border-zinc-700/80 bg-zinc-950/85 p-2 text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-fuchsia-500/50 hover:text-fuchsia-300 cursor-pointer"
+                title="向左滚动"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            )}
+            {canScrollRight && (
+              <button
+                type="button"
+                onClick={() => scrollRailBy(1)}
+                className="absolute top-1/2 right-1.5 z-20 -translate-y-1/2 rounded-full border border-zinc-700/80 bg-zinc-950/85 p-2 text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-fuchsia-500/50 hover:text-fuchsia-300 cursor-pointer"
+                title="向右滚动"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            )}
+            <div
+              ref={railRef}
+              onMouseDown={handleRailMouseDown}
+              onDragStart={(e) => e.preventDefault()}
+              onScroll={updateScrollArrows}
+              className={`overflow-x-auto pb-2 select-none ${
+                dragging
+                  ? "cursor-grabbing"
+                  : canScrollLeft || canScrollRight
+                    ? "cursor-grab"
+                    : ""
+              }`}
+            >
+              <div className="relative inline-flex min-w-full items-stretch gap-3.5 pt-6 pr-2">
+              {/* 顶部横向发光轨道 */}
+              <div
+                className="pointer-events-none absolute top-3 left-3 right-3 h-1 rounded-full opacity-75"
+                style={{ background: track.gradientCss }}
+              />
+
+              {track.entries.map((entry) => {
+                const hasRoute = entry.route.trim().length > 0;
+                const routePreset = hasRoute
+                  ? resolveRouteColorPreset(
+                      routeColors,
+                      entry.gameId,
+                      entry.route
+                    )
+                  : null;
+                const isMilestone = entry.entryType === "milestone";
+                const revealed = revealedIds.has(entry.id);
+                const isEntrySpoilerBlurred = Boolean(
+                  entry.spoiler && !revealed
+                );
+                const isNsfwBlurred = Boolean(
+                  nsfwBlur && game?.nsfw && !revealed
+                );
+                const anyMasked = isEntrySpoilerBlurred || isNsfwBlurred;
+                const leadImage = entry.images[0];
+
+                return (
+                  <div
+                    key={entry.id}
+                    style={{ width: `${cardWidth}px` }}
+                    className="relative flex shrink-0 flex-col"
+                  >
+                    {/* 轨道节点 + 日期/路线标记 */}
+                    <div className="mb-2.5 flex items-center gap-2 pl-1">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full ring-4 ring-zinc-900"
+                        style={{
+                          backgroundColor: isMilestone
+                            ? "#34d399"
+                            : routePreset
+                              ? routePreset.dotColor
+                              : "var(--color-fuchsia-400)",
+                        }}
+                      />
+                      <span className="truncate text-[11px] text-zinc-400">
+                        {formatShortDate(entry.createdAt)}
+                      </span>
+                      {routePreset && (
+                        <span
+                          className={`truncate rounded-full border px-1.5 py-0.2 text-[10px] font-medium ${routePreset.badgeClass}`}
+                        >
+                          {entry.route}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* 轨道卡片主体 */}
+                    <article
+                      onClick={() => {
+                        if (dragStateRef.current.moved) return;
+                        const shouldReveal =
+                          isEntrySpoilerBlurred ||
+                          Boolean(leadImage && isNsfwBlurred);
+                        if (shouldReveal) onToggleReveal(entry.id);
+                        else onOpenEntry(entry, 0);
+                      }}
+                      className={`group relative flex flex-1 flex-col overflow-hidden rounded-xl border transition duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                        isMilestone
+                          ? "border-emerald-500/40 bg-emerald-500/10"
+                          : "border-zinc-800/90 bg-zinc-950/75 hover:border-fuchsia-500/45"
+                      }`}
+                    >
+                      {leadImage ? (
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-900">
+                          <JournalThumbImage
+                            image={leadImage}
+                            blurred={
+                              anyMasked || (leadImage.spoiler && !revealed)
+                            }
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                          {entry.images.length > 1 && (
+                            <span className="absolute right-2 bottom-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                              {entry.images.length} 图
+                            </span>
+                          )}
+                          {anyMasked && (
+                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] text-white">
+                                <EyeOff className="h-3 w-3 text-amber-300" />
+                                点击查看
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
+
+                      {/* 右上角悬停操作 */}
+                      <div
+                        className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 transition group-hover:opacity-100"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onEditEntry(entry)}
+                          className="rounded-md bg-zinc-900/90 p-1 text-zinc-300 hover:text-fuchsia-300 transition cursor-pointer"
+                          title="编辑"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteEntry(entry)}
+                          className="rounded-md bg-zinc-900/90 p-1 text-zinc-300 hover:text-rose-400 transition cursor-pointer"
+                          title="删除"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
+                        <div className="space-y-1">
+                          {isMilestone && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                              <Award className="h-3 w-3" />
+                              里程碑
+                            </span>
+                          )}
+                          {entry.title && (
+                            <h4 className="line-clamp-1 text-xs font-semibold text-zinc-100">
+                              {entry.title}
+                            </h4>
+                          )}
+                          {entry.content ? (
+                            <p
+                              className={`text-xs leading-relaxed text-zinc-400 ${
+                                leadImage ? "line-clamp-2" : "line-clamp-5"
+                              } ${
+                                isEntrySpoilerBlurred
+                                  ? "blur-sm select-none"
+                                  : ""
+                              }`}
+                            >
+                              {entry.content}
+                            </p>
+                          ) : !leadImage && !entry.title ? (
+                            <p className="text-xs text-zinc-500">（空白记录）</p>
+                          ) : null}
+                        </div>
+                      </div>
+                    </article>
+                  </div>
+                );
+              })}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 });
 
-function WaveCollageView({
+/**
+ * 视图 2：作品胶片轨视图（按作品横向展开，不依赖分线；有路线可直接点开平行路线轨）
+ */
+function GameTracksView({
   entries,
+  totalFilteredCount,
   gameMap,
-  groupBy,
-  onChangeGroupBy,
-  waveCardSize,
-  onChangeWaveCardSize,
+  trackCardWidth,
+  onChangeTrackCardWidth,
   canShowRoutes,
   showRoutes,
   onToggleShowRoutes,
@@ -1414,95 +1457,50 @@ function WaveCollageView({
   onEditEntry,
   onDeleteEntry,
   onSelectGame,
+  onOpenGameRoutes,
 }: {
   entries: JournalEntry[];
+  totalFilteredCount: number;
   gameMap: Map<string, Game>;
-  groupBy: JournalWaveGroupBy;
-  onChangeGroupBy: (group: JournalWaveGroupBy) => void;
-  waveCardSize: number;
-  onChangeWaveCardSize: (next: number) => void;
+  trackCardWidth: number;
+  onChangeTrackCardWidth: (next: number) => void;
   canShowRoutes: boolean;
   showRoutes: boolean;
   onToggleShowRoutes: () => void;
   nsfwBlur: boolean;
   revealedIds: Set<string>;
-  onToggleReveal: (entryId: string) => void;
+  onToggleReveal: (id: string) => void;
   onOpenEntry: (entry: JournalEntry, imageIndex?: number) => void;
   onEditEntry: (entry: JournalEntry) => void;
   onDeleteEntry: (entry: JournalEntry) => void;
   onSelectGame: (gameId: string) => void;
+  onOpenGameRoutes: (gameId: string) => void;
 }) {
-  const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
-  const deferredWaveCardSize = useDeferredValue(waveCardSize);
+  const routeColors = useRouteColors();
+  const [collapsedGames, setCollapsedGames] = useState<Set<string>>(new Set());
+  const deferredWidth = useDeferredValue(trackCardWidth);
 
-  const groups = useMemo(() => {
-    const map = new Map<
-      string,
-      { key: string; title: string; game?: Game; entries: JournalEntry[] }
-    >();
-    for (const entry of entries) {
-      if (groupBy === "game") {
-        const g = gameMap.get(entry.gameId);
-        const key = entry.gameId;
-        if (!map.has(key)) {
-          map.set(key, {
-            key,
-            title: g?.title ?? "已移除的作品",
-            game: g,
-            entries: [],
-          });
-        }
-        map.get(key)!.entries.push(entry);
-      } else {
-        const mKey = formatMonthKey(entry.createdAt);
-        if (!map.has(mKey)) {
-          map.set(mKey, {
-            key: mKey,
-            title: formatMonthLabel(mKey),
-            entries: [],
-          });
-        }
-        map.get(mKey)!.entries.push(entry);
-      }
-    }
-    return Array.from(map.values());
-  }, [entries, gameMap, groupBy]);
+  const tracks = useMemo(
+    () => groupJournalByGameTrack(entries, gameMap, routeColors),
+    [entries, gameMap, routeColors]
+  );
 
-  const allCollapsed =
-    groups.length > 0 && groups.every((g) => collapsedKeys.has(g.key));
-
-  function toggleGroup(key: string) {
-    setCollapsedKeys((prev) => {
+  const toggleCollapse = useCallback((gameId: string) => {
+    setCollapsedGames((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (next.has(gameId)) next.delete(gameId);
+      else next.add(gameId);
       return next;
     });
-  }
+  }, []);
 
   return (
-    <div className="mx-auto max-w-7xl pb-4">
-      {/* 画卷视图内嵌控制栏（分组方式 + 全部折叠 + 单作平行路线轨 + 专属卡片尺寸滑条） */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs text-zinc-500">共 {groups.length} 组画卷</span>
-          {groups.length > 1 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (allCollapsed) {
-                  setCollapsedKeys(new Set());
-                } else {
-                  setCollapsedKeys(new Set(groups.map((g) => g.key)));
-                }
-              }}
-              className="rounded-lg border border-zinc-800 bg-zinc-900/75 px-2.5 py-1 text-[11px] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 transition cursor-pointer"
-            >
-              {allCollapsed ? "全部展开" : "全部折叠"}
-            </button>
-          )}
-        </div>
-
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
+        <span className="text-xs text-zinc-500">
+          作品胶片轨 · {tracks.length} 部作品 · 显示 {entries.length} /{" "}
+          {totalFilteredCount} 条记忆（左键按住拖拽或点两侧箭头可横滑）
+        </span>
         <div className="flex flex-wrap items-center gap-2.5">
           {canShowRoutes && (
             <button
@@ -1518,64 +1516,35 @@ function WaveCollageView({
               平行路线轨
             </button>
           )}
-
-          <div className="inline-flex items-center gap-2">
-            <span className="text-xs text-zinc-500">分组方式</span>
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/90 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => onChangeGroupBy("month")}
-                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                  groupBy === "month"
-                    ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                按月份
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeGroupBy("game")}
-                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                  groupBy === "game"
-                    ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                按作品
-              </button>
-            </div>
-          </div>
-
           <ScaleSliderControl
-            value={waveCardSize}
-            min={WAVE_MIN}
-            max={WAVE_MAX}
-            step={20}
-            defaultValue={WAVE_DEFAULT}
-            label={`${waveCardSize}px`}
-            onChange={onChangeWaveCardSize}
+            value={trackCardWidth}
+            min={TRACK_MIN}
+            max={TRACK_MAX}
+            step={16}
+            defaultValue={TRACK_DEFAULT}
+            label={`${trackCardWidth}px`}
+            onChange={onChangeTrackCardWidth}
           />
         </div>
       </div>
 
-      <div className="space-y-5">
-        {groups.map((grp) => (
-          <WaveGroupSection
-            key={grp.key}
-            group={grp}
-            groupBy={groupBy}
-            gameMap={gameMap}
-            waveCardSize={deferredWaveCardSize}
-            collapsed={collapsedKeys.has(grp.key)}
-            onToggleCollapse={() => toggleGroup(grp.key)}
+      <div className="space-y-4">
+        {tracks.map((track) => (
+          <GameTrackRow
+            key={track.gameId}
+            track={track}
+            cardWidth={deferredWidth}
+            collapsed={collapsedGames.has(track.gameId)}
+            onToggleCollapse={() => toggleCollapse(track.gameId)}
             nsfwBlur={nsfwBlur}
             revealedIds={revealedIds}
+            routeColors={routeColors}
             onToggleReveal={onToggleReveal}
             onOpenEntry={onOpenEntry}
             onEditEntry={onEditEntry}
             onDeleteEntry={onDeleteEntry}
             onSelectGame={onSelectGame}
+            onOpenGameRoutes={onOpenGameRoutes}
           />
         ))}
       </div>
@@ -1598,18 +1567,26 @@ export function JournalView({
   onSelectGame,
 }: JournalViewProps) {
   const [viewMode, setViewMode] = useState<JournalViewMode>(loadViewMode);
-  const [waveGroupBy, setWaveGroupBy] =
-    useState<JournalWaveGroupBy>(loadWaveGroupBy);
-  const [ribbonScale, setRibbonScale] = useState<number>(() =>
-    loadNumberPref(RIBBON_SCALE_KEY, RIBBON_MIN, RIBBON_MAX, RIBBON_DEFAULT)
+  const [galleryScale, setGalleryScale] = useState<number>(() =>
+    loadNumberPref(
+      GALLERY_SCALE_KEY,
+      GALLERY_MIN,
+      GALLERY_MAX,
+      GALLERY_DEFAULT
+    )
   );
-  const [waveCardSize, setWaveCardSize] = useState<number>(() =>
-    loadNumberPref(WAVE_SIZE_KEY, WAVE_MIN, WAVE_MAX, WAVE_DEFAULT)
+  const [trackCardWidth, setTrackCardWidth] = useState<number>(() =>
+    loadNumberPref(
+      TRACK_CARD_WIDTH_KEY,
+      TRACK_MIN,
+      TRACK_MAX,
+      TRACK_DEFAULT
+    )
   );
   const [zoomToast, setZoomToast] = useState<string | null>(null);
   const zoomTimerRef = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const [loadMoreEl, setLoadMoreEl] = useState<HTMLDivElement | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [gameFilter, setGameFilter] = useState<string>(
@@ -1640,21 +1617,21 @@ export function JournalView({
     zoomTimerRef.current = window.setTimeout(() => setZoomToast(null), 1100);
   }
 
-  function handleChangeRibbonScale(next: number) {
-    const clamped = Math.min(RIBBON_MAX, Math.max(RIBBON_MIN, next));
-    setRibbonScale(clamped);
+  function handleChangeGalleryScale(next: number) {
+    const clamped = Math.min(GALLERY_MAX, Math.max(GALLERY_MIN, next));
+    setGalleryScale(clamped);
     try {
-      localStorage.setItem(RIBBON_SCALE_KEY, String(clamped));
+      localStorage.setItem(GALLERY_SCALE_KEY, String(clamped));
     } catch {
       // ignore
     }
   }
 
-  function handleChangeWaveCardSize(next: number) {
-    const clamped = Math.min(WAVE_MAX, Math.max(WAVE_MIN, next));
-    setWaveCardSize(clamped);
+  function handleChangeTrackCardWidth(next: number) {
+    const clamped = Math.min(TRACK_MAX, Math.max(TRACK_MIN, next));
+    setTrackCardWidth(clamped);
     try {
-      localStorage.setItem(WAVE_SIZE_KEY, String(clamped));
+      localStorage.setItem(TRACK_CARD_WIDTH_KEY, String(clamped));
     } catch {
       // ignore
     }
@@ -1667,28 +1644,31 @@ export function JournalView({
     const handleWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      if (viewMode === "ribbon") {
+      if (viewMode === "gallery") {
         const delta = e.deltaY < 0 ? 5 : -5;
-        setRibbonScale((prev) => {
-          const next = Math.min(RIBBON_MAX, Math.max(RIBBON_MIN, prev + delta));
+        setGalleryScale((prev) => {
+          const next = Math.min(
+            GALLERY_MAX,
+            Math.max(GALLERY_MIN, prev + delta)
+          );
           try {
-            localStorage.setItem(RIBBON_SCALE_KEY, String(next));
+            localStorage.setItem(GALLERY_SCALE_KEY, String(next));
           } catch {
             // ignore
           }
-          showZoomHint(`时光画廊尺寸：${next}%`);
+          showZoomHint(`手账画廊尺寸：${next}%`);
           return next;
         });
       } else {
-        const delta = e.deltaY < 0 ? 20 : -20;
-        setWaveCardSize((prev) => {
-          const next = Math.min(WAVE_MAX, Math.max(WAVE_MIN, prev + delta));
+        const delta = e.deltaY < 0 ? 16 : -16;
+        setTrackCardWidth((prev) => {
+          const next = Math.min(TRACK_MAX, Math.max(TRACK_MIN, prev + delta));
           try {
-            localStorage.setItem(WAVE_SIZE_KEY, String(next));
+            localStorage.setItem(TRACK_CARD_WIDTH_KEY, String(next));
           } catch {
             // ignore
           }
-          showZoomHint(`画卷卡片尺寸：${next}px`);
+          showZoomHint(`胶片卡片宽度：${next}px`);
           return next;
         });
       }
@@ -1706,15 +1686,6 @@ export function JournalView({
     setShowRouteSwimlanes(false);
     try {
       localStorage.setItem(VIEW_MODE_KEY, mode);
-    } catch {
-      // ignore
-    }
-  }
-
-  function handleChangeWaveGroupBy(group: JournalWaveGroupBy) {
-    setWaveGroupBy(group);
-    try {
-      localStorage.setItem(GROUP_BY_KEY, group);
     } catch {
       // ignore
     }
@@ -1769,145 +1740,169 @@ export function JournalView({
 
   const hasMore = visibleCount < filteredEntries.length;
 
-  // 滚动到底部自动分批加载下一批履历
   useEffect(() => {
-    const sentinel = loadMoreRef.current;
+    if (!hasMore || !loadMoreEl) return;
     const root = scrollContainerRef.current;
-    if (!sentinel || !root || !hasMore || showRouteSwimlanes) return;
-    if (typeof IntersectionObserver === "undefined") return;
-
+    if (!root) return;
     const io = new IntersectionObserver(
-      (entriesList) => {
-        if (entriesList.some((e) => e.isIntersecting)) {
+      (obs) => {
+        if (obs[0]?.isIntersecting) {
           setVisibleCount((prev) =>
             Math.min(filteredEntries.length, prev + PAGE_BATCH_SIZE)
           );
         }
       },
-      { root, rootMargin: "240px" }
+      { root, rootMargin: "280px" }
     );
-    io.observe(sentinel);
+    io.observe(loadMoreEl);
     return () => io.disconnect();
-  }, [hasMore, filteredEntries.length, showRouteSwimlanes]);
+  }, [hasMore, filteredEntries.length, loadMoreEl]);
 
-  const canShowRoutes = useMemo(
-    () =>
-      gameFilter !== "all" &&
-      filteredEntries.some((e) => e.route.trim().length > 0),
-    [gameFilter, filteredEntries]
-  );
+  const canShowRoutes = useMemo(() => {
+    if (gameFilter === "all") return false;
+    const routes = new Set<string>();
+    for (const e of filteredEntries) {
+      if (e.route.trim()) routes.add(e.route.trim());
+    }
+    return routes.size >= 1;
+  }, [gameFilter, filteredEntries]);
 
-  const filterableGames = useMemo(() => {
-    const entryGameIds = new Set(entries.map((e) => e.gameId));
-    return games.filter((g) => entryGameIds.has(g.id));
-  }, [games, entries]);
+  const handleOpenGameRoutes = useCallback((gid: string) => {
+    setGameFilter(gid);
+    setShowRouteSwimlanes(true);
+  }, []);
 
   const hasFilters =
-    Boolean(searchQuery.trim()) ||
     gameFilter !== "all" ||
     typeFilter !== "all" ||
-    onlyWithImages;
+    onlyWithImages ||
+    searchQuery.trim().length > 0;
 
   function resetFilters() {
-    setSearchQuery("");
     setGameFilter("all");
     setTypeFilter("all");
     setOnlyWithImages(false);
+    setSearchQuery("");
     setShowRouteSwimlanes(false);
     onClearInitialGameFilter?.();
   }
 
   return (
-    <div className="relative flex flex-1 flex-col overflow-hidden bg-zinc-950">
-      {/* 顶部栏 */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800/70 px-6 py-5">
-        <div>
-          <div className="flex items-baseline gap-3">
-            <h2 className="text-xl font-bold tracking-tight text-zinc-100">
+    <div className="flex h-full flex-col overflow-hidden">
+      {/* 顶部栏（z-30 确保下拉菜单浮于下方卡片之上） */}
+      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 bg-zinc-950/80 px-6 py-4 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <h1 className="flex items-center gap-2 text-lg font-semibold text-zinc-100">
+              <Sparkles className="h-5 w-5 text-fuchsia-400" />
               游玩履历
-            </h2>
-            <span className="text-xs text-zinc-500">
-              共 {stats.totalEntries} 条记忆 · {stats.totalImages} 张截图 ·{" "}
-              {stats.milestones} 个里程碑
-            </span>
+            </h1>
+            <p className="text-xs text-zinc-500">
+              {stats.totalEntries} 条记忆 · {stats.totalImages} 张截图
+              {stats.milestones > 0 ? ` · ${stats.milestones} 个里程碑` : ""}
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 搜索 */}
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索感想 / 路线 / 作品 / 标签..."
-              className="w-56 rounded-xl border border-zinc-800 bg-zinc-900/90 py-2 pr-3 pl-9 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500/60 transition"
+              placeholder="搜标题、感想、路线、标签..."
+              className="w-44 rounded-xl border border-zinc-800 bg-zinc-900/80 py-1.5 pr-7 pl-8 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500/50 sm:w-52"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute top-1/2 right-2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* 作品筛选 */}
+          <div className="w-44">
+            <GameSearchSelect
+              games={games}
+              value={gameFilter}
+              onChange={(val) => {
+                setGameFilter(val || "all");
+                if (!val || val === "all") onClearInitialGameFilter?.();
+              }}
+              allowAll
+              allLabel="全部作品"
+              placeholder="筛选作品..."
             />
           </div>
 
-          <GameSearchSelect
-            value={gameFilter}
-            games={filterableGames}
-            allowAll
-            allLabel="全部作品"
-            searchPlaceholder="搜索作品..."
-            onChange={(v) => {
-              setGameFilter(v);
-              if (v === "all") onClearInitialGameFilter?.();
-            }}
-            className="w-44"
-          />
-
-          <CustomSelect<"all" | JournalEntryType>
+          {/* 类型筛选 */}
+          <CustomSelect
             value={typeFilter}
-            icon={<Filter className="h-3.5 w-3.5" />}
+            onChange={(val) => setTypeFilter(val as "all" | JournalEntryType)}
             options={[
               { value: "all", label: "全部类型" },
-              { value: "note", label: "图文日记", dotClass: "bg-fuchsia-400" },
-              { value: "review", label: "长篇感想", dotClass: "bg-indigo-400" },
-              { value: "milestone", label: "里程碑", dotClass: "bg-emerald-400" },
+              { value: "note", label: "图文日记" },
+              { value: "review", label: "长篇感想" },
+              { value: "milestone", label: "里程碑" },
             ]}
-            onChange={setTypeFilter}
-            className="w-32"
+            className="w-28"
           />
 
+          {/* 仅看有图 */}
           <button
             type="button"
             onClick={() => setOnlyWithImages((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs transition cursor-pointer ${
               onlyWithImages
-                ? "border-fuchsia-500/45 bg-fuchsia-500/15 text-fuchsia-200"
-                : "border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800/80"
+                ? "border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300"
+                : "border-zinc-800 bg-zinc-900/80 text-zinc-400 hover:text-zinc-200"
             }`}
-            title="仅显示附带截图的记录"
+            title="仅显示包含截图的履历"
           >
-            <ImageIcon className="h-3.5 w-3.5 text-fuchsia-400" />
-            <span>仅看有图</span>
+            <ImageIcon className="h-3.5 w-3.5" />
+            有图
           </button>
 
-          <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/90 p-0.5">
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+            >
+              重置
+            </button>
+          )}
+
+          {/* 双视图切换器：手账画廊 / 作品胶片轨 */}
+          <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/80 p-0.5">
             <RippleButton
-              onClick={() => handleChangeViewMode("ribbon")}
+              onClick={() => handleChangeViewMode("gallery")}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
-                viewMode === "ribbon"
+                viewMode === "gallery"
                   ? "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-300 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
                   : "border-transparent text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
               }`}
-              title="蜿蜒时光画廊（主视图）"
+              title="CG 手账瀑布流画廊"
             >
-              <Sparkles className="relative z-10 h-3.5 w-3.5" />
-              <span className="relative z-10">时光画廊</span>
+              <LayoutGrid className="relative z-10 h-3.5 w-3.5" />
+              <span className="relative z-10">手账画廊</span>
             </RippleButton>
             <RippleButton
-              onClick={() => handleChangeViewMode("wave")}
+              onClick={() => handleChangeViewMode("tracks")}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
-                viewMode === "wave"
+                viewMode === "tracks"
                   ? "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-300 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
                   : "border-transparent text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
               }`}
-              title="S 型画卷分组视图"
+              title="按作品横向展开的回忆胶片轨"
             >
-              <Waves className="relative z-10 h-3.5 w-3.5" />
-              <span className="relative z-10">画卷分组</span>
+              <Film className="relative z-10 h-3.5 w-3.5" />
+              <span className="relative z-10">作品胶片轨</span>
             </RippleButton>
           </div>
 
@@ -1957,7 +1952,7 @@ export function JournalView({
               还没有游玩履历
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-              在这里用丝滑时光曲线留住推图时的截图名场面、台词与破防瞬间。每次把作品标记为「已通关」，也会自动为你生成一条通关里程碑。
+              在这里用 CG 手账画廊与作品胶片轨留住推图时的名场面、台词与破防瞬间。每次把作品标记为「已通关」，也会自动为你生成一条通关纪念里程碑。
             </p>
             <button
               type="button"
@@ -1985,94 +1980,112 @@ export function JournalView({
               </button>
             )}
           </div>
-        ) : showRouteSwimlanes && canShowRoutes ? (
-          <div className="w-full pb-8">
-            <div className="mb-4 flex items-center justify-between gap-3 px-1">
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
-                <GitBranch className="h-4 w-4 text-sky-400" />
-                <span className="font-semibold text-zinc-100">
-                  {gameMap.get(gameFilter)?.title}
-                </span>
-                <span>· 多路线平行轨迹</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowRouteSwimlanes(false)}
-                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
-              >
-                返回{viewMode === "ribbon" ? "时光画廊" : "画卷分组"}
-              </button>
-            </div>
-            <RouteSwimlanesView
-              entries={filteredEntries}
-              game={gameMap.get(gameFilter)}
-              nsfwBlur={nsfwBlur}
-              onOpenEntry={onOpenEntry}
-              onEditEntry={onEditEntry}
-              onDeleteEntry={onDeleteEntry}
-            />
-          </div>
         ) : (
-          <>
-            {viewMode === "ribbon" ? (
-              <RibbonTimeline
-                entries={visibleEntries}
-                totalFilteredCount={filteredEntries.length}
-                gameMap={gameMap}
-                nsfwBlur={nsfwBlur}
-                ribbonScale={ribbonScale}
-                onChangeRibbonScale={handleChangeRibbonScale}
-                canShowRoutes={canShowRoutes}
-                showRoutes={showRouteSwimlanes}
-                onToggleShowRoutes={() => setShowRouteSwimlanes((v) => !v)}
-                revealedIds={revealedIds}
-                onToggleReveal={handleToggleReveal}
-                onOpenEntry={onOpenEntry}
-                onEditEntry={onEditEntry}
-                onDeleteEntry={onDeleteEntry}
-                onSelectGame={onSelectGame}
-              />
-            ) : (
-              <WaveCollageView
-                entries={visibleEntries}
-                gameMap={gameMap}
-                groupBy={waveGroupBy}
-                onChangeGroupBy={handleChangeWaveGroupBy}
-                waveCardSize={waveCardSize}
-                onChangeWaveCardSize={handleChangeWaveCardSize}
-                canShowRoutes={canShowRoutes}
-                showRoutes={showRouteSwimlanes}
-                onToggleShowRoutes={() => setShowRouteSwimlanes((v) => !v)}
-                nsfwBlur={nsfwBlur}
-                revealedIds={revealedIds}
-                onToggleReveal={handleToggleReveal}
-                onOpenEntry={onOpenEntry}
-                onEditEntry={onEditEntry}
-                onDeleteEntry={onDeleteEntry}
-                onSelectGame={onSelectGame}
-              />
-            )}
-
-            {/* 分批增量加载哨兵与手动按钮 */}
-            {hasMore && (
-              <div
-                ref={loadMoreRef}
-                className="flex justify-center py-6"
+          <AnimatePresence mode="wait">
+            {showRouteSwimlanes && canShowRoutes ? (
+              <motion.div
+                key="routes"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="w-full pb-8"
               >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setVisibleCount((prev) =>
-                      Math.min(filteredEntries.length, prev + PAGE_BATCH_SIZE)
-                    )
-                  }
-                  className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-5 py-2 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition cursor-pointer"
-                >
-                  加载更多履历（剩余 {filteredEntries.length - visibleCount} 条）
-                </button>
-              </div>
+                <div className="mb-4 flex items-center justify-between gap-3 px-1">
+                  <div className="flex items-center gap-2 text-xs text-zinc-400">
+                    <GitBranch className="h-4 w-4 text-sky-400" />
+                    <span className="font-semibold text-zinc-100">
+                      {gameMap.get(gameFilter)?.title}
+                    </span>
+                    <span>· 多路线平行轨迹</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRouteSwimlanes(false)}
+                    className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                  >
+                    返回{viewMode === "gallery" ? "手账画廊" : "作品胶片轨"}
+                  </button>
+                </div>
+                <RouteSwimlanesView
+                  entries={filteredEntries}
+                  game={gameMap.get(gameFilter)}
+                  nsfwBlur={nsfwBlur}
+                  onOpenEntry={onOpenEntry}
+                  onEditEntry={onEditEntry}
+                  onDeleteEntry={onDeleteEntry}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key={viewMode}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+              >
+                {viewMode === "gallery" ? (
+                  <HandcraftGalleryView
+                    entries={visibleEntries}
+                    totalFilteredCount={filteredEntries.length}
+                    gameMap={gameMap}
+                    nsfwBlur={nsfwBlur}
+                    galleryScale={galleryScale}
+                    onChangeGalleryScale={handleChangeGalleryScale}
+                    canShowRoutes={canShowRoutes}
+                    showRoutes={showRouteSwimlanes}
+                    onToggleShowRoutes={() => setShowRouteSwimlanes((v) => !v)}
+                    revealedIds={revealedIds}
+                    onToggleReveal={handleToggleReveal}
+                    onOpenEntry={onOpenEntry}
+                    onEditEntry={onEditEntry}
+                    onDeleteEntry={onDeleteEntry}
+                    onSelectGame={onSelectGame}
+                  />
+                ) : (
+                  <GameTracksView
+                    entries={visibleEntries}
+                    totalFilteredCount={filteredEntries.length}
+                    gameMap={gameMap}
+                    trackCardWidth={trackCardWidth}
+                    onChangeTrackCardWidth={handleChangeTrackCardWidth}
+                    canShowRoutes={canShowRoutes}
+                    showRoutes={showRouteSwimlanes}
+                    onToggleShowRoutes={() => setShowRouteSwimlanes((v) => !v)}
+                    nsfwBlur={nsfwBlur}
+                    revealedIds={revealedIds}
+                    onToggleReveal={handleToggleReveal}
+                    onOpenEntry={onOpenEntry}
+                    onEditEntry={onEditEntry}
+                    onDeleteEntry={onDeleteEntry}
+                    onSelectGame={onSelectGame}
+                    onOpenGameRoutes={handleOpenGameRoutes}
+                  />
+                )}
+
+                {/* 分批增量加载哨兵与手动按钮 */}
+                {hasMore && (
+                  <div ref={setLoadMoreEl} className="flex justify-center py-6">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleCount((prev) =>
+                          Math.min(
+                            filteredEntries.length,
+                            prev + PAGE_BATCH_SIZE
+                          )
+                        )
+                      }
+                      className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-5 py-2 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition cursor-pointer"
+                    >
+                      加载更多履历（剩余 {filteredEntries.length - visibleCount}{" "}
+                      条）
+                    </button>
+                  </div>
+                )}
+              </motion.div>
             )}
-          </>
+          </AnimatePresence>
         )}
       </div>
 
