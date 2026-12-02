@@ -60,6 +60,8 @@ interface GameDetailProps {
   runningStartedAt?: string | null;
   nsfwBlur: boolean;
   journalEntries: JournalEntry[];
+  pendingScreenshotsCount?: number;
+  onOpenPendingScreenshots?: (gameId: string) => void;
   onCreateJournal: (gameId: string) => void;
   onOpenJournalEntry: (entry: JournalEntry, imageIndex?: number) => void;
   onGoAllJournal: (gameId: string) => void;
@@ -79,6 +81,8 @@ export function GameDetail({
   runningStartedAt,
   nsfwBlur,
   journalEntries,
+  pendingScreenshotsCount = 0,
+  onOpenPendingScreenshots,
   onCreateJournal,
   onOpenJournalEntry,
   onGoAllJournal,
@@ -912,6 +916,19 @@ export function GameDetail({
                       >
                         查看全部履历
                         <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                    {pendingScreenshotsCount > 0 && onOpenPendingScreenshots && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPendingScreenshots(game.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/35 bg-fuchsia-500/12 px-2.5 py-1 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/20 transition cursor-pointer"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        待整理截图
+                        <span className="rounded-full bg-fuchsia-500/30 px-1.5 py-0.2 text-[10px] font-semibold text-fuchsia-100">
+                          {pendingScreenshotsCount}
+                        </span>
                       </button>
                     )}
                     <button

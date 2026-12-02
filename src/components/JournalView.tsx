@@ -57,6 +57,8 @@ interface JournalViewProps {
   nsfwBlur: boolean;
   initialGameFilter?: string | null;
   onClearInitialGameFilter?: () => void;
+  pendingScreenshotsCount?: number;
+  onOpenPendingScreenshots?: (gameId?: string) => void;
   onCreateEntry: (gameId?: string) => void;
   onOpenEntry: (entry: JournalEntry, imageIndex?: number) => void;
   onEditEntry: (entry: JournalEntry) => void;
@@ -1587,6 +1589,8 @@ export function JournalView({
   nsfwBlur,
   initialGameFilter,
   onClearInitialGameFilter,
+  pendingScreenshotsCount = 0,
+  onOpenPendingScreenshots,
   onCreateEntry,
   onOpenEntry,
   onEditEntry,
@@ -1906,6 +1910,24 @@ export function JournalView({
               <span className="relative z-10">画卷分组</span>
             </RippleButton>
           </div>
+
+          {pendingScreenshotsCount > 0 && onOpenPendingScreenshots && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenPendingScreenshots(
+                  gameFilter !== "all" ? gameFilter : undefined
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/35 bg-fuchsia-500/12 px-3.5 py-2 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/20 transition cursor-pointer"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              待整理截图
+              <span className="rounded-full bg-fuchsia-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-100">
+                {pendingScreenshotsCount}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

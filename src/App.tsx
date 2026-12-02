@@ -51,6 +51,7 @@ import {
   type LibraryFilters,
 } from "./components/LibraryFilterBar";
 import { OnboardingModal } from "./components/OnboardingModal";
+import { PendingScreenshotsModal } from "./components/PendingScreenshotsModal";
 import { RippleButton } from "./components/RippleButton";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
@@ -73,8 +74,10 @@ import {
   type Game,
   type GameStatus,
   type JournalEntry,
+  type JournalImageInput,
   type MetadataUpdatedPayload,
   type NavSection,
+  type PendingScreenshot,
   type RunningGameInfo,
   type SessionEndedPayload,
   type SortOption,
@@ -153,10 +156,19 @@ function App() {
   });
   const [runningGames, setRunningGames] = useState<RunningGameInfo[]>([]);
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
+  const [pendingScreenshots, setPendingScreenshots] = useState<
+    PendingScreenshot[]
+  >([]);
+  const [pendingModalState, setPendingModalState] = useState<{
+    initialGameId?: string | null;
+    defaultDuration?: number;
+  } | null>(null);
   const [journalEditorState, setJournalEditorState] = useState<{
     editing?: JournalEntry | null;
     defaultGameId?: string | null;
     defaultDuration?: number;
+    defaultImages?: JournalImageInput[];
+    pendingSourceShots?: { id: string; imagePath: string }[];
   } | null>(null);
   const [journalLightbox, setJournalLightbox] = useState<{
     entry: JournalEntry;
@@ -299,18 +311,21 @@ function App() {
 
   async function refreshAll() {
     try {
-      const [gList, colList, st, running, jList] = await Promise.all([
-        api.listGames(),
-        api.listCollections(),
-        api.getSettings(),
-        api.getRunningGames(),
-        api.listJournalEntries(),
-      ]);
+      const [gList, colList, st, running, jList, pendingList] =
+        await Promise.all([
+          api.listGames(),
+          api.listCollections(),
+          api.getSettings(),
+          api.getRunningGames(),
+          api.listJournalEntries(),
+          api.listPendingScreenshots().catch(() => [] as PendingScreenshot[]),
+        ]);
       setGames(gList);
       setCollections(colList);
       setSettings(st);
       setRunningGames(running);
       setJournalEntries(jList);
+      setPendingScreenshots(pendingList);
     } catch (err) {
       notify(`加载数据失败: ${String(err)}`, true);
     }
@@ -352,6 +367,7 @@ function App() {
       if (document.documentElement.dataset.theme !== effective) {
         document.documentElement.dataset.theme = effective;
       }
+      void api.setWindowTheme(effective).catch(() => {});
     };
     syncTheme();
 
@@ -365,22 +381,25 @@ function App() {
   useEffect(() => {
     (async () => {
       try {
-        const [gList, colList, st, running, jList] = await Promise.all([
+        const [gList, colList, st, running, jList, pendingList] =
+        await Promise.all([
           api.listGames(),
           api.listCollections(),
           api.getSettings(),
           api.getRunningGames(),
           api.listJournalEntries(),
+          api.listPendingScreenshots().catch(() => [] as PendingScreenshot[]),
         ]);
         setGames(gList);
         setCollections(colList);
         setSettings(st);
         setRunningGames(running);
         setJournalEntries(jList);
+        setPendingScreenshots(pendingList);
         setActiveNav(st.startupPage === "all" ? "all" : "home");
-        document.documentElement.dataset.theme = resolveEffectiveTheme(
-          st.theme || "slate"
-        );
+        const effectiveTheme = resolveEffectiveTheme(st.theme || "slate");
+        document.documentElement.dataset.theme = effectiveTheme;
+        void api.setWindowTheme(effectiveTheme).catch(() => {});
         if (st.autoFetchCovers) {
           runCoverSync(true);
         }
@@ -403,31 +422,64 @@ function App() {
           );
           return;
         }
-        if (
-          durationSeconds >= 5 &&
-          settingsRef.current.postSessionJournalPrompt !== false
-        ) {
-          notify(
-            `刚结束了「${gameTitle}」的游玩（+${formatPlayTime(
-              durationSeconds
-            )}），要顺手记一笔吗？`,
-            false,
-            {
-              durationMs: 8000,
-              action: {
-                label: "记一笔",
-                onClick: () => {
-                  setJournalEditorState({
-                    defaultGameId: gameId,
-                    defaultDuration: durationSeconds,
-                  });
-                },
-              },
+        void api
+          .listPendingScreenshots(gameId)
+          .then((gamePending) => {
+            if (gamePending.length > 0) {
+              notify(
+                `刚结束了「${gameTitle}」的游玩（+${formatPlayTime(
+                  durationSeconds
+                )}），本局暂存了 ${gamePending.length} 张截图，要挑选整理成履历吗？`,
+                false,
+                {
+                  durationMs: 12000,
+                  action: {
+                    label: `挑选截图 (${gamePending.length})`,
+                    onClick: () => {
+                      setPendingModalState({
+                        initialGameId: gameId,
+                        defaultDuration: durationSeconds,
+                      });
+                    },
+                  },
+                }
+              );
+              return;
             }
-          );
-        }
+            if (
+              durationSeconds >= 5 &&
+              settingsRef.current.postSessionJournalPrompt !== false
+            ) {
+              notify(
+                `刚结束了「${gameTitle}」的游玩（+${formatPlayTime(
+                  durationSeconds
+                )}），要顺手记一笔吗？`,
+                false,
+                {
+                  durationMs: 8000,
+                  action: {
+                    label: "记一笔",
+                    onClick: () => {
+                      setJournalEditorState({
+                        defaultGameId: gameId,
+                        defaultDuration: durationSeconds,
+                      });
+                    },
+                  },
+                }
+              );
+            }
+          })
+          .catch(() => {});
       }
     );
+
+    const unlistenPendingShots = listen("pending-screenshots-updated", () => {
+      api
+        .listPendingScreenshots()
+        .then(setPendingScreenshots)
+        .catch(() => {});
+    });
 
     const unlistenJournal = listen("journal-updated", () => {
       api
@@ -494,6 +546,7 @@ function App() {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       unlistenSession.then((fn) => fn());
+      unlistenPendingShots.then((fn) => fn());
       unlistenJournal.then((fn) => fn());
       unlistenCover.then((fn) => fn());
       unlistenMetadata.then((fn) => fn());
@@ -1496,6 +1549,14 @@ function App() {
                   journalEntries={journalEntries.filter(
                     (e) => e.gameId === selectedGame.id
                   )}
+                  pendingScreenshotsCount={
+                    pendingScreenshots.filter(
+                      (s) => s.gameId === selectedGame.id
+                    ).length
+                  }
+                  onOpenPendingScreenshots={(gid) =>
+                    setPendingModalState({ initialGameId: gid })
+                  }
                   onCreateJournal={(gid) =>
                     setJournalEditorState({ defaultGameId: gid })
                   }
@@ -1549,6 +1610,10 @@ function App() {
                   nsfwBlur={settings.nsfwBlur}
                   initialGameFilter={journalFilterGameId}
                   onClearInitialGameFilter={() => setJournalFilterGameId(null)}
+                  pendingScreenshotsCount={pendingScreenshots.length}
+                  onOpenPendingScreenshots={(gid) =>
+                    setPendingModalState({ initialGameId: gid ?? null })
+                  }
                   onCreateEntry={(gid) =>
                     setJournalEditorState({ defaultGameId: gid ?? null })
                   }
@@ -2302,6 +2367,43 @@ function App() {
         </AnimatePresence>
 
         <AnimatePresence>
+          {pendingModalState && (
+            <PendingScreenshotsModal
+              games={games}
+              screenshots={pendingScreenshots}
+              initialGameId={pendingModalState.initialGameId}
+              defaultDurationSeconds={pendingModalState.defaultDuration}
+              onStartCompose={({
+                gameId,
+                selectedShots,
+                sessionDurationSeconds,
+              }) => {
+                setPendingModalState(null);
+                setJournalEditorState({
+                  defaultGameId: gameId,
+                  defaultDuration: sessionDurationSeconds,
+                  defaultImages: selectedShots.map((s) => ({
+                    imagePath: s.imagePath,
+                    caption: "",
+                    spoiler: false,
+                  })),
+                  pendingSourceShots: selectedShots.map((s) => ({
+                    id: s.id,
+                    imagePath: s.imagePath,
+                  })),
+                });
+              }}
+              onDeleted={async () => {
+                const next = await api.listPendingScreenshots().catch(() => []);
+                setPendingScreenshots(next);
+              }}
+              onClose={() => setPendingModalState(null)}
+              onNotify={notify}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
           {journalEditorState && (
             <JournalEditorModal
               games={games}
@@ -2309,6 +2411,7 @@ function App() {
               initialEntry={journalEditorState.editing}
               defaultGameId={journalEditorState.defaultGameId}
               defaultSessionDurationSeconds={journalEditorState.defaultDuration}
+              defaultImages={journalEditorState.defaultImages}
               onSaved={(saved) => {
                 setJournalEntries((prev) => {
                   const exists = prev.some((e) => e.id === saved.id);
@@ -2319,6 +2422,24 @@ function App() {
                     b.createdAt.localeCompare(a.createdAt)
                   );
                 });
+                const sourceShots = journalEditorState.pendingSourceShots ?? [];
+                if (sourceShots.length > 0) {
+                  const normPath = (p: string) =>
+                    p.replace(/\\/g, "/").toLowerCase();
+                  const savedPathSet = new Set(
+                    saved.images.map((img) => normPath(img.imagePath))
+                  );
+                  const consumedIds = sourceShots
+                    .filter((s) => savedPathSet.has(normPath(s.imagePath)))
+                    .map((s) => s.id);
+                  if (consumedIds.length > 0) {
+                    void api
+                      .deletePendingScreenshots(consumedIds, false)
+                      .then(() => api.listPendingScreenshots())
+                      .then(setPendingScreenshots)
+                      .catch(() => {});
+                  }
+                }
                 setJournalEditorState(null);
                 notify("游玩履历已保存");
               }}

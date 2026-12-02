@@ -107,6 +107,8 @@ pub struct AppSettings {
     pub capture_mode: String, // auto | window | screen
     #[serde(default = "default_capture_format")]
     pub capture_format: String, // jpg | png
+    #[serde(default = "default_silent_screenshot_mode")]
+    pub silent_screenshot_mode: String, // inbox | instant
     #[serde(default = "default_post_session_journal_prompt")]
     pub post_session_journal_prompt: bool,
 }
@@ -117,6 +119,10 @@ fn default_hotkey_enabled() -> bool {
 
 fn default_capture_format() -> String {
     "jpg".to_string()
+}
+
+pub(crate) fn default_silent_screenshot_mode() -> String {
+    "inbox".to_string()
 }
 
 fn default_post_session_journal_prompt() -> bool {
@@ -133,6 +139,18 @@ fn default_quick_note_hotkey() -> String {
 
 fn default_capture_mode() -> String {
     "auto".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingScreenshot {
+    pub id: String,
+    pub game_id: String,
+    pub image_path: String,
+    pub width: i32,
+    pub height: i32,
+    pub used_magpie: bool,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

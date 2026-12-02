@@ -1043,6 +1043,60 @@ mod win {
     }
 
     /// 纯原生 Win32 60fps 丝滑动画无焦点提示条（Win11 真圆角 + DPI 锐利字体 + 底部进度条，零 WebView2 进程）
+    /// 根据有效主题（slate / midnight / forest / sakura）为 Windows 原生标题栏染色：
+    /// - Windows 10 1903+：切换深/浅色标题栏（DWMWA_USE_IMMERSIVE_DARK_MODE）
+    /// - Windows 11 22000+：额外精确匹配当前主题底色与文字色（DWMWA_CAPTION_COLOR / DWMWA_TEXT_COLOR）
+    pub fn apply_window_titlebar_theme(hwnd: isize, effective_theme: &str) {
+        if hwnd == 0 {
+            return;
+        }
+        const DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1: u32 = 19;
+        const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+        const DWMWA_CAPTION_COLOR: u32 = 35;
+        const DWMWA_TEXT_COLOR: u32 = 36;
+
+        // Win32 COLORREF 为 0x00BBGGRR
+        let rgb = |r: u8, g: u8, b: u8| -> u32 {
+            (r as u32) | ((g as u32) << 8) | ((b as u32) << 16)
+        };
+
+        let (dark_mode, caption_color, text_color): (i32, u32, u32) = match effective_theme {
+            "sakura" => (0, rgb(0xfa, 0xf6, 0xf8), rgb(0x18, 0x12, 0x16)),
+            "midnight" => (1, rgb(0x09, 0x09, 0x0b), rgb(0xf4, 0xf4, 0xf5)),
+            "forest" => (1, rgb(0x0e, 0x16, 0x13), rgb(0xef, 0xf6, 0xf3)),
+            _ => (1, rgb(0x13, 0x16, 0x1f), rgb(0xf1, 0xf4, 0xfb)), // slate 默认
+        };
+
+        unsafe {
+            let hr = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                &dark_mode as *const i32 as *const c_void,
+                std::mem::size_of::<i32>() as u32,
+            );
+            if hr != 0 {
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
+                    &dark_mode as *const i32 as *const c_void,
+                    std::mem::size_of::<i32>() as u32,
+                );
+            }
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_CAPTION_COLOR,
+                &caption_color as *const u32 as *const c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_TEXT_COLOR,
+                &text_color as *const u32 as *const c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+        }
+    }
+
     pub fn show_native_toast(title: String, subtitle: String, light: bool) {
         std::thread::spawn(move || unsafe {
             let class_wide = to_wide(TOAST_CLASS_NAME);
@@ -1169,6 +1223,7 @@ mod win {
         Err("当前仅支持在 Windows 平台使用全局截屏".to_string())
     }
 
+    pub fn apply_window_titlebar_theme(_hwnd: isize, _effective_theme: &str) {}
     pub fn hide_window_native(_hwnd: isize) {}
     pub fn show_native_toast(_title: String, _subtitle: String, _light: bool) {}
     pub fn foreground_window_owner() -> (isize, Option<u32>, bool) {
@@ -1188,8 +1243,8 @@ mod win {
 }
 
 pub use win::{
-    capture_screen_to_file, capture_window_to_file, foreground_window_owner, hide_window_native,
-    show_native_toast,
+    apply_window_titlebar_theme, capture_screen_to_file, capture_window_to_file,
+    foreground_window_owner, hide_window_native, show_native_toast,
 };
 
 #[cfg(all(test, target_os = "windows"))]

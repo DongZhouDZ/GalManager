@@ -1,9 +1,9 @@
 use crate::models::{
-    AppSettings, Collection, DailyPlayStat, Game, GameInput, JournalEntry, JournalEntryInput,
-    JournalImage, PlaySession,
+    default_silent_screenshot_mode, AppSettings, Collection, DailyPlayStat, Game, GameInput,
+    JournalEntry, JournalEntryInput, JournalImage, PendingScreenshot, PlaySession,
 };
 use chrono::{Duration, Utc};
-use rusqlite::{params, Connection, Result};
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Result};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, RwLock};
@@ -157,9 +157,20 @@ impl Database {
                 FOREIGN KEY(entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS pending_screenshots (
+                id TEXT PRIMARY KEY,
+                game_id TEXT NOT NULL,
+                image_path TEXT NOT NULL,
+                width INTEGER NOT NULL DEFAULT 0,
+                height INTEGER NOT NULL DEFAULT 0,
+                used_magpie INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_journal_entries_game_id ON journal_entries(game_id);
             CREATE INDEX IF NOT EXISTS idx_journal_entries_created_at ON journal_entries(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_journal_images_entry_id ON journal_images(entry_id);
+            CREATE INDEX IF NOT EXISTS idx_pending_screenshots_game_created ON pending_screenshots(game_id, created_at);
             ",
         )?;
 
@@ -265,14 +276,17 @@ impl Database {
         if !normalized.starts_with("journal/") || normalized.contains("..") {
             return;
         }
-        let ref_count: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM journal_images WHERE image_path = ?1",
-                params![&normalized],
-                |r| r.get(0),
-            )
-            .unwrap_or(0);
-        if ref_count > 0 {
+        let target = self.current_data_dir().join(&normalized);
+        let absolute = target.to_string_lossy().replace('\\', "/");
+        let referenced = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM journal_images
+                            WHERE replace(image_path, char(92), '/') IN (?1, ?2))
+                 OR EXISTS (SELECT 1 FROM pending_screenshots
+                            WHERE replace(image_path, char(92), '/') IN (?1, ?2))",
+            [&normalized, &absolute],
+            |row| row.get::<_, bool>(0),
+        );
+        if !matches!(referenced, Ok(false)) {
             return;
         }
         if let Some(thumb) = self.journal_thumb_file_for(&normalized) {
@@ -280,7 +294,6 @@ impl Database {
                 let _ = std::fs::remove_file(thumb);
             }
         }
-        let target = self.current_data_dir().join(&normalized);
         if target.is_file() {
             let _ = std::fs::remove_file(target);
         }
@@ -291,6 +304,132 @@ impl Database {
         let conn = self.connect()?;
         self.remove_journal_file_if_local(&conn, stored_or_abs);
         Ok(())
+    }
+
+    pub fn add_pending_screenshot(
+        &self,
+        game_id: &str,
+        image_path: &str,
+        width: i32,
+        height: i32,
+        used_magpie: bool,
+    ) -> std::result::Result<PendingScreenshot, String> {
+        let mut screenshot = PendingScreenshot {
+            id: Uuid::new_v4().to_string(),
+            game_id: game_id.to_string(),
+            image_path: self.normalize_media_path(image_path),
+            width,
+            height,
+            used_magpie,
+            created_at: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true),
+        };
+        self.connect()
+            .and_then(|conn| {
+                conn.execute(
+                    "INSERT INTO pending_screenshots
+                     (id, game_id, image_path, width, height, used_magpie, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    params![
+                        screenshot.id,
+                        screenshot.game_id,
+                        screenshot.image_path,
+                        screenshot.width,
+                        screenshot.height,
+                        screenshot.used_magpie,
+                        screenshot.created_at,
+                    ],
+                )
+            })
+            .map_err(|e| e.to_string())?;
+        screenshot.image_path = self.resolve_media_path(screenshot.image_path);
+        Ok(screenshot)
+    }
+
+    pub fn list_pending_screenshots(
+        &self,
+        game_id: Option<&str>,
+    ) -> std::result::Result<Vec<PendingScreenshot>, String> {
+        let conn = self.connect().map_err(|e| e.to_string())?;
+        let filter = if game_id.is_some() {
+            "WHERE game_id = ?1"
+        } else {
+            ""
+        };
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT id, game_id, image_path, width, height, used_magpie, created_at
+                 FROM pending_screenshots {filter} ORDER BY created_at ASC"
+            ))
+            .map_err(|e| e.to_string())?;
+        let screenshots = stmt
+            .query_map(params_from_iter(game_id), |row| {
+                Ok(PendingScreenshot {
+                    id: row.get(0)?,
+                    game_id: row.get(1)?,
+                    image_path: row.get(2)?,
+                    width: row.get(3)?,
+                    height: row.get(4)?,
+                    used_magpie: row.get(5)?,
+                    created_at: row.get(6)?,
+                })
+            })
+            .and_then(|rows| rows.collect::<Result<Vec<_>>>())
+            .map_err(|e| e.to_string())?;
+        drop(stmt);
+
+        let mut existing = Vec::with_capacity(screenshots.len());
+        let mut missing_ids = Vec::new();
+        for mut screenshot in screenshots {
+            screenshot.image_path = self.resolve_media_path(screenshot.image_path);
+            match std::fs::metadata(&screenshot.image_path) {
+                Ok(metadata) if metadata.is_file() => existing.push(screenshot),
+                Ok(_) => missing_ids.push(screenshot.id),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    missing_ids.push(screenshot.id);
+                }
+                Err(e) => return Err(format!("无法读取待整理截图 {}: {e}", screenshot.image_path)),
+            }
+        }
+        self.delete_pending_screenshots(&missing_ids, false)?;
+        Ok(existing)
+    }
+
+    pub fn count_pending_screenshots_for_game(&self, game_id: &str) -> usize {
+        self.list_pending_screenshots(Some(game_id))
+            .map_or(0, |screenshots| screenshots.len())
+    }
+
+    pub fn delete_pending_screenshots(
+        &self,
+        ids: &[String],
+        delete_files: bool,
+    ) -> std::result::Result<usize, String> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let mut conn = self.connect().map_err(|e| e.to_string())?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let mut deleted_paths = Vec::new();
+        {
+            let mut stmt = tx
+                .prepare("DELETE FROM pending_screenshots WHERE id = ?1 RETURNING image_path")
+                .map_err(|e| e.to_string())?;
+            for id in ids {
+                let path = stmt
+                    .query_row([id], |row| row.get::<_, String>(0))
+                    .optional()
+                    .map_err(|e| e.to_string())?;
+                deleted_paths.extend(path);
+            }
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+
+        if delete_files {
+            for path in &deleted_paths {
+                let _ = self.cleanup_unused_journal_image(path);
+            }
+        }
+        Ok(deleted_paths.len())
     }
 
     /// 将相对路径（如 covers/xxx.jpg）解析为当前软件 data 目录下的绝对路径供前端渲染
@@ -973,6 +1112,9 @@ impl Database {
         let capture_format = get_val("capture_format")
             .filter(|s| matches!(s.as_str(), "jpg" | "png"))
             .unwrap_or_else(|| "jpg".to_string());
+        let silent_screenshot_mode = get_val("silent_screenshot_mode")
+            .filter(|s| matches!(s.as_str(), "inbox" | "instant"))
+            .unwrap_or_else(default_silent_screenshot_mode);
         let post_session_journal_prompt = get_val("post_session_journal_prompt")
             .map(|v| v == "true")
             .unwrap_or(true);
@@ -994,6 +1136,7 @@ impl Database {
             quick_note_hotkey,
             capture_mode,
             capture_format,
+            silent_screenshot_mode,
             post_session_journal_prompt,
         })
     }
@@ -1032,6 +1175,7 @@ impl Database {
         quick_note_hotkey: &str,
         capture_mode: &str,
         capture_format: &str,
+        silent_screenshot_mode: &str,
         post_session_journal_prompt: bool,
     ) -> Result<AppSettings> {
         let conn = self.connect()?;
@@ -1052,6 +1196,10 @@ impl Database {
             _ => "auto",
         };
         let normalized_capture_format = if capture_format == "png" { "png" } else { "jpg" };
+        let normalized_silent_screenshot_mode = match silent_screenshot_mode {
+            "inbox" | "instant" => silent_screenshot_mode.to_string(),
+            _ => default_silent_screenshot_mode(),
+        };
         let normalized_ss_hk = if screenshot_hotkey.trim().is_empty() {
             "Ctrl+Alt+S".to_string()
         } else {
@@ -1090,6 +1238,7 @@ impl Database {
             ("quick_note_hotkey", normalized_qn_hk),
             ("capture_mode", normalized_capture_mode.to_string()),
             ("capture_format", normalized_capture_format.to_string()),
+            ("silent_screenshot_mode", normalized_silent_screenshot_mode),
             (
                 "post_session_journal_prompt",
                 if post_session_journal_prompt {
@@ -1752,8 +1901,229 @@ mod tests {
         assert_eq!(games[0].title, "千恋万花");
         assert!(db.journal_dir().is_dir());
         assert_eq!(db.list_journal_entries(None).unwrap().len(), 0);
+        assert!(db.list_pending_screenshots(None).unwrap().is_empty());
+        assert_eq!(db.get_settings().unwrap().silent_screenshot_mode, "inbox");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pending_screenshots_crud_filters_and_prunes_missing_files() {
+        let dir = make_temp_dir("pending_crud");
+        let db = Database::new(dir.clone()).unwrap();
+        let first_path = db.journal_dir().join("first.png");
+        let second_path = db.journal_dir().join("second.png");
+        std::fs::write(&first_path, b"first").unwrap();
+        std::fs::write(&second_path, b"second").unwrap();
+
+        let second = db
+            .add_pending_screenshot("game-b", &second_path.to_string_lossy(), 640, 480, false)
+            .unwrap();
+        let first = db
+            .add_pending_screenshot("game-a", &first_path.to_string_lossy(), 1920, 1080, true)
+            .unwrap();
+        let ghost = db
+            .add_pending_screenshot("game-a", "journal/missing.png", 0, 0, false)
+            .unwrap();
+        assert_eq!(Path::new(&first.image_path), first_path);
+        assert_eq!(
+            (first.width, first.height, first.used_magpie),
+            (1920, 1080, true)
+        );
+
+        let conn = db.connect().unwrap();
+        let stored: String = conn
+            .query_row(
+                "SELECT image_path FROM pending_screenshots WHERE id = ?1",
+                [&first.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, "journal/first.png");
+        conn.execute(
+            "UPDATE pending_screenshots SET created_at = '2000-01-01T00:00:00Z' WHERE id = ?1",
+            [&first.id],
+        )
+        .unwrap();
+
+        let all = db.list_pending_screenshots(None).unwrap();
+        assert_eq!(
+            all.iter().map(|shot| &shot.id).collect::<Vec<_>>(),
+            [&first.id, &second.id]
+        );
+        assert_eq!(Path::new(&all[0].image_path), first_path);
+        let filtered = db.list_pending_screenshots(Some("game-b")).unwrap();
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].id, second.id);
+        assert_eq!(db.count_pending_screenshots_for_game("game-a"), 1);
+        assert_eq!(db.count_pending_screenshots_for_game("unknown"), 0);
+        assert_eq!(
+            db.delete_pending_screenshots(&[ghost.id], false).unwrap(),
+            0
+        );
+        assert_eq!(
+            db.delete_pending_screenshots(&[first.id.clone(), first.id], false)
+                .unwrap(),
+            1
+        );
+        assert!(db
+            .list_pending_screenshots(Some("game-a"))
+            .unwrap()
+            .is_empty());
+        drop(conn);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn deleting_pending_screenshots_respects_file_flag_and_journal_references() {
+        let dir = make_temp_dir("pending_delete");
+        let db = Database::new(dir.clone()).unwrap();
+        let game = db.save_game(make_game_input("截图", "playing")).unwrap();
+        let kept_path = db.journal_dir().join("keep.png");
+        let deleted_path = db.journal_dir().join("delete.png");
+        let journal_path = db.journal_dir().join("journal.png");
+        for path in [&kept_path, &deleted_path, &journal_path] {
+            std::fs::write(path, b"screenshot").unwrap();
+        }
+
+        let kept = db
+            .add_pending_screenshot(&game.id, &kept_path.to_string_lossy(), 0, 0, false)
+            .unwrap();
+        let deleted = db
+            .add_pending_screenshot(&game.id, &deleted_path.to_string_lossy(), 0, 0, false)
+            .unwrap();
+        let journal = db
+            .add_pending_screenshot(&game.id, &journal_path.to_string_lossy(), 0, 0, false)
+            .unwrap();
+        let entry = db
+            .save_journal_entry(JournalEntryInput {
+                id: None,
+                game_id: game.id,
+                entry_type: "note".to_string(),
+                route: String::new(),
+                title: String::new(),
+                content: String::new(),
+                tags: Vec::new(),
+                spoiler: false,
+                session_duration_seconds: 0,
+                created_at: None,
+                images: vec![JournalImageInput {
+                    id: None,
+                    image_path: journal.image_path,
+                    caption: String::new(),
+                    spoiler: false,
+                }],
+            })
+            .unwrap();
+
+        assert_eq!(db.delete_pending_screenshots(&[kept.id], false).unwrap(), 1);
+        assert_eq!(
+            db.delete_pending_screenshots(&[deleted.id, journal.id], true)
+                .unwrap(),
+            2
+        );
+        assert!(kept_path.is_file());
+        assert!(!deleted_path.exists());
+        assert!(journal_path.is_file());
+        db.connect()
+            .unwrap()
+            .execute(
+                "UPDATE journal_images SET image_path = ?1 WHERE entry_id = ?2",
+                params![journal_path.to_string_lossy(), entry.id],
+            )
+            .unwrap();
+        db.cleanup_unused_journal_image(&journal_path.to_string_lossy())
+            .unwrap();
+        assert!(journal_path.is_file());
+        assert!(db.list_pending_screenshots(None).unwrap().is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn cleanup_unused_journal_image_preserves_pending_references() {
+        let dir = make_temp_dir("pending_cleanup");
+        let db = Database::new(dir.clone()).unwrap();
+        let image = db.journal_dir().join("shared.png");
+        std::fs::write(&image, b"shared screenshot").unwrap();
+        let path = image.to_string_lossy();
+        let first = db.add_pending_screenshot("a", &path, 0, 0, false).unwrap();
+        let second = db.add_pending_screenshot("b", &path, 0, 0, false).unwrap();
+
+        db.cleanup_unused_journal_image(&path).unwrap();
+        assert!(image.is_file());
+        assert_eq!(db.delete_pending_screenshots(&[first.id], true).unwrap(), 1);
+        assert!(image.is_file());
+        assert_eq!(
+            db.delete_pending_screenshots(&[second.id], true).unwrap(),
+            1
+        );
+        assert!(!image.exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn silent_screenshot_mode_defaults_and_round_trips() {
+        let dir = make_temp_dir("silent_mode");
+        let db = Database::new(dir.clone()).unwrap();
+        let settings = db.get_settings().unwrap();
+        assert_eq!(settings.silent_screenshot_mode, "inbox");
+
+        let mut old_settings = serde_json::to_value(settings).unwrap();
+        old_settings
+            .as_object_mut()
+            .unwrap()
+            .remove("silentScreenshotMode");
+        let decoded: AppSettings = serde_json::from_value(old_settings).unwrap();
+        assert_eq!(decoded.silent_screenshot_mode, "inbox");
+
+        db.connect()
+            .unwrap()
+            .execute(
+                "INSERT INTO settings (key, value) VALUES ('silent_screenshot_mode', 'invalid')",
+                [],
+            )
+            .unwrap();
+        assert_eq!(db.get_settings().unwrap().silent_screenshot_mode, "inbox");
+
+        for (value, expected) in [
+            ("instant", "instant"),
+            ("inbox", "inbox"),
+            ("invalid", "inbox"),
+        ] {
+            let saved = db
+                .save_settings(
+                    "",
+                    "",
+                    false,
+                    false,
+                    true,
+                    "vndb",
+                    "zh",
+                    "slate",
+                    "home",
+                    "ask",
+                    true,
+                    "Ctrl+Alt+S",
+                    "Ctrl+Alt+D",
+                    "auto",
+                    "jpg",
+                    value,
+                    true,
+                )
+                .unwrap();
+            assert_eq!(saved.silent_screenshot_mode, expected);
+        }
+        let persisted: String = db
+            .connect()
+            .unwrap()
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'silent_screenshot_mode'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(persisted, "inbox");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

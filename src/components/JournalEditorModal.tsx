@@ -44,6 +44,7 @@ interface JournalEditorModalProps {
   initialEntry?: JournalEntry | null;
   defaultGameId?: string | null;
   defaultSessionDurationSeconds?: number;
+  defaultImages?: JournalImageInput[];
   onSaved: (entry: JournalEntry) => void;
   onClose: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -79,6 +80,7 @@ export function JournalEditorModal({
   initialEntry,
   defaultGameId,
   defaultSessionDurationSeconds,
+  defaultImages,
   onSaved,
   onClose,
   onNotify,
@@ -116,14 +118,21 @@ export function JournalEditorModal({
   const [createdAtLocal, setCreatedAtLocal] = useState(() =>
     toDatetimeLocalValue(initialEntry?.createdAt)
   );
-  const [images, setImages] = useState<JournalImageInput[]>(() =>
-    (initialEntry?.images ?? []).map((img) => ({
-      id: img.id,
+  const [images, setImages] = useState<JournalImageInput[]>(() => {
+    if (initialEntry?.images) {
+      return initialEntry.images.map((img) => ({
+        id: img.id,
+        imagePath: img.imagePath,
+        caption: img.caption,
+        spoiler: img.spoiler,
+      }));
+    }
+    return (defaultImages ?? []).map((img) => ({
       imagePath: img.imagePath,
-      caption: img.caption,
-      spoiler: img.spoiler,
-    }))
-  );
+      caption: img.caption || "",
+      spoiler: Boolean(img.spoiler),
+    }));
+  });
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dragOver, setDragOver] = useState(false);

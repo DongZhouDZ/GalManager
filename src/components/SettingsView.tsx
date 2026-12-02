@@ -42,6 +42,7 @@ import {
   type CaptureMode,
   type CloseAction,
   type MetadataSource,
+  type SilentScreenshotMode,
   type StartupPage,
   type ThemeId,
   type TitleLanguage,
@@ -128,6 +129,8 @@ export function SettingsView({
   const [captureFormat, setCaptureFormat] = useState<CaptureFormat>(
     settings.captureFormat || "jpg"
   );
+  const [silentScreenshotMode, setSilentScreenshotMode] =
+    useState<SilentScreenshotMode>(settings.silentScreenshotMode || "inbox");
   const [postSessionJournalPrompt, setPostSessionJournalPrompt] = useState(
     settings.postSessionJournalPrompt ?? true
   );
@@ -173,6 +176,7 @@ export function SettingsView({
     setQuickNoteHotkey(settings.quickNoteHotkey || "Ctrl+Alt+D");
     setCaptureMode(settings.captureMode || "auto");
     setCaptureFormat(settings.captureFormat || "jpg");
+    setSilentScreenshotMode(settings.silentScreenshotMode || "inbox");
     setPostSessionJournalPrompt(settings.postSessionJournalPrompt ?? true);
   }, [settings]);
 
@@ -262,6 +266,7 @@ export function SettingsView({
       quickNoteHotkey: string;
       captureMode: CaptureMode;
       captureFormat: CaptureFormat;
+      silentScreenshotMode: SilentScreenshotMode;
       postSessionJournalPrompt: boolean;
     }>
   ) {
@@ -282,6 +287,8 @@ export function SettingsView({
         quickNoteHotkey: patch.quickNoteHotkey ?? quickNoteHotkey,
         captureMode: patch.captureMode ?? captureMode,
         captureFormat: patch.captureFormat ?? captureFormat,
+        silentScreenshotMode:
+          patch.silentScreenshotMode ?? silentScreenshotMode,
         postSessionJournalPrompt:
           patch.postSessionJournalPrompt ?? postSessionJournalPrompt,
       });
@@ -987,6 +994,42 @@ export function SettingsView({
                 >
                   预览提示
                 </button>
+              </div>
+            </div>
+
+            {/* 静默截图保存方式 */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+              <div>
+                <div className="text-xs font-medium text-zinc-200">
+                  静默截图保存方式
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  「退出后挑选整理」会先暂存截图不刷屏，退出游戏后再挑图汇总写成图文履历
+                </div>
+              </div>
+              <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+                {(
+                  [
+                    { id: "inbox", label: "退出后挑选整理（推荐）" },
+                    { id: "instant", label: "立即生成单图履历" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setSilentScreenshotMode(opt.id);
+                      void persistSettings({ silentScreenshotMode: opt.id });
+                    }}
+                    className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                      silentScreenshotMode === opt.id
+                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
 

@@ -120,6 +120,17 @@ export interface Collection {
 
 export type CaptureMode = "auto" | "window" | "screen";
 export type CaptureFormat = "jpg" | "png";
+export type SilentScreenshotMode = "inbox" | "instant";
+
+export interface PendingScreenshot {
+  id: string;
+  gameId: string;
+  imagePath: string;
+  width: number;
+  height: number;
+  usedMagpie: boolean;
+  createdAt: string;
+}
 
 export interface AppSettings {
   lePath: string;
@@ -138,6 +149,7 @@ export interface AppSettings {
   quickNoteHotkey: string;
   captureMode: CaptureMode;
   captureFormat: CaptureFormat;
+  silentScreenshotMode?: SilentScreenshotMode;
   postSessionJournalPrompt: boolean;
 }
 

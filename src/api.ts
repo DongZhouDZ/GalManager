@@ -19,11 +19,13 @@ import type {
   ImportBackupSummary,
   JournalEntry,
   JournalEntryInput,
+  PendingScreenshot,
   PlaySession,
   QuickNotePayload,
   RunningGameInfo,
   ScannedGameCandidate,
   ScraperResult,
+  SilentScreenshotMode,
   TitleLanguage,
   TitleSyncSummary,
   UpdateInfo,
@@ -98,6 +100,7 @@ export const api = {
     quickNoteHotkey?: string;
     captureMode?: CaptureMode;
     captureFormat?: CaptureFormat;
+    silentScreenshotMode?: SilentScreenshotMode;
     postSessionJournalPrompt?: boolean;
   }) => invoke<AppSettings>("save_settings", params),
   getHotkeyWarnings: () => invoke<string[]>("get_hotkey_warnings"),
@@ -106,10 +109,18 @@ export const api = {
     invoke<Record<string, string>>("set_route_color", { gameId, route, color }),
   getPendingQuickNote: () =>
     invoke<QuickNotePayload | null>("get_pending_quick_note"),
-  hideQuickNoteWindow: (cleanupImagePath?: string) =>
-    invoke<void>("hide_quick_note_window", {
-      cleanupImagePath: cleanupImagePath || null,
-    }),
+  stashQuickNoteWindow: () => invoke<void>("stash_quick_note_window"),
+  hideQuickNoteWindow: (cleanupImages?: string | string[]) => {
+    const list = Array.isArray(cleanupImages)
+      ? cleanupImages.filter(Boolean)
+      : cleanupImages
+        ? [cleanupImages]
+        : [];
+    return invoke<void>("hide_quick_note_window", {
+      cleanupImagePath: list.length === 1 ? list[0] : null,
+      cleanupImagePaths: list.length > 0 ? list : null,
+    });
+  },
   testCaptureToast: () => invoke<void>("test_capture_toast"),
   hideToTray: () => invoke<void>("hide_to_tray"),
   exitApp: () => invoke<void>("exit_app"),
@@ -184,6 +195,15 @@ export const api = {
     invoke<void>("cleanup_unused_journal_images", { paths }),
   saveJournalThumbnail: (originalPath: string, bytes: number[]) =>
     invoke<string>("save_journal_thumbnail", { originalPath, bytes }),
+  setWindowTheme: (theme: string) => invoke<void>("set_window_theme", { theme }),
+  listPendingScreenshots: (gameId?: string) =>
+    invoke<PendingScreenshot[]>("list_pending_screenshots", {
+      gameId: gameId || null,
+    }),
+  deletePendingScreenshots: (ids: string[], deleteFiles = true) =>
+    invoke<number>("delete_pending_screenshots", { ids, deleteFiles }),
+  captureQuickNoteExtraShot: () =>
+    invoke<PendingScreenshot>("capture_quick_note_extra_shot"),
 };
 
 export async function openExternalUrl(url: string) {

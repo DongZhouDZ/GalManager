@@ -11,12 +11,12 @@ mod updater;
 use db::Database;
 use launcher::RunningMap;
 use models::{
-    AppSettings, BatchImportItem, BatchImportSummary, Collection, CoverSyncSummary,
-    CoverUpdatedPayload, DailyPlayStat, EnrichMetadataSummary, Game, GameInput, JournalEntry,
-    JournalEntryInput, JournalImageInput, MetadataUpdatedPayload, PlaySession, RunningGameInfo,
-    ScannedGameCandidate, ScraperResult, TitleSyncSummary,
+    default_silent_screenshot_mode, AppSettings, BatchImportItem, BatchImportSummary, Collection,
+    CoverSyncSummary, CoverUpdatedPayload, DailyPlayStat, EnrichMetadataSummary, Game, GameInput,
+    JournalEntry, JournalEntryInput, JournalImageInput, MetadataUpdatedPayload, PendingScreenshot,
+    PlaySession, RunningGameInfo, ScannedGameCandidate, ScraperResult, TitleSyncSummary,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -705,6 +705,7 @@ fn save_settings(
     quick_note_hotkey: Option<String>,
     capture_mode: Option<String>,
     capture_format: Option<String>,
+    silent_screenshot_mode: Option<String>,
     post_session_journal_prompt: Option<bool>,
 ) -> Result<AppSettings, String> {
     let existing = state.db.get_settings().ok();
@@ -732,6 +733,9 @@ fn save_settings(
     let resolved_capture_format = capture_format
         .or_else(|| existing.as_ref().map(|s| s.capture_format.clone()))
         .unwrap_or_else(|| "jpg".to_string());
+    let resolved_silent_screenshot_mode = silent_screenshot_mode
+        .or_else(|| existing.as_ref().map(|s| s.silent_screenshot_mode.clone()))
+        .unwrap_or_else(default_silent_screenshot_mode);
     let resolved_post_session_prompt = post_session_journal_prompt
         .or_else(|| existing.as_ref().map(|s| s.post_session_journal_prompt))
         .unwrap_or(true);
@@ -753,6 +757,7 @@ fn save_settings(
             &resolved_qn_hk,
             &resolved_capture_mode,
             &resolved_capture_format,
+            &resolved_silent_screenshot_mode,
             resolved_post_session_prompt,
         )
         .map_err(|e| e.to_string())?;
@@ -1784,6 +1789,28 @@ fn delete_journal_entry(
 }
 
 #[tauri::command]
+fn list_pending_screenshots(
+    state: State<'_, AppState>,
+    game_id: Option<String>,
+) -> Result<Vec<PendingScreenshot>, String> {
+    state.db.list_pending_screenshots(game_id.as_deref())
+}
+
+#[tauri::command]
+fn delete_pending_screenshots(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+    delete_files: Option<bool>,
+) -> Result<usize, String> {
+    let deleted = state
+        .db
+        .delete_pending_screenshots(&ids, delete_files.unwrap_or(true))?;
+    let _ = app.emit("pending-screenshots-updated", ());
+    Ok(deleted)
+}
+
+#[tauri::command]
 fn import_journal_image_file(
     state: State<'_, AppState>,
     source_path: String,
@@ -2091,6 +2118,14 @@ mod quick_note_tests {
     }
 }
 
+struct CaptureBusyReset(Arc<AtomicBool>);
+
+impl Drop for CaptureBusyReset {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
 fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
@@ -2105,18 +2140,12 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
 
     let db = state.db.clone();
     let running = state.running.clone();
-    let busy = state.capture_busy.clone();
+    let busy_guard = CaptureBusyReset(state.capture_busy.clone());
     let pending_qn = state.pending_quick_note.clone();
     let qn_visible = state.quick_note_visible.clone();
 
     std::thread::spawn(move || {
-        struct BusyReset(Arc<AtomicBool>);
-        impl Drop for BusyReset {
-            fn drop(&mut self) {
-                self.0.store(false, Ordering::SeqCst);
-            }
-        }
-        let _guard = BusyReset(busy);
+        let _guard = busy_guard;
 
         let settings = match db.get_settings() {
             Ok(s) => s,
@@ -2163,6 +2192,35 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
                     &settings.capture_format,
                 ) {
                     Ok(cap) => {
+                        let magpie = if cap.used_magpie { " · Magpie" } else { "" };
+                        if settings.silent_screenshot_mode != "instant" {
+                            match db.add_pending_screenshot(
+                                &game_id,
+                                &dest.to_string_lossy(),
+                                cap.width as i32,
+                                cap.height as i32,
+                                cap.used_magpie,
+                            ) {
+                                Ok(_) => {
+                                    let _ = app.emit("pending-screenshots-updated", ());
+                                    let count = db.count_pending_screenshots_for_game(&game_id);
+                                    show_capture_toast(
+                                        &app,
+                                        format!("已暂存《{}》截图", game_title),
+                                        format!(
+                                            "{}x{}{magpie} · 待整理 {count} 张",
+                                            cap.width, cap.height
+                                        ),
+                                    );
+                                }
+                                Err(err) => {
+                                    let _ = std::fs::remove_file(&dest);
+                                    show_capture_toast(&app, "暂存截图失败".to_string(), err);
+                                }
+                            }
+                            return;
+                        }
+
                         let input = JournalEntryInput {
                             id: None,
                             game_id,
@@ -2183,16 +2241,10 @@ fn handle_hotkey_trigger(app: AppHandle, action: hotkeys::HotkeyAction) {
                         };
                         if db.save_journal_entry(input).is_ok() {
                             let _ = app.emit("journal-updated", ());
-                            let sub = format!(
-                                "{}×{}{}",
-                                cap.width,
-                                cap.height,
-                                if cap.used_magpie { " · Magpie" } else { "" }
-                            );
                             show_capture_toast(
                                 &app,
                                 format!("已截图保存到《{}》", game_title),
-                                sub,
+                                format!("{}×{}{magpie}", cap.width, cap.height),
                             );
                         } else {
                             let _ = std::fs::remove_file(&dest);
@@ -2305,6 +2357,17 @@ fn set_route_color(
 }
 
 #[tauri::command]
+fn set_window_theme(app: AppHandle, theme: String) {
+    if let Some(main_win) = app.get_webview_window("main") {
+        #[cfg(target_os = "windows")]
+        if let Ok(hwnd) = main_win.hwnd() {
+            capture::apply_window_titlebar_theme(hwnd.0 as isize, &theme);
+        }
+    }
+    let _ = app.emit("theme-updated", &theme);
+}
+
+#[tauri::command]
 fn get_hotkey_warnings(state: State<'_, AppState>) -> Vec<String> {
     state.hotkeys.warnings()
 }
@@ -2320,16 +2383,95 @@ fn get_pending_capture_toast(state: State<'_, AppState>) -> Option<CaptureToastP
 }
 
 #[tauri::command]
+async fn capture_quick_note_extra_shot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<PendingScreenshot, String> {
+    if state
+        .capture_busy
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("截图正在进行，请稍后重试".to_string());
+    }
+    let busy_guard = CaptureBusyReset(state.capture_busy.clone());
+    let db = state.db.clone();
+
+    tokio::task::spawn_blocking(move || {
+        let _guard = busy_guard;
+        let settings = db.get_settings().map_err(|e| e.to_string())?;
+        let win = app
+            .get_webview_window("quick-note")
+            .ok_or_else(|| "速记窗口不存在".to_string())?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let dest = db
+            .journal_dir()
+            .join(format!("shot_{id}.{}", settings.capture_format));
+
+        #[cfg(target_os = "windows")]
+        if let Ok(hwnd) = win.hwnd() {
+            capture::hide_window_native(hwnd.0 as isize);
+        }
+        let capture_result = win
+            .hide()
+            .map_err(|e| format!("隐藏速记窗口失败: {e}"))
+            .and_then(|()| {
+                std::thread::sleep(Duration::from_millis(180));
+                capture::capture_screen_to_file(
+                    &dest,
+                    &settings.capture_mode,
+                    &settings.capture_format,
+                )
+            });
+        let _ = win.show();
+        let _ = win.set_focus();
+
+        let cap = capture_result.inspect_err(|_| {
+            let _ = std::fs::remove_file(&dest);
+        })?;
+        Ok(PendingScreenshot {
+            id,
+            game_id: String::new(),
+            image_path: dest.to_string_lossy().to_string(),
+            width: cap.width as i32,
+            height: cap.height as i32,
+            used_magpie: cap.used_magpie,
+            created_at: chrono::Utc::now().to_rfc3339(),
+        })
+    })
+    .await
+    .map_err(|e| format!("速记截图任务失败: {e}"))?
+}
+
+#[tauri::command]
+fn stash_quick_note_window(app: AppHandle, state: State<'_, AppState>) {
+    state.quick_note_visible.store(false, Ordering::SeqCst);
+    if let Some(win) = app.get_webview_window("quick-note") {
+        #[cfg(target_os = "windows")]
+        if let Ok(hwnd) = win.hwnd() {
+            capture::hide_window_native(hwnd.0 as isize);
+        }
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
 fn hide_quick_note_window(
     app: AppHandle,
     state: State<'_, AppState>,
     cleanup_image_path: Option<String>,
+    cleanup_image_paths: Option<Vec<String>>,
 ) {
     state.quick_note_visible.store(false, Ordering::SeqCst);
     if let Ok(mut guard) = state.pending_quick_note.lock() {
         *guard = None;
     }
-    if let Some(path) = cleanup_image_path {
+    let paths: HashSet<_> = cleanup_image_paths
+        .unwrap_or_default()
+        .into_iter()
+        .chain(cleanup_image_path)
+        .collect();
+    for path in paths {
         if !path.trim().is_empty() {
             let _ = state.db.cleanup_unused_journal_image(&path);
         }
@@ -2394,6 +2536,16 @@ pub fn run() {
                 pending_toast: Arc::new(Mutex::new(None)),
             });
             if let Some(main_win) = app.get_webview_window("main") {
+                #[cfg(target_os = "windows")]
+                if let Ok(hwnd) = main_win.hwnd() {
+                    let boot_theme = initial_settings
+                        .as_ref()
+                        .map(|s| s.theme.as_str())
+                        .unwrap_or("slate");
+                    if boot_theme != "system" {
+                        capture::apply_window_titlebar_theme(hwnd.0 as isize, boot_theme);
+                    }
+                }
                 setup_window_state_persistence(main_win, window_state_path);
             }
             setup_system_tray(app)?;
@@ -2446,16 +2598,21 @@ pub fn run() {
             list_journal_entries,
             save_journal_entry,
             delete_journal_entry,
+            list_pending_screenshots,
+            delete_pending_screenshots,
             import_journal_image_file,
             save_journal_image_bytes,
             cleanup_unused_journal_images,
             save_journal_thumbnail,
+            set_window_theme,
             get_hotkey_warnings,
             get_route_colors,
             set_route_color,
             get_pending_quick_note,
             get_pending_capture_toast,
+            stash_quick_note_window,
             hide_quick_note_window,
+            capture_quick_note_extra_shot,
             test_capture_toast,
         ])
         .run(tauri::generate_context!())
