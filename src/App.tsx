@@ -893,7 +893,8 @@ function App() {
   async function handleStopGame(gameId: string) {
     try {
       await api.stopGame(gameId);
-      setRunningGames((prev) => prev.filter((r) => r.gameId !== gameId));
+      // 保留运行/结算中标记，等待后端写入时长并触发 game-session-ended 后再移除，
+      // 避免用户刚点停止就立即关窗退出导致丢掉本局时长。
       notify("已停止游戏，正在结算本次游玩时长");
     } catch (err) {
       notify(String(err), true);

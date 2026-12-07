@@ -118,7 +118,8 @@ export function groupJournalByGameTrack(
 
   const tracks: JournalGameTrack[] = [];
   for (const [gameId, gameEntries] of entriesByGame) {
-    gameEntries.sort((left, right) => compareCreatedAt(left.createdAt, right.createdAt));
+    // 胶片轨内部按时间倒序排列（最新记录在最左侧，方便一眼看到最近进展）
+    gameEntries.sort((left, right) => compareCreatedAt(right.createdAt, left.createdAt));
 
     let imageCount = 0;
     const routes = new Set<string>();
@@ -136,7 +137,7 @@ export function groupJournalByGameTrack(
     tracks.push({
       gameId,
       game: gameMap.get(gameId),
-      latestAt: gameEntries[gameEntries.length - 1].createdAt,
+      latestAt: gameEntries[0].createdAt,
       entryCount: gameEntries.length,
       imageCount,
       routeCount: routes.size,

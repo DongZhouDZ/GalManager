@@ -63,6 +63,7 @@ export function QuickNoteWindow() {
   const [spoiler, setSpoiler] = useState(false);
   const [shots, setShots] = useState<QuickNoteShot[]>([]);
   const [activeShotIndex, setActiveShotIndex] = useState(0);
+  const savingRef = useRef(false);
   const [capturingExtra, setCapturingExtra] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedImageNotice, setSavedImageNotice] = useState(false);
@@ -297,6 +298,7 @@ export function QuickNoteWindow() {
   }
 
   async function handleSave() {
+    if (savingRef.current || saving || capturingExtra) return;
     if (!gameId) {
       setError("请选择关联作品");
       return;
@@ -305,6 +307,7 @@ export function QuickNoteWindow() {
       setError("请至少保留一张截图或填写一点感想");
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -341,6 +344,7 @@ export function QuickNoteWindow() {
     } catch (err) {
       setError(String(err));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }

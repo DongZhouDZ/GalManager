@@ -402,7 +402,19 @@ fn save_target(entry: &BackupSaveEntry, data_dir: &Path) -> Result<(PathBuf, boo
             return Ok((path, false));
         }
     }
-    let folder = safe_relative(&sanitize_folder_name(&entry.title))?;
+    let base_name = sanitize_folder_name(&entry.title);
+    let short_id: String = entry
+        .game_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(8)
+        .collect();
+    let folder_name = if short_id.is_empty() {
+        base_name
+    } else {
+        format!("{}_{}", base_name, short_id)
+    };
+    let folder = safe_relative(&folder_name)?;
     let target = checked_save_path(&data_dir.join("imported-saves").join(folder))?;
     Ok((target, true))
 }
@@ -1278,6 +1290,35 @@ mod tests {
         assert_eq!(restored_entries[0].title, "火箭结局");
         assert_eq!(restored_entries[0].images.len(), 1);
         assert!(Path::new(&restored_entries[0].images[0].image_path).is_file());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn fallback_save_targets_isolate_same_title_games() {
+        let base = std::env::temp_dir().join(format!(
+            "galmanager_fallback_save_isolation_{}",
+            uuid::Uuid::new_v4()
+        ));
+        let data_dir = base.join("data");
+        std::fs::create_dir_all(&data_dir).unwrap();
+
+        let make_entry = |id: &str| BackupSaveEntry {
+            game_id: id.to_string(),
+            title: "Same Title".to_string(),
+            original_save_dir: "Z:\\nonexistent-drive-galmanager\\save".to_string(),
+            portable_save_dir: None,
+            resolved_target_dir: String::new(),
+            file_count: 1,
+            total_bytes: 16,
+        };
+
+        let (target_a, fallback_a) = save_target(&make_entry("aaaa1111-0000-4000-8000-000000000001"), &data_dir).unwrap();
+        let (target_b, fallback_b) = save_target(&make_entry("bbbb2222-0000-4000-8000-000000000002"), &data_dir).unwrap();
+
+        assert!(fallback_a);
+        assert!(fallback_b);
+        assert_ne!(target_a, target_b);
 
         let _ = std::fs::remove_dir_all(&base);
     }

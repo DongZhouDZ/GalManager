@@ -13,6 +13,7 @@ dist-ssr
 *.local
 data/
 demo-showcase-data/
+demo-portable/
 data-dir.txt
 /*.bat
 
