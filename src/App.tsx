@@ -188,6 +188,7 @@ function App() {
   settingsRef.current = settings;
   const runningGamesRef = useRef(runningGames);
   runningGamesRef.current = runningGames;
+  const runningSeqRef = useRef(0);
   const [activeNav, setActiveNav] = useState<NavSection>("home");
   const [statsPeriod, setStatsPeriod] = useState<StatsPeriodMode>("month");
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
@@ -310,6 +311,7 @@ function App() {
   }
 
   async function refreshAll() {
+    const seq = ++runningSeqRef.current;
     try {
       const [gList, colList, st, running, jList, pendingList] =
         await Promise.all([
@@ -323,7 +325,9 @@ function App() {
       setGames(gList);
       setCollections(colList);
       setSettings(st);
-      setRunningGames(running);
+      if (seq === runningSeqRef.current) {
+        setRunningGames(running);
+      }
       setJournalEntries(jList);
       setPendingScreenshots(pendingList);
     } catch (err) {
@@ -379,6 +383,7 @@ function App() {
   }, [settings.theme]);
 
   useEffect(() => {
+    const initSeq = ++runningSeqRef.current;
     (async () => {
       try {
         const [gList, colList, st, running, jList, pendingList] =
@@ -393,7 +398,9 @@ function App() {
         setGames(gList);
         setCollections(colList);
         setSettings(st);
-        setRunningGames(running);
+        if (initSeq === runningSeqRef.current) {
+          setRunningGames(running);
+        }
         setJournalEntries(jList);
         setPendingScreenshots(pendingList);
         setActiveNav(st.startupPage === "all" ? "all" : "home");
@@ -420,6 +427,12 @@ function App() {
             `记录「${gameTitle}」本次游玩时长失败${error ? `：${error}` : ""}`,
             true
           );
+          return;
+        }
+        if (durationSeconds === 0) {
+          if (error) {
+            notify(error, false);
+          }
           return;
         }
         void api
@@ -876,14 +889,15 @@ function App() {
   async function handleLaunchGame(game: Game) {
     try {
       const info = await api.launchGame(game.id);
-      if (game.launchType !== "steam") {
-        setRunningGames((prev) => [
-          ...prev.filter((r) => r.gameId !== info.gameId),
-          info,
-        ]);
-        notify(`已启动「${game.title}」，开始自动统计游玩时长`);
+      runningSeqRef.current += 1;
+      setRunningGames((prev) => [
+        ...prev.filter((r) => r.gameId !== info.gameId),
+        info,
+      ]);
+      if (game.launchType === "steam") {
+        notify(`已通过 Steam 唤起「${game.title}」，游戏启动后将自动统计游玩时长`);
       } else {
-        notify(`已通过 Steam 唤起「${game.title}」`);
+        notify(`已启动「${game.title}」，开始自动统计游玩时长`);
       }
     } catch (err) {
       notify(String(err), true);
@@ -895,7 +909,7 @@ function App() {
       await api.stopGame(gameId);
       // 保留运行/结算中标记，等待后端写入时长并触发 game-session-ended 后再移除，
       // 避免用户刚点停止就立即关窗退出导致丢掉本局时长。
-      notify("已停止游戏，正在结算本次游玩时长");
+      notify("已发送停止请求，正在同步状态");
     } catch (err) {
       notify(String(err), true);
     }

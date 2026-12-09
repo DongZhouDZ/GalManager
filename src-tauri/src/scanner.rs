@@ -463,6 +463,49 @@ fn discover_steamapps_dirs() -> Vec<PathBuf> {
     steamapps_set.into_values().collect()
 }
 
+fn read_steam_manifest(path: &Path) -> Option<(String, String, String)> {
+    let content = fs::read_to_string(path).ok()?;
+    let mut appid = String::new();
+    let mut name = String::new();
+    let mut installdir = String::new();
+    for line in content.lines() {
+        if let Some((k, v)) = extract_vdf_quoted_pair(line) {
+            match k.to_lowercase().as_str() {
+                "appid" => appid = v,
+                "name" => name = v,
+                "installdir" => installdir = v,
+                _ => {}
+            }
+        }
+    }
+    Some((appid, name, installdir))
+}
+
+pub fn find_steam_game_dir(steam_app_id: &str) -> Option<PathBuf> {
+    let appid = steam_app_id.trim();
+    if appid.is_empty() || !appid.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    find_steam_game_dir_in_libraries(appid, &discover_steamapps_dirs())
+}
+
+fn find_steam_game_dir_in_libraries(appid: &str, libraries: &[PathBuf]) -> Option<PathBuf> {
+    let manifest = format!("appmanifest_{appid}.acf");
+    libraries.iter().find_map(|library| {
+        let (manifest_appid, _, installdir) = read_steam_manifest(&library.join(&manifest))?;
+        // installdir 应当是 common 下的单个目录名。
+        if manifest_appid != appid
+            || installdir.is_empty()
+            || installdir.contains(['/', '\\', ':'])
+            || matches!(installdir.as_str(), "." | "..")
+        {
+            return None;
+        }
+        let dir = library.join("common").join(installdir);
+        dir.is_dir().then_some(dir)
+    })
+}
+
 /// 扫描本机所有已安装的 Steam 游戏
 pub fn scan_steam_games(existing_games: &[Game]) -> Result<Vec<ScannedGameCandidate>, String> {
     let steamapps_dirs = discover_steamapps_dirs();
@@ -490,25 +533,9 @@ pub fn scan_steam_games(existing_games: &[Game]) -> Result<Vec<ScannedGameCandid
                 continue;
             }
 
-            let content = match fs::read_to_string(&path) {
-                Ok(c) => c,
-                Err(_) => continue,
+            let Some((appid, name, installdir)) = read_steam_manifest(&path) else {
+                continue;
             };
-
-            let mut appid = String::new();
-            let mut name = String::new();
-            let mut installdir = String::new();
-
-            for line in content.lines() {
-                if let Some((k, v)) = extract_vdf_quoted_pair(line) {
-                    match k.to_lowercase().as_str() {
-                        "appid" => appid = v,
-                        "name" => name = v,
-                        "installdir" => installdir = v,
-                        _ => {}
-                    }
-                }
-            }
 
             if appid.is_empty() || name.is_empty() {
                 continue;
@@ -577,4 +604,45 @@ pub fn scan_steam_games(existing_games: &[Game]) -> Result<Vec<ScannedGameCandid
     });
 
     Ok(results)
+}
+
+#[cfg(test)]
+mod steam_tests {
+    use super::*;
+
+    #[test]
+    fn manifest_lookup_finds_installed_game_in_a_second_library() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let first = root.join("first").join("steamapps");
+        let second = root.join("second").join("steamapps");
+        let installed = second.join("common").join("Game Folder");
+        fs::create_dir_all(first.join("common")).unwrap();
+        fs::create_dir_all(&installed).unwrap();
+        let manifest = |appid, installdir| {
+            format!(
+                "\"AppState\"\n{{\n\"appid\" \"{appid}\"\n\"name\" \"Game\"\n\"InstallDir\" \"{installdir}\"\n}}\n"
+            )
+        };
+        fs::write(first.join("appmanifest_42.acf"), manifest("42", "Missing")).unwrap();
+        fs::write(
+            second.join("appmanifest_42.acf"),
+            manifest("42", "Game Folder"),
+        )
+        .unwrap();
+        fs::write(
+            second.join("appmanifest_99.acf"),
+            manifest("42", "Game Folder"),
+        )
+        .unwrap();
+        fs::write(second.join("appmanifest_100.acf"), manifest("100", "")).unwrap();
+        let libraries = [first, second];
+        assert_eq!(
+            find_steam_game_dir_in_libraries("42", &libraries),
+            Some(installed)
+        );
+        assert_eq!(find_steam_game_dir_in_libraries("99", &libraries), None);
+        assert_eq!(find_steam_game_dir_in_libraries("100", &libraries), None);
+        assert_eq!(find_steam_game_dir_in_libraries("101", &libraries), None);
+        fs::remove_dir_all(root).unwrap();
+    }
 }
