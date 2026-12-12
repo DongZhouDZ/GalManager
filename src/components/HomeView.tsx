@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  AlertCircle,
   BarChart3,
   Calendar,
   ChevronLeft,
@@ -14,13 +15,16 @@ import {
   MoreHorizontal,
   Play,
   Plus,
+  RefreshCw,
   Square,
   Star,
   Trophy,
 } from "lucide-react";
 import { api, formatDateShort, formatPlayTime, resolveImageSrc } from "../api";
 import { EASE_OUT, SPRING_GENTLE, isReducedMotionActive } from "../motion";
+import { computeQuickPlayStats, parseLocalDateKey } from "../playtimeStats";
 import type { Game, PlaySession, StatsPeriodMode } from "../types";
+import { useLocalDayKey } from "../useLocalDayKey";
 import { FadeImage } from "./FadeImage";
 import { RippleButton } from "./RippleButton";
 import { TiltCard } from "./TiltCard";
@@ -57,6 +61,10 @@ export function HomeView({
   onCloseContextMenu,
 }: HomeViewProps) {
   const [sessions, setSessions] = useState<PlaySession[]>([]);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [reloadingSessions, setReloadingSessions] = useState(false);
+  const sessionsLoadSeqRef = useRef(0);
+  const dayKey = useLocalDayKey();
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroDir, setHeroDir] = useState(1);
 
@@ -70,12 +78,36 @@ export function HomeView({
   const [rollSpinCount, setRollSpinCount] = useState(0);
   const rollTimersRef = useRef<number[]>([]);
 
+  const loadSessions = useCallback(async () => {
+    const seq = ++sessionsLoadSeqRef.current;
+    setReloadingSessions(true);
+    try {
+      const list = await api.listAllPlaySessions();
+      if (seq !== sessionsLoadSeqRef.current) return;
+      setSessions(list);
+      setSessionsError(null);
+    } catch (err) {
+      if (seq !== sessionsLoadSeqRef.current) return;
+      // 读取失败时保留已有统计，不静默清空
+      setSessionsError(`读取游玩记录失败：${String(err)}`);
+    } finally {
+      if (seq === sessionsLoadSeqRef.current) {
+        setReloadingSessions(false);
+      }
+    }
+  }, []);
+
+  const sessionsSyncKey = useMemo(
+    () =>
+      games
+        .map((g) => `${g.id}:${g.playTimeSeconds}:${g.lastPlayedAt ?? ""}`)
+        .join("|"),
+    [games]
+  );
+
   useEffect(() => {
-    api
-      .listAllPlaySessions()
-      .then(setSessions)
-      .catch(() => setSessions([]));
-  }, [games]);
+    void loadSessions();
+  }, [sessionsSyncKey, loadSessions]);
 
   useEffect(() => {
     return () => {
@@ -115,37 +147,11 @@ export function HomeView({
     setHeroIndex(idx);
   }
 
-  // 今日 / 本周 / 本月游玩时长速览
+  // 今日 / 本周 / 本月游玩时长速览（统一按本地自然日拆分跨午夜，并在跨零点 / 托盘唤醒后自动刷新）
   const quickStats = useMemo(() => {
-    const now = new Date();
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-
-    const day = now.getDay();
-    const diffToMon = day === 0 ? -6 : 1 - day;
-    const weekStart = new Date(todayStart);
-    weekStart.setDate(todayStart.getDate() + diffToMon);
-
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    let todaySeconds = 0;
-    let weekSeconds = 0;
-    let monthSeconds = 0;
-    for (const s of sessions) {
-      const dt = new Date(s.startedAt);
-      if (Number.isNaN(dt.getTime())) continue;
-      if (dt >= todayStart) todaySeconds += s.durationSeconds;
-      if (dt >= weekStart) weekSeconds += s.durationSeconds;
-      if (dt >= monthStart) monthSeconds += s.durationSeconds;
-    }
-
-    const lifetimeSeconds = games.reduce(
-      (sum, g) => sum + g.playTimeSeconds,
-      0
-    );
-
-    return { todaySeconds, weekSeconds, monthSeconds, lifetimeSeconds };
-  }, [sessions, games]);
+    const today = parseLocalDateKey(dayKey) ?? new Date();
+    return computeQuickPlayStats(sessions, games, today);
+  }, [sessions, games, dayKey]);
 
   // 「今天推什么？」按所选范围随机抽签
   const randomPool = useMemo(() => {
@@ -440,6 +446,25 @@ export function HomeView({
       )}
 
       {/* 2. 今日 / 本周 / 本月 / 生涯 / 收藏速览条 */}
+      {sessionsError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <span className="truncate">{sessionsError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadSessions()}
+            disabled={reloadingSessions}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+          >
+            <RefreshCw
+              className={`h-3 w-3 ${reloadingSessions ? "animate-spin" : ""}`}
+            />
+            重新加载
+          </button>
+        </div>
+      )}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <div
           onClick={() => onGoStats("day")}

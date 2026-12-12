@@ -2,9 +2,9 @@ use crate::models::{
     default_silent_screenshot_mode, AppSettings, Collection, DailyPlayStat, Game, GameInput,
     JournalEntry, JournalEntryInput, JournalImage, PendingScreenshot, PlaySession,
 };
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Local, TimeZone, Utc};
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Result};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, RwLock};
 use uuid::Uuid;
@@ -955,15 +955,24 @@ impl Database {
              VALUES (?1, ?2, ?3, ?4)",
             params![game_id, started_at, ended_at, duration_seconds],
         )?;
+        let current_last: Option<String> = tx
+            .query_row(
+                "SELECT last_played_at FROM games WHERE id = ?1",
+                params![game_id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        let next_last = match current_last.as_deref() {
+            Some(existing) if !is_timestamp_later(ended_at, existing) => existing.to_string(),
+            _ => ended_at.to_string(),
+        };
         tx.execute(
             "UPDATE games
              SET play_time_seconds = play_time_seconds + ?1,
-                 last_played_at = CASE
-                     WHEN last_played_at IS NULL OR ?2 > last_played_at THEN ?2
-                     ELSE last_played_at
-                 END
+                 last_played_at = ?2
              WHERE id = ?3",
-            params![duration_seconds, ended_at, game_id],
+            params![duration_seconds, next_last, game_id],
         )?;
         tx.commit()?;
         Ok(self.get_game(game_id)?.expect("Game must exist"))
@@ -972,17 +981,43 @@ impl Database {
     pub fn delete_play_session(&self, session_id: i64) -> Result<Game> {
         let mut conn = self.connect()?;
         let tx = conn.transaction()?;
-        let (game_id, duration): (String, i64) = tx.query_row(
-            "SELECT game_id, duration_seconds FROM play_sessions WHERE id = ?1",
+        let (game_id, duration, deleted_ended_at): (String, i64, String) = tx.query_row(
+            "SELECT game_id, duration_seconds, ended_at FROM play_sessions WHERE id = ?1",
             params![session_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?;
         tx.execute("DELETE FROM play_sessions WHERE id = ?1", params![session_id])?;
+
+        let current_last: Option<String> = tx
+            .query_row(
+                "SELECT last_played_at FROM games WHERE id = ?1",
+                params![game_id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+
+        let remaining_ends: Vec<String> = {
+            let mut stmt =
+                tx.prepare("SELECT ended_at FROM play_sessions WHERE game_id = ?1")?;
+            let rows = stmt.query_map(params![game_id], |row| row.get::<_, String>(0))?;
+            rows.collect::<Result<Vec<_>>>()?
+        };
+        let latest_remaining = pick_latest_timestamp(&remaining_ends);
+        let next_last = if current_last.as_deref() == Some(deleted_ended_at.as_str())
+            || current_last.is_none()
+        {
+            latest_remaining
+        } else {
+            current_last
+        };
+
         tx.execute(
             "UPDATE games
-             SET play_time_seconds = MAX(0, play_time_seconds - ?1)
-             WHERE id = ?2",
-            params![duration, game_id],
+             SET play_time_seconds = MAX(0, play_time_seconds - ?1),
+                 last_played_at = ?2
+             WHERE id = ?3",
+            params![duration, next_last, game_id],
         )?;
         tx.commit()?;
         Ok(self.get_game(&game_id)?.expect("Game must exist"))
@@ -994,8 +1029,7 @@ impl Database {
             "SELECT id, game_id, started_at, ended_at, duration_seconds
              FROM play_sessions
              WHERE game_id = ?1
-             ORDER BY started_at DESC
-             LIMIT 30",
+             ORDER BY started_at DESC, id DESC",
         )?;
         let rows = stmt.query_map(params![game_id], |row| {
             Ok(PlaySession {
@@ -1018,7 +1052,7 @@ impl Database {
         let mut stmt = conn.prepare(
             "SELECT id, game_id, started_at, ended_at, duration_seconds
              FROM play_sessions
-             ORDER BY started_at ASC",
+             ORDER BY started_at ASC, id ASC",
         )?;
         let rows = stmt.query_map([], |row| {
             Ok(PlaySession {
@@ -1039,22 +1073,18 @@ impl Database {
     pub fn list_daily_play_stats(&self) -> Result<Vec<DailyPlayStat>> {
         let conn = self.connect()?;
         let mut stmt = conn.prepare(
-            "SELECT substr(started_at, 1, 10) AS day, SUM(duration_seconds) AS total
+            "SELECT started_at, duration_seconds
              FROM play_sessions
-             GROUP BY day
-             ORDER BY day ASC",
+             ORDER BY started_at ASC, id ASC",
         )?;
-        let rows = stmt.query_map([], |row| {
-            Ok(DailyPlayStat {
-                date: row.get(0)?,
-                duration_seconds: row.get(1)?,
-            })
+        let raw_rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
         })?;
-        let mut stats = Vec::new();
-        for item in rows {
-            stats.push(item?);
+        let mut pairs = Vec::new();
+        for item in raw_rows {
+            pairs.push(item?);
         }
-        Ok(stats)
+        Ok(aggregate_daily_play_stats_in_tz(&pairs, &Local))
     }
 
     pub fn get_settings(&self) -> Result<AppSettings> {
@@ -2226,4 +2256,189 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn list_play_sessions_returns_more_than_thirty_and_hundred_records() {
+        let dir = make_temp_dir("sessions_over_100");
+        let db = Database::new(dir.clone()).unwrap();
+        let game = db
+            .save_game(make_game_input("长篇大作", "playing"))
+            .unwrap();
+
+        for idx in 0..105i64 {
+            let start = DateTime::parse_from_rfc3339("2026-01-01T12:00:00Z").unwrap()
+                + Duration::hours(idx * 2);
+            let end = start + Duration::seconds(600);
+            db.record_play_session(&game.id, &start.to_rfc3339(), &end.to_rfc3339(), 600)
+                .unwrap();
+        }
+
+        let sessions = db.list_play_sessions(&game.id).unwrap();
+        assert_eq!(sessions.len(), 105);
+        let refreshed = db.get_game(&game.id).unwrap().unwrap();
+        assert_eq!(refreshed.play_time_seconds, 105 * 600);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn list_daily_play_stats_splits_cross_midnight_in_local_timezone() {
+        let plus8 = chrono::FixedOffset::east_opt(8 * 3600).unwrap();
+        // 1) UTC 2026-12-10T15:30:00Z = 东八区 2026-12-10 23:30:00，持续 2.5 小时（9000 秒）
+        //    应拆为 2026-12-10 1800 秒（30 分钟）与 2026-12-11 7200 秒（2 小时）
+        // 2) UTC 2026-12-31T15:45:00Z = 东八区 2026-12-31 23:45:00，持续 1 小时（3600 秒）
+        //    跨年应拆为 2026-12-31 900 秒与 2027-01-01 2700 秒
+        let rows = vec![
+            ("2026-12-10T15:30:00Z".to_string(), 9000),
+            ("2026-12-31T15:45:00Z".to_string(), 3600),
+        ];
+        let stats = aggregate_daily_play_stats_in_tz(&rows, &plus8);
+        assert_eq!(stats.len(), 4);
+        assert_eq!(stats[0].date, "2026-12-10");
+        assert_eq!(stats[0].duration_seconds, 1800);
+        assert_eq!(stats[1].date, "2026-12-11");
+        assert_eq!(stats[1].duration_seconds, 7200);
+        assert_eq!(stats[2].date, "2026-12-31");
+        assert_eq!(stats[2].duration_seconds, 900);
+        assert_eq!(stats[3].date, "2027-01-01");
+        assert_eq!(stats[3].duration_seconds, 2700);
+    }
+
+    #[test]
+    fn delete_play_session_syncs_last_played_at() {
+        let dir = make_temp_dir("delete_session_last_played");
+        let db = Database::new(dir.clone()).unwrap();
+        let game = db.save_game(make_game_input("测试作品", "unplayed")).unwrap();
+        assert_eq!(game.last_played_at, None);
+
+        // 先添加昨天记录，再补录今天记录
+        let g1 = db
+            .add_manual_play_session(
+                &game.id,
+                "2026-12-11T10:00:00Z",
+                "2026-12-11T11:00:00Z",
+                3600,
+            )
+            .unwrap();
+        assert_eq!(g1.last_played_at.as_deref(), Some("2026-12-11T11:00:00Z"));
+
+        let g2 = db
+            .add_manual_play_session(
+                &game.id,
+                "2026-12-12T08:00:00Z",
+                "2026-12-12T09:00:00Z",
+                3600,
+            )
+            .unwrap();
+        assert_eq!(g2.last_played_at.as_deref(), Some("2026-12-12T09:00:00Z"));
+
+        let sessions = db.list_play_sessions(&game.id).unwrap();
+        assert_eq!(sessions.len(), 2);
+        let today_id = sessions[0].id;
+        let yesterday_id = sessions[1].id;
+
+        // 删除今天记录后，last_played_at 应回退到昨天记录的 ended_at
+        let after_del_today = db.delete_play_session(today_id).unwrap();
+        assert_eq!(after_del_today.play_time_seconds, 3600);
+        assert_eq!(
+            after_del_today.last_played_at.as_deref(),
+            Some("2026-12-11T11:00:00Z")
+        );
+
+        // 再删掉仅剩的昨天记录，last_played_at 应清空为 None
+        let after_del_all = db.delete_play_session(yesterday_id).unwrap();
+        assert_eq!(after_del_all.play_time_seconds, 0);
+        assert_eq!(after_del_all.last_played_at, None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+fn is_timestamp_later(candidate: &str, existing: &str) -> bool {
+    match (
+        DateTime::parse_from_rfc3339(candidate),
+        DateTime::parse_from_rfc3339(existing),
+    ) {
+        (Ok(c), Ok(e)) => c.with_timezone(&Utc) > e.with_timezone(&Utc),
+        _ => candidate > existing,
+    }
+}
+
+fn pick_latest_timestamp(items: &[String]) -> Option<String> {
+    let mut best: Option<&String> = None;
+    for item in items {
+        match best {
+            None => best = Some(item),
+            Some(cur) if is_timestamp_later(item, cur) => best = Some(item),
+            _ => {}
+        }
+    }
+    best.cloned()
+}
+
+/// 按目标时区的自然日边界拆分并聚合每日游玩时长（支持跨午夜/跨月/跨年且严格秒数守恒）
+fn aggregate_daily_play_stats_in_tz<Tz: TimeZone>(
+    rows: &[(String, i64)],
+    tz: &Tz,
+) -> Vec<DailyPlayStat> {
+    let mut totals: BTreeMap<String, i64> = BTreeMap::new();
+
+    for (started_at, duration_seconds) in rows {
+        let total_sec = *duration_seconds;
+        if total_sec <= 0 {
+            continue;
+        }
+        let Ok(parsed) = DateTime::parse_from_rfc3339(started_at) else {
+            if started_at.len() >= 10 {
+                *totals.entry(started_at[..10].to_string()).or_insert(0) += total_sec;
+            }
+            continue;
+        };
+
+        let start_utc = parsed.with_timezone(&Utc);
+        let end_utc = start_utc + Duration::seconds(total_sec);
+        let mut cursor = start_utc;
+        let mut prev_cum = 0i64;
+
+        while cursor < end_utc {
+            let local_cur = cursor.with_timezone(tz);
+            let cur_date = local_cur.date_naive();
+            let day_key = cur_date.format("%Y-%m-%d").to_string();
+
+            let next_midnight_utc = cur_date
+                .succ_opt()
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .and_then(|naive| tz.from_local_datetime(&naive).earliest())
+                .map(|dt| dt.with_timezone(&Utc))
+                .filter(|&dt| dt > cursor)
+                .unwrap_or(end_utc);
+
+            let seg_end = if next_midnight_utc < end_utc {
+                next_midnight_utc
+            } else {
+                end_utc
+            };
+
+            let next_cum = if seg_end >= end_utc {
+                total_sec
+            } else {
+                let elapsed_ms = (seg_end - start_utc).num_milliseconds();
+                ((elapsed_ms as f64) / 1000.0).round() as i64
+            };
+            let seg_sec = (next_cum - prev_cum).max(0);
+            if seg_sec > 0 {
+                *totals.entry(day_key).or_insert(0) += seg_sec;
+            }
+            prev_cum = next_cum;
+            cursor = seg_end;
+        }
+    }
+
+    totals
+        .into_iter()
+        .map(|(date, duration_seconds)| DailyPlayStat {
+            date,
+            duration_seconds,
+        })
+        .collect()
 }

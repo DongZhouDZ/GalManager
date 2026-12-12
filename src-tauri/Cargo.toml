@@ -1,6 +1,6 @@
 [package]
 name = "gal-manager"
-version = "0.2.1"
+version = "0.2.2"
 description = "GalManager - 本地 Galgame 游戏管理器"
 authors = ["GalManager"]
 edition = "2024"

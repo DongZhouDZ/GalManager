@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Award,
@@ -19,6 +20,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   Save,
   Square,
   Star,
@@ -33,6 +35,7 @@ import {
   formatPlayTime,
   resolveImageSrc,
 } from "../api";
+import { toLocalDateKey } from "../playtimeStats";
 import {
   JOURNAL_TYPE_META,
   STATUS_META,
@@ -101,6 +104,11 @@ export function GameDetail({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const routeColors = useRouteColors();
   const [sessions, setSessions] = useState<PlaySession[]>([]);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [reloadingSessions, setReloadingSessions] = useState(false);
+  const [visibleSessionCount, setVisibleSessionCount] = useState(30);
+  const sessionLoadSeqRef = useRef(0);
+  const lastLoadedGameIdRef = useRef(game.id);
   const [notes, setNotes] = useState(game.notes);
   const [savingNotes, setSavingNotes] = useState(false);
   const [journalDisplayMode, setJournalDisplayMode] = useState<
@@ -136,8 +144,8 @@ export function GameDetail({
   const [deletingSession, setDeletingSession] = useState<PlaySession | null>(
     null
   );
-  const [sessionDate, setSessionDate] = useState(
-    new Date().toISOString().slice(0, 10)
+  const [sessionDate, setSessionDate] = useState(() =>
+    toLocalDateKey(new Date())
   );
   const [startTimeStr, setStartTimeStr] = useState("20:00");
   const [endTimeStr, setEndTimeStr] = useState("21:30");
@@ -188,19 +196,41 @@ export function GameDetail({
     return s !== null && e !== null && e <= s && computedSeconds > 0;
   })();
 
-  async function reloadSessions() {
-    try {
-      const list = await api.listPlaySessions(game.id);
-      setSessions(list);
-    } catch {
-      setSessions([]);
-    }
-  }
+  const reloadSessions = useCallback(
+    async (targetGameId = game.id) => {
+      const seq = ++sessionLoadSeqRef.current;
+      setReloadingSessions(true);
+      try {
+        const list = await api.listPlaySessions(targetGameId);
+        if (seq !== sessionLoadSeqRef.current) return;
+        setSessions(list);
+        setSessionsError(null);
+      } catch (err) {
+        if (seq !== sessionLoadSeqRef.current) return;
+        // 同一作品刷新失败时保留已有记录，不静默清空
+        setSessionsError(`读取游玩记录失败：${String(err)}`);
+      } finally {
+        if (seq === sessionLoadSeqRef.current) {
+          setReloadingSessions(false);
+        }
+      }
+    },
+    [game.id]
+  );
 
   useEffect(() => {
     setNotes(game.notes);
-    reloadSessions();
-  }, [game.id, game.playTimeSeconds, game.notes]);
+  }, [game.id, game.notes]);
+
+  useEffect(() => {
+    if (lastLoadedGameIdRef.current !== game.id) {
+      lastLoadedGameIdRef.current = game.id;
+      setSessions([]);
+      setSessionsError(null);
+      setVisibleSessionCount(30);
+    }
+    void reloadSessions(game.id);
+  }, [game.id, game.playTimeSeconds, game.lastPlayedAt, reloadSessions]);
 
   useEffect(() => {
     if (!isRunning || !runningStartedAt) return;
@@ -781,6 +811,9 @@ export function GameDetail({
           <GamePlaytimeChart
             sessions={sessions}
             totalPlayTimeSeconds={game.playTimeSeconds}
+            error={sessionsError}
+            loading={reloadingSessions}
+            onRetry={() => void reloadSessions(game.id)}
           />
 
           {/* 个人笔记 + 游玩记录 */}
@@ -810,12 +843,19 @@ export function GameDetail({
 
             <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-zinc-200">
-                  最近游玩记录
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-zinc-200">
+                    最近游玩记录
+                  </h2>
+                  {sessions.length > 0 && (
+                    <span className="text-[11px] text-zinc-500">
+                      ({sessions.length})
+                    </span>
+                  )}
+                </div>
                 <button
                   onClick={() => {
-                    setSessionDate(new Date().toISOString().slice(0, 10));
+                    setSessionDate(toLocalDateKey(new Date()));
                     setSessionModalOpen(true);
                   }}
                   className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/15 px-2.5 py-1 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/25 transition cursor-pointer"
@@ -824,13 +864,34 @@ export function GameDetail({
                   补录时长
                 </button>
               </div>
+              {sessionsError && (
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                    <span className="truncate">{sessionsError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void reloadSessions(game.id)}
+                    disabled={reloadingSessions}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${reloadingSessions ? "animate-spin" : ""}`}
+                    />
+                    重试
+                  </button>
+                </div>
+              )}
               {sessions.length === 0 ? (
                 <p className="text-xs text-zinc-500 py-8 text-center">
-                  暂无游玩记录，点击「开始游戏」自动计时，或点右上角「补录时长」手动添加。
+                  {sessionsError
+                    ? "游玩记录加载失败，请点击上方「重试」。"
+                    : "暂无游玩记录，点击「开始游戏」自动计时，或点右上角「补录时长」手动添加。"}
                 </p>
               ) : (
-                <div className="max-h-40 space-y-2 overflow-y-auto pr-1">
-                  {sessions.map((s) => (
+                <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
+                  {sessions.slice(0, visibleSessionCount).map((s) => (
                     <div
                       key={s.id}
                       className="group flex items-center justify-between rounded-xl bg-zinc-950/60 px-3 py-2 text-xs"
@@ -852,6 +913,37 @@ export function GameDetail({
                       </div>
                     </div>
                   ))}
+                  {(sessions.length > visibleSessionCount ||
+                    visibleSessionCount > 30) && (
+                    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-zinc-500">
+                      <span>
+                        已显示 {Math.min(visibleSessionCount, sessions.length)} /{" "}
+                        {sessions.length} 条
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {sessions.length > visibleSessionCount && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVisibleSessionCount((c) => c + 30)
+                            }
+                            className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-fuchsia-300 hover:border-fuchsia-500/40 hover:bg-fuchsia-500/10 transition cursor-pointer"
+                          >
+                            加载更多（+{Math.min(30, sessions.length - visibleSessionCount)}）
+                          </button>
+                        )}
+                        {visibleSessionCount > 30 && (
+                          <button
+                            type="button"
+                            onClick={() => setVisibleSessionCount(30)}
+                            className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2 py-1 text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                          >
+                            收起
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

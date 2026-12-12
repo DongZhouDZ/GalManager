@@ -1,292 +1,68 @@
-import { useMemo, useState } from "react";
-import { BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, BarChart3, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { formatPlayTime } from "../api";
+import {
+  adjustOffsetForDayChange,
+  computePeriodPlayStats,
+  formatCompactHours,
+  parseLocalDateKey,
+  resolveDrillDownTarget,
+} from "../playtimeStats";
 import type { PlaySession, StatsPeriodMode } from "../types";
+import { useLocalDayKey } from "../useLocalDayKey";
 import { RippleButton } from "./RippleButton";
 
 interface GamePlaytimeChartProps {
   sessions: PlaySession[];
   totalPlayTimeSeconds: number;
-}
-
-const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-const SUNDAY_FIRST_WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-
-function toLocalDateKey(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function getMonday(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return d;
-}
-
-function formatCompactHours(seconds: number): string {
-  if (seconds <= 0) return "";
-  if (seconds < 3600) return `${Math.round(seconds / 60)}分`;
-  return `${(seconds / 3600).toFixed(1)}时`;
-}
-
-function resolveDrillDownTarget(
-  periodMode: StatsPeriodMode,
-  bucketKey: string,
-  lifetimeByYear: boolean
-): { mode: StatsPeriodMode; offset: number; hint: string } | null {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-
-  if (periodMode === "lifetime" && lifetimeByYear) {
-    const y = Number(bucketKey);
-    if (!Number.isFinite(y) || y > now.getFullYear()) return null;
-    return { mode: "year", offset: y - now.getFullYear(), hint: "点击查看该年明细" };
-  }
-
-  if (periodMode === "year" || (periodMode === "lifetime" && !lifetimeByYear)) {
-    const [yStr, mStr] = bucketKey.split("-");
-    const y = Number(yStr);
-    const m = Number(mStr);
-    if (!Number.isFinite(y) || !Number.isFinite(m)) return null;
-    const monthDiff = (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth());
-    if (monthDiff > 0) return null;
-    return { mode: "month", offset: monthDiff, hint: "点击查看该月明细" };
-  }
-
-  if (periodMode === "month" || periodMode === "week") {
-    const [yStr, mStr, dStr] = bucketKey.split("-");
-    const y = Number(yStr);
-    const m = Number(mStr);
-    const d = Number(dStr);
-    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
-      return null;
-    }
-    const target = new Date(y, m - 1, d);
-    const dayDiff = Math.round(
-      (target.getTime() - now.getTime()) / (24 * 3600 * 1000)
-    );
-    if (dayDiff > 0) return null;
-    return { mode: "day", offset: dayDiff, hint: "点击查看当日明细" };
-  }
-
-  return null;
+  error?: string | null;
+  loading?: boolean;
+  onRetry?: () => void;
 }
 
 /**
  * 游戏详情页单作品游玩时长柱形图：
  * 支持日 / 周 / 月 / 年 / 全部（生涯）5 种尺度切换与周期翻页，
- * 视觉样式与全库统计页 StatsView 保持一致。
+ * 与全库统计页 StatsView 共用 src/playtimeStats.ts 统计内核。
  */
 export function GamePlaytimeChart({
   sessions,
   totalPlayTimeSeconds,
+  error = null,
+  loading = false,
+  onRetry,
 }: GamePlaytimeChartProps) {
   const [periodMode, setPeriodMode] = useState<StatsPeriodMode>("month");
   const [offset, setOffset] = useState(0);
+  const dayKey = useLocalDayKey();
+  const prevDayKeyRef = useRef(dayKey);
 
-  const stats = useMemo(() => {
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-
-    let start: Date = new Date(0);
-    let end: Date = new Date(8640000000000000);
-    let titleLabel = "";
-    const buckets: { key: string; label: string; subLabel: string; seconds: number }[] = [];
-    let lifetimeByYear = false;
-
-    if (periodMode === "lifetime") {
-      const validDates = sessions
-        .map((s) => new Date(s.startedAt))
-        .filter((d) => !Number.isNaN(d.getTime()));
-      const yearsSet = new Set(validDates.map((d) => d.getFullYear()));
-
-      if (yearsSet.size >= 2) {
-        lifetimeByYear = true;
-        const minYear = Math.min(...yearsSet);
-        const maxYear = Math.max(now.getFullYear(), ...yearsSet);
-        titleLabel = `${minYear}年 — ${maxYear}年`;
-        for (let y = minYear; y <= maxYear; y++) {
-          buckets.push({
-            key: `${y}`,
-            label: `${y}年`,
-            subLabel: `${y}年`,
-            seconds: 0,
-          });
-        }
-      } else {
-        const targetYear =
-          validDates.length > 0 ? validDates[0].getFullYear() : now.getFullYear();
-        titleLabel = `${targetYear}年 全部记录`;
-        for (let m = 0; m < 12; m++) {
-          buckets.push({
-            key: `${targetYear}-${String(m + 1).padStart(2, "0")}`,
-            label: `${m + 1}月`,
-            subLabel: `${targetYear}年${m + 1}月`,
-            seconds: 0,
-          });
-        }
-      }
-    } else if (periodMode === "day") {
-      start = new Date(now);
-      start.setDate(now.getDate() + offset);
-      end = new Date(start);
-      end.setDate(start.getDate() + 1);
-
-      const weekday = SUNDAY_FIRST_WEEKDAYS[start.getDay()];
-      titleLabel = `${start.getFullYear()}年${start.getMonth() + 1}月${start.getDate()}日 (${weekday})`;
-
-      for (let h = 0; h < 24; h++) {
-        const hh = String(h).padStart(2, "0");
-        const nextHh = String(h + 1).padStart(2, "0");
-        buckets.push({
-          key: `h-${hh}`,
-          label: hh,
-          subLabel: `${hh}:00 - ${nextHh}:00`,
-          seconds: 0,
-        });
-      }
-    } else if (periodMode === "week") {
-      start = getMonday(now);
-      start.setDate(start.getDate() + offset * 7);
-      end = new Date(start);
-      end.setDate(start.getDate() + 7);
-
-      const endInclusive = new Date(end);
-      endInclusive.setDate(end.getDate() - 1);
-      titleLabel = `${start.getMonth() + 1}月${start.getDate()}日 — ${
-        endInclusive.getMonth() + 1
-      }月${endInclusive.getDate()}日`;
-
-      for (let i = 0; i < 7; i++) {
-        const cur = new Date(start);
-        cur.setDate(start.getDate() + i);
-        buckets.push({
-          key: toLocalDateKey(cur),
-          label: WEEKDAY_LABELS[i],
-          subLabel: `${cur.getMonth() + 1}/${cur.getDate()}`,
-          seconds: 0,
-        });
-      }
-    } else if (periodMode === "month") {
-      start = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-      end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
-      const daysInMonth = Math.round(
-        (end.getTime() - start.getTime()) / (24 * 3600 * 1000)
-      );
-      titleLabel = `${start.getFullYear()}年 ${start.getMonth() + 1}月`;
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const cur = new Date(start.getFullYear(), start.getMonth(), d);
-        buckets.push({
-          key: toLocalDateKey(cur),
-          label: `${d}`,
-          subLabel: `${start.getMonth() + 1}月${d}日`,
-          seconds: 0,
-        });
-      }
-    } else {
-      const targetYear = now.getFullYear() + offset;
-      start = new Date(targetYear, 0, 1);
-      end = new Date(targetYear + 1, 0, 1);
-      titleLabel = `${targetYear}年`;
-
-      for (let m = 0; m < 12; m++) {
-        buckets.push({
-          key: `${targetYear}-${String(m + 1).padStart(2, "0")}`,
-          label: `${m + 1}月`,
-          subLabel: `${targetYear}年${m + 1}月`,
-          seconds: 0,
-        });
-      }
+  // 跨过本地零点或休眠唤醒跨天时：看当前周期自动滚到新一天，看历史周期则保持原日期不跳走
+  useEffect(() => {
+    const prevDay = prevDayKeyRef.current;
+    if (prevDay !== dayKey) {
+      prevDayKeyRef.current = dayKey;
+      setOffset((o) => adjustOffsetForDayChange(periodMode, o, prevDay, dayKey));
     }
+  }, [dayKey, periodMode]);
 
-    const bucketIndex = new Map<string, number>();
-    buckets.forEach((b, i) => bucketIndex.set(b.key, i));
+  const anchorDate = useMemo(
+    () => parseLocalDateKey(dayKey) ?? new Date(),
+    [dayKey]
+  );
 
-    let totalPeriodSeconds = 0;
-    let sessionCount = 0;
-
-    if (periodMode === "lifetime") {
-      for (const s of sessions) {
-        const dt = new Date(s.startedAt);
-        if (Number.isNaN(dt.getTime())) continue;
-        const dayKey = toLocalDateKey(dt);
-        const bKey = lifetimeByYear ? String(dt.getFullYear()) : dayKey.slice(0, 7);
-        const idx = bucketIndex.get(bKey);
-        if (idx !== undefined) {
-          buckets[idx].seconds += s.durationSeconds;
-        }
-        sessionCount += 1;
-      }
-      totalPeriodSeconds = totalPlayTimeSeconds;
-    } else if (periodMode === "day") {
-      const dayStartMs = start.getTime();
-      const dayEndMs = end.getTime();
-
-      for (const s of sessions) {
-        const sStartMs = new Date(s.startedAt).getTime();
-        if (Number.isNaN(sStartMs) || s.durationSeconds <= 0) continue;
-        const sEndMs = sStartMs + s.durationSeconds * 1000;
-        const clipStart = Math.max(sStartMs, dayStartMs);
-        const clipEnd = Math.min(sEndMs, dayEndMs);
-        if (clipEnd <= clipStart) continue;
-
-        const overlapSec = Math.round((clipEnd - clipStart) / 1000);
-        if (overlapSec <= 0) continue;
-
-        totalPeriodSeconds += overlapSec;
-        sessionCount += 1;
-
-        let cursor = clipStart;
-        while (cursor < clipEnd) {
-          const hourIdx = Math.min(
-            23,
-            Math.max(0, Math.floor((cursor - dayStartMs) / 3600000))
-          );
-          const nextHourMs = dayStartMs + (hourIdx + 1) * 3600000;
-          const segEnd = Math.min(clipEnd, nextHourMs);
-          const segSec = Math.round((segEnd - cursor) / 1000);
-          if (segSec > 0) {
-            buckets[hourIdx].seconds += segSec;
-          }
-          cursor = segEnd;
-        }
-      }
-    } else {
-      for (const s of sessions) {
-        const dt = new Date(s.startedAt);
-        if (Number.isNaN(dt.getTime())) continue;
-        if (dt < start || dt >= end) continue;
-
-        const dayKey = toLocalDateKey(dt);
-        const bKey = periodMode === "year" ? dayKey.slice(0, 7) : dayKey;
-        const idx = bucketIndex.get(bKey);
-        if (idx !== undefined) {
-          buckets[idx].seconds += s.durationSeconds;
-        }
-        totalPeriodSeconds += s.durationSeconds;
-        sessionCount += 1;
-      }
-    }
-
-    const maxBucketSeconds = Math.max(1, ...buckets.map((b) => b.seconds));
-    const hasAnyInPeriod = buckets.some((b) => b.seconds > 0);
-
-    return {
-      titleLabel,
-      buckets,
-      maxBucketSeconds,
-      totalPeriodSeconds,
-      sessionCount,
-      hasAnyInPeriod,
-      lifetimeByYear,
-    };
-  }, [sessions, periodMode, offset, totalPlayTimeSeconds]);
+  const stats = useMemo(
+    () =>
+      computePeriodPlayStats({
+        sessions,
+        periodMode,
+        offset,
+        now: anchorDate,
+        totalPlayTimeSeconds,
+        compactTitle: true,
+      }),
+    [sessions, periodMode, offset, anchorDate, totalPlayTimeSeconds]
+  );
 
   function switchMode(mode: StatsPeriodMode) {
     setPeriodMode(mode);
@@ -340,6 +116,28 @@ export function GamePlaytimeChart({
         </div>
       </div>
 
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+            <span className="truncate">{error}</span>
+          </div>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={loading}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${loading ? "animate-spin" : ""}`}
+              />
+              重新加载
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 周期翻页条 */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
@@ -386,7 +184,7 @@ export function GamePlaytimeChart({
       {/* 交互式柱状图 */}
       <div className="rounded-xl border border-zinc-800/60 bg-zinc-950/50 px-4 pt-6 pb-3">
         <div
-          key={`${periodMode}-${offset}`}
+          key={`${periodMode}-${offset}-${dayKey}`}
           className="flex h-40 items-end gap-1 sm:gap-1.5"
         >
           {stats.buckets.map((b, idx) => {
@@ -398,7 +196,8 @@ export function GamePlaytimeChart({
             const drillTarget = resolveDrillDownTarget(
               periodMode,
               b.key,
-              stats.lifetimeByYear
+              stats.lifetimeByYear,
+              anchorDate
             );
 
             return (

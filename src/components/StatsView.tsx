@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
@@ -7,10 +8,19 @@ import {
   Clock,
   Flame,
   Gamepad2,
+  RefreshCw,
   Star,
   Trophy,
 } from "lucide-react";
 import { api, formatPlayTime, resolveImageSrc } from "../api";
+import {
+  adjustOffsetForDayChange,
+  computeHeatmapWeeks,
+  computePeriodPlayStats,
+  formatCompactHours,
+  parseLocalDateKey,
+  resolveDrillDownTarget,
+} from "../playtimeStats";
 import {
   MARKED_STATUSES,
   STATUS_META,
@@ -18,6 +28,7 @@ import {
   type PlaySession,
   type StatsPeriodMode,
 } from "../types";
+import { useLocalDayKey } from "../useLocalDayKey";
 import { RippleButton } from "./RippleButton";
 
 interface StatsViewProps {
@@ -25,25 +36,6 @@ interface StatsViewProps {
   nsfwBlur: boolean;
   initialPeriod?: StatsPeriodMode;
   onSelectGame: (game: Game) => void;
-}
-
-const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-const SUNDAY_FIRST_WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-
-function toLocalDateKey(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function getMonday(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay(); // 0=Sun..6=Sat
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return d;
 }
 
 function getHeatColor(seconds: number): string {
@@ -54,55 +46,6 @@ function getHeatColor(seconds: number): string {
   return "bg-fuchsia-400 border-fuchsia-300 shadow-sm shadow-fuchsia-400/40";
 }
 
-function formatCompactHours(seconds: number): string {
-  if (seconds <= 0) return "";
-  if (seconds < 3600) return `${Math.round(seconds / 60)}分`;
-  return `${(seconds / 3600).toFixed(1)}时`;
-}
-
-function resolveDrillDownTarget(
-  periodMode: StatsPeriodMode,
-  bucketKey: string,
-  lifetimeByYear: boolean
-): { mode: StatsPeriodMode; offset: number; hint: string } | null {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-
-  if (periodMode === "lifetime" && lifetimeByYear) {
-    const y = Number(bucketKey);
-    if (!Number.isFinite(y) || y > now.getFullYear()) return null;
-    return { mode: "year", offset: y - now.getFullYear(), hint: "点击查看该年明细" };
-  }
-
-  if (periodMode === "year" || (periodMode === "lifetime" && !lifetimeByYear)) {
-    const [yStr, mStr] = bucketKey.split("-");
-    const y = Number(yStr);
-    const m = Number(mStr);
-    if (!Number.isFinite(y) || !Number.isFinite(m)) return null;
-    const monthDiff = (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth());
-    if (monthDiff > 0) return null;
-    return { mode: "month", offset: monthDiff, hint: "点击查看该月明细" };
-  }
-
-  if (periodMode === "month" || periodMode === "week") {
-    const [yStr, mStr, dStr] = bucketKey.split("-");
-    const y = Number(yStr);
-    const m = Number(mStr);
-    const d = Number(dStr);
-    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
-      return null;
-    }
-    const target = new Date(y, m - 1, d);
-    const dayDiff = Math.round(
-      (target.getTime() - now.getTime()) / (24 * 3600 * 1000)
-    );
-    if (dayDiff > 0) return null;
-    return { mode: "day", offset: dayDiff, hint: "点击查看当日明细" };
-  }
-
-  return null;
-}
-
 export function StatsView({
   games,
   nsfwBlur,
@@ -110,9 +53,14 @@ export function StatsView({
   onSelectGame,
 }: StatsViewProps) {
   const [sessions, setSessions] = useState<PlaySession[]>([]);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [reloadingSessions, setReloadingSessions] = useState(false);
+  const sessionsLoadSeqRef = useRef(0);
   const [periodMode, setPeriodMode] = useState<StatsPeriodMode>(initialPeriod);
   const [offset, setOffset] = useState(0); // 0 = 当前日/周/月/年，-1 = 上一日/周/月/年
   const [showAllPeriodGames, setShowAllPeriodGames] = useState(false);
+  const dayKey = useLocalDayKey();
+  const prevDayKeyRef = useRef(dayKey);
 
   useEffect(() => {
     setPeriodMode(initialPeriod);
@@ -120,12 +68,45 @@ export function StatsView({
     setShowAllPeriodGames(false);
   }, [initialPeriod]);
 
+  // 跨过本地零点或休眠唤醒跨天时：停在当前周期自动进入新一天，正在看历史周期则保持原日期不跳走
   useEffect(() => {
-    api
-      .listAllPlaySessions()
-      .then(setSessions)
-      .catch(() => setSessions([]));
-  }, [games]);
+    const prevDay = prevDayKeyRef.current;
+    if (prevDay !== dayKey) {
+      prevDayKeyRef.current = dayKey;
+      setOffset((o) => adjustOffsetForDayChange(periodMode, o, prevDay, dayKey));
+    }
+  }, [dayKey, periodMode]);
+
+  const loadSessions = useCallback(async () => {
+    const seq = ++sessionsLoadSeqRef.current;
+    setReloadingSessions(true);
+    try {
+      const list = await api.listAllPlaySessions();
+      if (seq !== sessionsLoadSeqRef.current) return;
+      setSessions(list);
+      setSessionsError(null);
+    } catch (err) {
+      if (seq !== sessionsLoadSeqRef.current) return;
+      // 读取失败时保留已有统计数据，不静默清空
+      setSessionsError(`读取游玩记录失败：${String(err)}`);
+    } finally {
+      if (seq === sessionsLoadSeqRef.current) {
+        setReloadingSessions(false);
+      }
+    }
+  }, []);
+
+  const sessionsSyncKey = useMemo(
+    () =>
+      games
+        .map((g) => `${g.id}:${g.playTimeSeconds}:${g.lastPlayedAt ?? ""}`)
+        .join("|"),
+    [games]
+  );
+
+  useEffect(() => {
+    void loadSessions();
+  }, [sessionsSyncKey, loadSessions]);
 
   const gameMap = useMemo(() => {
     const map = new Map<string, Game>();
@@ -133,252 +114,24 @@ export function StatsView({
     return map;
   }, [games]);
 
-  // 计算当前选中周期的范围、柱状图数据与游戏排行
-  const periodStats = useMemo(() => {
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
+  const anchorDate = useMemo(
+    () => parseLocalDateKey(dayKey) ?? new Date(),
+    [dayKey]
+  );
 
-    let start: Date = new Date(0);
-    let end: Date = new Date(8640000000000000);
-    let titleLabel = "";
-    let buckets: { key: string; label: string; subLabel: string; seconds: number }[] = [];
-    let lifetimeByYear = false;
-
-    if (periodMode === "lifetime") {
-      const validDates = sessions
-        .map((s) => new Date(s.startedAt))
-        .filter((d) => !Number.isNaN(d.getTime()));
-
-      const yearsSet = new Set(validDates.map((d) => d.getFullYear()));
-      if (yearsSet.size >= 2) {
-        lifetimeByYear = true;
-        const minYear = Math.min(...yearsSet);
-        const maxYear = Math.max(now.getFullYear(), ...yearsSet);
-        titleLabel = `${minYear}年 — ${maxYear}年 生涯总览`;
-        for (let y = minYear; y <= maxYear; y++) {
-          buckets.push({
-            key: `${y}`,
-            label: `${y}年`,
-            subLabel: `${y}年`,
-            seconds: 0,
-          });
-        }
-      } else {
-        const targetYear =
-          validDates.length > 0 ? validDates[0].getFullYear() : now.getFullYear();
-        titleLabel =
-          validDates.length > 0
-            ? `${targetYear}年 — 至今 生涯总览`
-            : "生涯总览";
-        for (let m = 0; m < 12; m++) {
-          buckets.push({
-            key: `${targetYear}-${String(m + 1).padStart(2, "0")}`,
-            label: `${m + 1}月`,
-            subLabel: `${targetYear}年${m + 1}月`,
-            seconds: 0,
-          });
-        }
-      }
-    } else if (periodMode === "day") {
-      start = new Date(now);
-      start.setDate(now.getDate() + offset);
-      end = new Date(start);
-      end.setDate(start.getDate() + 1);
-
-      const weekday = SUNDAY_FIRST_WEEKDAYS[start.getDay()];
-      titleLabel = `${start.getFullYear()}年${start.getMonth() + 1}月${start.getDate()}日 (${weekday})`;
-
-      for (let h = 0; h < 24; h++) {
-        const hh = String(h).padStart(2, "0");
-        const nextHh = String(h + 1).padStart(2, "0");
-        buckets.push({
-          key: `h-${hh}`,
-          label: hh,
-          subLabel: `${hh}:00 - ${nextHh}:00`,
-          seconds: 0,
-        });
-      }
-    } else if (periodMode === "week") {
-      start = getMonday(now);
-      start.setDate(start.getDate() + offset * 7);
-      end = new Date(start);
-      end.setDate(start.getDate() + 7);
-
-      const endInclusive = new Date(end);
-      endInclusive.setDate(end.getDate() - 1);
-      titleLabel = `${start.getFullYear()}年${start.getMonth() + 1}月${start.getDate()}日 — ${
-        endInclusive.getMonth() + 1
-      }月${endInclusive.getDate()}日`;
-
-      for (let i = 0; i < 7; i++) {
-        const cur = new Date(start);
-        cur.setDate(start.getDate() + i);
-        buckets.push({
-          key: toLocalDateKey(cur),
-          label: WEEKDAY_LABELS[i],
-          subLabel: `${cur.getMonth() + 1}/${cur.getDate()}`,
-          seconds: 0,
-        });
-      }
-    } else if (periodMode === "month") {
-      start = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-      end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
-      const daysInMonth = Math.round(
-        (end.getTime() - start.getTime()) / (24 * 3600 * 1000)
-      );
-      titleLabel = `${start.getFullYear()}年 ${start.getMonth() + 1}月`;
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const cur = new Date(start.getFullYear(), start.getMonth(), d);
-        buckets.push({
-          key: toLocalDateKey(cur),
-          label: `${d}`,
-          subLabel: `${start.getMonth() + 1}月${d}日`,
-          seconds: 0,
-        });
-      }
-    } else {
-      const targetYear = now.getFullYear() + offset;
-      start = new Date(targetYear, 0, 1);
-      end = new Date(targetYear + 1, 0, 1);
-      titleLabel = `${targetYear}年`;
-
-      for (let m = 0; m < 12; m++) {
-        buckets.push({
-          key: `${targetYear}-${String(m + 1).padStart(2, "0")}`,
-          label: `${m + 1}月`,
-          subLabel: `${targetYear}年${m + 1}月`,
-          seconds: 0,
-        });
-      }
-    }
-
-    const bucketIndex = new Map<string, number>();
-    buckets.forEach((b, i) => bucketIndex.set(b.key, i));
-
-    const perGameSeconds = new Map<string, number>();
-    const activeDaySet = new Set<string>();
-    let totalPeriodSeconds = 0;
-    let sessionCount = 0;
-
-    if (periodMode === "lifetime") {
-      for (const s of sessions) {
-        const dt = new Date(s.startedAt);
-        if (Number.isNaN(dt.getTime())) continue;
-        const dayKey = toLocalDateKey(dt);
-        const bKey = lifetimeByYear ? String(dt.getFullYear()) : dayKey.slice(0, 7);
-        const idx = bucketIndex.get(bKey);
-        if (idx !== undefined) {
-          buckets[idx].seconds += s.durationSeconds;
-        }
-        sessionCount += 1;
-        activeDaySet.add(dayKey);
-      }
-      // 生涯总时长与作品排行直接以全库累计时长为准，涵盖全部历史记录
-      totalPeriodSeconds = games.reduce((sum, g) => sum + g.playTimeSeconds, 0);
-      for (const g of games) {
-        if (g.playTimeSeconds > 0) {
-          perGameSeconds.set(g.id, g.playTimeSeconds);
-        }
-      }
-    } else if (periodMode === "day") {
-      const dayStartMs = start.getTime();
-      const dayEndMs = end.getTime();
-
-      for (const s of sessions) {
-        const sStartMs = new Date(s.startedAt).getTime();
-        if (Number.isNaN(sStartMs) || s.durationSeconds <= 0) continue;
-        const sEndMs = sStartMs + s.durationSeconds * 1000;
-        const clipStart = Math.max(sStartMs, dayStartMs);
-        const clipEnd = Math.min(sEndMs, dayEndMs);
-        if (clipEnd <= clipStart) continue;
-
-        const overlapSec = Math.round((clipEnd - clipStart) / 1000);
-        if (overlapSec <= 0) continue;
-
-        totalPeriodSeconds += overlapSec;
-        sessionCount += 1;
-        perGameSeconds.set(
-          s.gameId,
-          (perGameSeconds.get(s.gameId) ?? 0) + overlapSec
-        );
-
-        // 按小时精准拆分（支持跨小时与熬夜跨零点）
-        let cursor = clipStart;
-        while (cursor < clipEnd) {
-          const hourIdx = Math.min(
-            23,
-            Math.max(0, Math.floor((cursor - dayStartMs) / 3600000))
-          );
-          const nextHourMs = dayStartMs + (hourIdx + 1) * 3600000;
-          const segEnd = Math.min(clipEnd, nextHourMs);
-          const segSec = Math.round((segEnd - cursor) / 1000);
-          if (segSec > 0) {
-            buckets[hourIdx].seconds += segSec;
-          }
-          cursor = segEnd;
-        }
-      }
-    } else {
-      for (const s of sessions) {
-        const dt = new Date(s.startedAt);
-        if (Number.isNaN(dt.getTime())) continue;
-        if (dt < start || dt >= end) continue;
-
-        const dayKey = toLocalDateKey(dt);
-        const bKey = periodMode === "year" ? dayKey.slice(0, 7) : dayKey;
-        const idx = bucketIndex.get(bKey);
-        if (idx !== undefined) {
-          buckets[idx].seconds += s.durationSeconds;
-        }
-        totalPeriodSeconds += s.durationSeconds;
-        sessionCount += 1;
-        activeDaySet.add(dayKey);
-        perGameSeconds.set(
-          s.gameId,
-          (perGameSeconds.get(s.gameId) ?? 0) + s.durationSeconds
-        );
-      }
-    }
-
-    const maxBucketSeconds = Math.max(
-      1,
-      ...buckets.map((b) => b.seconds)
-    );
-    const peakBucket = buckets.reduce(
-      (best, cur) => (cur.seconds > best.seconds ? cur : best),
-      buckets[0]
-    );
-
-    const periodGames = [...perGameSeconds.entries()]
-      .map(([gameId, seconds]) => ({
-        game: gameMap.get(gameId),
-        gameId,
-        seconds,
-      }))
-      .filter((x): x is { game: Game; gameId: string; seconds: number } => Boolean(x.game))
-      .sort((a, b) => b.seconds - a.seconds);
-
-    const activeDays = activeDaySet.size;
-    const avgPerActiveDay =
-      activeDays > 0 ? Math.round(totalPeriodSeconds / activeDays) : 0;
-    const avgPerSession =
-      sessionCount > 0 ? Math.round(totalPeriodSeconds / sessionCount) : 0;
-
-    return {
-      titleLabel,
-      buckets,
-      maxBucketSeconds,
-      peakBucket,
-      totalPeriodSeconds,
-      activeDays,
-      avgPerActiveDay,
-      sessionCount,
-      avgPerSession,
-      periodGames,
-      lifetimeByYear,
-    };
-  }, [sessions, periodMode, offset, gameMap, games]);
+  // 计算当前选中周期的范围、柱状图数据与游戏排行（与单游戏趋势图共用核心算法）
+  const periodStats = useMemo(
+    () =>
+      computePeriodPlayStats({
+        sessions,
+        periodMode,
+        offset,
+        now: anchorDate,
+        games,
+        gameMap,
+      }),
+    [sessions, periodMode, offset, anchorDate, games, gameMap]
+  );
 
   // 全局统计
   const totalSeconds = games.reduce((sum, g) => sum + g.playTimeSeconds, 0);
@@ -400,35 +153,11 @@ export function StatsView({
     })
   );
 
-  // 过去 26 周每日热力图
-  const heatmapWeeks = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const s of sessions) {
-      const dt = new Date(s.startedAt);
-      if (Number.isNaN(dt.getTime())) continue;
-      const key = toLocalDateKey(dt);
-      map.set(key, (map.get(key) ?? 0) + s.durationSeconds);
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const totalDays = 26 * 7;
-    const start = new Date(today);
-    start.setDate(today.getDate() - (totalDays - 1));
-
-    const weeks: { date: string; seconds: number }[][] = [];
-    for (let w = 0; w < 26; w++) {
-      const col: { date: string; seconds: number }[] = [];
-      for (let d = 0; d < 7; d++) {
-        const cur = new Date(start);
-        cur.setDate(start.getDate() + w * 7 + d);
-        const key = toLocalDateKey(cur);
-        col.push({ date: key, seconds: map.get(key) ?? 0 });
-      }
-      weeks.push(col);
-    }
-    return weeks;
-  }, [sessions]);
+  // 过去 26 周每日热力图（按本地自然日拆分跨午夜，随跨零点自动更新）
+  const heatmapWeeks = useMemo(
+    () => computeHeatmapWeeks(sessions, 26, anchorDate),
+    [sessions, anchorDate]
+  );
 
   function switchMode(mode: StatsPeriodMode) {
     setPeriodMode(mode);
@@ -475,6 +204,27 @@ export function StatsView({
           })}
         </div>
       </div>
+
+      {/* 游玩记录读取失败提示（保留已有统计，提供重试入口） */}
+      {sessionsError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <span className="truncate">{sessionsError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadSessions()}
+            disabled={reloadingSessions}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+          >
+            <RefreshCw
+              className={`h-3 w-3 ${reloadingSessions ? "animate-spin" : ""}`}
+            />
+            重新加载
+          </button>
+        </div>
+      )}
 
       {/* 周/月/年 核心统计面板 */}
       <div className="rounded-3xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-6">
@@ -618,7 +368,7 @@ export function StatsView({
         {/* 交互式柱状图（每次切换周/月/年或翻页触发错峰生长动效） */}
         <div className="rounded-2xl border border-zinc-800/60 bg-zinc-950/50 p-5">
           <div
-            key={`${periodMode}-${offset}`}
+            key={`${periodMode}-${offset}-${dayKey}`}
             className="flex h-52 items-end gap-1.5 sm:gap-2"
           >
             {periodStats.buckets.map((b, idx) => {
@@ -630,7 +380,8 @@ export function StatsView({
               const drillTarget = resolveDrillDownTarget(
                 periodMode,
                 b.key,
-                periodStats.lifetimeByYear
+                periodStats.lifetimeByYear,
+                anchorDate
               );
 
               return (
