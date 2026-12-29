@@ -1,101 +1,63 @@
 @import "tailwindcss";
+@import "./theme.css";
 
-/* =========================================================
-   多套护眼主题预设（覆盖 Tailwind v4 CSS 变量，全局即时生效）
-   ========================================================= */
+@layer components {
+  .nav-current {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-selected);
+    font-weight: 500;
+  }
 
-/* 1. 柔和暮蓝（默认护眼深色） */
-:root[data-theme="slate"],
-:root:not([data-theme]) {
-  --color-zinc-950: #13161f;
-  --color-zinc-900: #1b202d;
-  --color-zinc-800: #282f42;
-  --color-zinc-700: #38415a;
-  --color-zinc-600: #505b78;
-  --color-zinc-500: #808dab;
-  --color-zinc-400: #a5b0cc;
-  --color-zinc-300: #cbd3e6;
-  --color-zinc-200: #e2e7f4;
-  --color-zinc-100: #f1f4fb;
-  --color-fuchsia-500: #818cf8;
-  --color-fuchsia-400: #a5b4fc;
-  --color-fuchsia-300: #c7d2fe;
-  --color-fuchsia-200: #e0e7ff;
-  --color-indigo-500: #6366f1;
-}
+  .nav-current::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 25%;
+    height: 50%;
+    width: 3px;
+    border-radius: 0 4px 4px 0;
+    background: var(--color-accent);
+    pointer-events: none;
+  }
 
-/* 2. 暗夜霓虹（原版纯黑高对比） */
-:root[data-theme="midnight"] {
-  --color-zinc-950: #09090b;
-  --color-zinc-900: #18181b;
-  --color-zinc-800: #27272a;
-  --color-zinc-700: #3f3f46;
-  --color-zinc-600: #52525b;
-  --color-zinc-500: #71717a;
-  --color-zinc-400: #a1a1aa;
-  --color-zinc-300: #d4d4d8;
-  --color-zinc-200: #e4e4e7;
-  --color-zinc-100: #f4f4f5;
-}
+  /* Keep the brightest finish for launching a game. */
+  .launch-button {
+    background: linear-gradient(115deg, var(--color-launch), var(--color-launch-end));
+    box-shadow: inset 0 1px rgb(255 255 255 / 0.24),
+      0 5px 16px -5px color-mix(in srgb, var(--color-launch) 65%, transparent);
+    color: white;
+  }
 
-/* 3. 森影墨绿（护眼暗调） */
-:root[data-theme="forest"] {
-  --color-zinc-950: #0e1613;
-  --color-zinc-900: #15221d;
-  --color-zinc-800: #21342d;
-  --color-zinc-700: #2f4940;
-  --color-zinc-600: #486b5e;
-  --color-zinc-500: #739689;
-  --color-zinc-400: #9ab8ad;
-  --color-zinc-300: #c4d9d1;
-  --color-zinc-200: #deebe6;
-  --color-zinc-100: #eff6f3;
-  --color-fuchsia-500: #10b981;
-  --color-fuchsia-400: #34d399;
-  --color-fuchsia-300: #6ee7b7;
-  --color-fuchsia-200: #a7f3d0;
-  --color-indigo-500: #14b8a6;
-}
+  .spotlight {
+    background: var(--color-hero);
+    box-shadow: var(--elevation-raised);
+  }
 
-/* 4. 樱雪浅色（日间清爽） */
-:root[data-theme="sakura"] {
-  --color-zinc-950: #faf6f8;
-  --color-zinc-900: #ffffff;
-  --color-zinc-800: #ece1e6;
-  --color-zinc-700: #dcccd4;
-  --color-zinc-600: #b59fa9;
-  --color-zinc-500: #7a6872;
-  --color-zinc-400: #594a53;
-  --color-zinc-300: #3d3138;
-  --color-zinc-200: #261e23;
-  --color-zinc-100: #181216;
-  --color-fuchsia-500: #ec4899;
-  --color-fuchsia-400: #f472b6;
-  --color-fuchsia-300: #db2777;
-  --color-fuchsia-200: #be185d;
-  --color-indigo-500: #a855f7;
-  --journal-card-shadow: 0 2px 8px -2px rgb(190 24 93 / 0.05), 0 1px 2px 0 rgb(24 18 22 / 0.03);
-  --journal-card-hover-shadow: 0 8px 20px -6px rgb(236 72 153 / 0.12), 0 2px 6px -1px rgb(24 18 22 / 0.04);
-  --journal-pill-shadow: 0 2px 8px -2px rgb(190 24 93 / 0.08);
-  color-scheme: light;
-}
+  .spotlight-shade {
+    background:
+      linear-gradient(0deg, rgb(8 10 20 / 0.42), transparent 70%),
+      linear-gradient(100deg, rgb(8 10 20 / 0.65) 10%, rgb(8 10 20 / 0.62) 69%, rgb(8 10 20 / 0.45));
+  }
 
-:root {
-  --journal-card-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.22);
-  --journal-card-hover-shadow: 0 14px 28px -6px rgb(0 0 0 / 0.34);
-  --journal-pill-shadow: 0 6px 16px -4px rgb(0 0 0 / 0.28);
-}
+  .library-metric {
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--color-line);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--color-accent) 5%, var(--color-surface)), var(--color-surface) 80%);
+    box-shadow: var(--elevation-card);
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 160ms, box-shadow 160ms, transform 160ms;
+  }
 
-.journal-card-shadow {
-  box-shadow: var(--journal-card-shadow);
-}
+  .library-metric:hover {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-line));
+    box-shadow: var(--elevation-raised);
+    transform: translateY(-2px);
+  }
 
-.journal-card-shadow:hover {
-  box-shadow: var(--journal-card-hover-shadow);
-}
-
-.journal-pill-shadow {
-  box-shadow: var(--journal-pill-shadow);
+  .library-metric:active {
+    transform: translateY(0);
+  }
 }
 
 /* 独立透明悬浮窗 / 无焦点轻提示窗：清除 html/body/#root 底色，杜绝外层黑框 */
@@ -112,9 +74,9 @@ html.overlay-window #root {
   #root {
     height: 100%;
     margin: 0;
-    background-color: var(--color-zinc-950);
-    color: var(--color-zinc-100);
-    font-family: "Inter", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
     transition: background-color 0.2s ease, color 0.2s ease;
@@ -135,7 +97,7 @@ html.overlay-window #root {
 
 .animate-bar-grow {
   transform-origin: bottom;
-  animation: barGrow 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: barGrow 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Toast 倒计时进度条 */
@@ -151,22 +113,6 @@ html.overlay-window #root {
 .animate-toast-progress {
   transform-origin: left;
   animation: toastProgress 4s linear forwards;
-}
-
-/* 方案 C：按钮指尖微光波纹 */
-@keyframes rippleWave {
-  0% {
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 0.42;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0;
-  }
-}
-
-.animate-ripple-wave {
-  animation: rippleWave 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* View Transitions API：圆形波纹切换主题 */

@@ -88,9 +88,9 @@ function compareCreatedAt(left: string, right: string): number {
 }
 
 function buildTrackGradient(colors: string[]): string {
-  const indigo = "var(--color-indigo-500)";
+  const indigo = "var(--color-companion)";
   if (colors.length === 0) {
-    return `linear-gradient(90deg, var(--color-fuchsia-400), ${indigo})`;
+    return `linear-gradient(90deg, var(--color-link), ${indigo})`;
   }
   if (colors.length === 1) {
     return `linear-gradient(90deg, ${colors[0]}, ${indigo})`;

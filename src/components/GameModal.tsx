@@ -6,7 +6,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Search,
-  Sparkles,
+  Gamepad2,
   X,
 } from "lucide-react";
 import {
@@ -298,24 +298,24 @@ export function GameModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        initial={{ opacity: 0, scale: 0.98, y: 6 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: 8 }}
+        exit={{ opacity: 0, scale: 0.98, y: 6 }}
         transition={SPRING_GENTLE}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-dialog border border-line bg-canvas shadow-dialog"
       >
         {/* 顶栏 */}
-        <div className="flex items-center justify-between border-b border-zinc-800/80 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-line/80 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="h-5 w-5 text-fuchsia-400" />
-            <h2 className="text-base font-semibold text-zinc-100">
+            <Gamepad2 className="h-5 w-5 text-link" />
+            <h2 className="text-base font-semibold text-ink">
               {initialGame ? "编辑游戏 & 刮削元数据" : "添加新游戏"}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+            className="rounded-lg p-1.5 text-secondary hover:bg-line hover:text-heading transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -327,11 +327,11 @@ export function GameModal({
           <form
             id="game-form"
             onSubmit={handleSubmit}
-            className="space-y-4 border-b border-zinc-800/80 p-6 lg:col-span-7 lg:border-r lg:border-b-0"
+            className="space-y-4 border-b border-line/80 p-6 lg:col-span-7 lg:border-r lg:border-b-0"
           >
             {/* 可执行文件 */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-secondary">
                 游戏可执行文件 (.exe)
               </label>
               <div className="flex gap-2">
@@ -339,14 +339,14 @@ export function GameModal({
                   value={exePath}
                   onChange={(e) => setExePath(e.target.value)}
                   placeholder="例如 D:\Galgame\千恋万花\SenrenBanka.exe"
-                  className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                  className="flex-1 rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
                 />
                 <button
                   type="button"
                   onClick={handlePickExe}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-control border border-edge bg-line px-3.5 py-2 text-xs font-medium text-heading hover:bg-edge transition cursor-pointer"
                 >
-                  <FolderOpen className="h-4 w-4 text-fuchsia-400" />
+                  <FolderOpen className="h-4 w-4 text-link" />
                   浏览
                 </button>
               </div>
@@ -355,7 +355,7 @@ export function GameModal({
             {/* 标题与原名 */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   游戏名称 *
                 </label>
                 <input
@@ -363,18 +363,18 @@ export function GameModal({
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="中文名或常用名"
                   required
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   原名 / 日文名
                 </label>
                 <input
                   value={originalTitle}
                   onChange={(e) => setOriginalTitle(e.target.value)}
                   placeholder="例如 千恋＊万花"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
                 />
               </div>
             </div>
@@ -382,29 +382,29 @@ export function GameModal({
             {/* 开发商、发售日、状态 */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   开发商 / 社团
                 </label>
                 <input
                   value={developer}
                   onChange={(e) => setDeveloper(e.target.value)}
                   placeholder="例如 Yuzusoft"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   发售日期
                 </label>
                 <input
                   value={releaseDate}
                   onChange={(e) => setReleaseDate(e.target.value)}
                   placeholder="YYYY-MM-DD"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   游玩状态
                 </label>
                 <CustomSelect
@@ -424,7 +424,7 @@ export function GameModal({
             {/* 封面与存档目录 */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   封面图片（本地路径或 URL）
                 </label>
                 <div className="flex gap-2">
@@ -432,21 +432,21 @@ export function GameModal({
                     value={coverPath}
                     onChange={(e) => setCoverPath(e.target.value)}
                     placeholder="刮削自动填入或本地选择"
-                    className="flex-1 min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                    className="flex-1 min-w-0 rounded-control border border-line bg-surface px-3 py-2 text-xs text-ink placeholder-muted outline-none focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={handlePickCover}
-                    className="rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                    className="rounded-control border border-edge bg-line px-3 py-2 text-xs text-heading hover:bg-edge transition cursor-pointer"
                     title="选择本地封面"
                   >
-                    <ImageIcon className="h-4 w-4 text-fuchsia-400" />
+                    <ImageIcon className="h-4 w-4 text-link" />
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   存档目录（可选）
                 </label>
                 <div className="flex gap-2">
@@ -454,15 +454,15 @@ export function GameModal({
                     value={saveDir}
                     onChange={(e) => setSaveDir(e.target.value)}
                     placeholder="方便详情页一键打开"
-                    className="flex-1 min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                    className="flex-1 min-w-0 rounded-control border border-line bg-surface px-3 py-2 text-xs text-ink placeholder-muted outline-none focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={handlePickSaveDir}
-                    className="rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                    className="rounded-control border border-edge bg-line px-3 py-2 text-xs text-heading hover:bg-edge transition cursor-pointer"
                     title="选择存档目录"
                   >
-                    <FolderOpen className="h-4 w-4 text-indigo-400" />
+                    <FolderOpen className="h-4 w-4 text-companion-ink" />
                   </button>
                 </div>
               </div>
@@ -470,20 +470,20 @@ export function GameModal({
 
             {/* 标签 */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-secondary">
                 标签（逗号分隔）
               </label>
               <input
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
                 placeholder="例如 废萌, 纯爱, 校园, 柚子社"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
               />
             </div>
 
             {/* 简介 */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-secondary">
                 作品简介
               </label>
               <textarea
@@ -491,43 +491,43 @@ export function GameModal({
                 onChange={(e) => setDescription(e.target.value)}
                 rows={3}
                 placeholder="可留空或通过右侧刮削器自动填充..."
-                className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                className="w-full resize-none rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
               />
             </div>
 
             {/* 选项开关 */}
             <div className="flex flex-wrap items-center gap-5 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-body cursor-pointer">
                 <input
                   type="checkbox"
                   checked={useLocaleEmulator}
                   onChange={(e) => setUseLocaleEmulator(e.target.checked)}
-                  className="h-4 w-4 rounded accent-fuchsia-500"
+                  className="h-4 w-4 rounded accent-accent"
                 />
                 使用 LE 日区转区
               </label>
 
-              <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-body cursor-pointer">
                 <input
                   type="checkbox"
                   checked={useMagpie}
                   onChange={(e) => setUseMagpie(e.target.checked)}
-                  className="h-4 w-4 rounded accent-fuchsia-500"
+                  className="h-4 w-4 rounded accent-accent"
                 />
                 联动 Magpie 超分
               </label>
 
-              <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-body cursor-pointer">
                 <input
                   type="checkbox"
                   checked={nsfw}
                   onChange={(e) => setNsfw(e.target.checked)}
-                  className="h-4 w-4 rounded accent-fuchsia-500"
+                  className="h-4 w-4 rounded accent-accent"
                 />
                 NSFW 隐私模糊
               </label>
 
-              <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-body cursor-pointer">
                 <input
                   type="checkbox"
                   checked={launchType === "steam"}
@@ -543,13 +543,13 @@ export function GameModal({
             {launchType === "steam" && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-medium text-zinc-400">
+                  <label className="block text-xs font-medium text-secondary">
                     Steam 游戏（免手动查 ID）
                   </label>
                   <button
                     type="button"
                     onClick={handleOpenSteamPicker}
-                    className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-info hover:bg-sky-500/25 transition cursor-pointer"
                   >
                     {loadingSteam ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -564,20 +564,20 @@ export function GameModal({
                   value={steamAppId}
                   onChange={(e) => setSteamAppId(e.target.value)}
                   placeholder="点右上角直接选本机 Steam 游戏，或手动输入 App ID"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-sky-500"
+                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-xs text-ink placeholder-muted outline-none focus:border-sky-500"
                 />
 
                 {steamPickerOpen && (
-                  <div className="rounded-2xl border border-zinc-800 bg-zinc-900/90 p-2.5 space-y-2">
+                  <div className="rounded-2xl border border-line bg-surface/90 p-2.5 space-y-2">
                     <input
                       value={steamFilter}
                       onChange={(e) => setSteamFilter(e.target.value)}
                       placeholder="搜索本机已安装的 Steam 游戏..."
-                      className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-sky-500"
+                      className="w-full rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink placeholder-muted outline-none focus:border-sky-500"
                     />
                     <div className="max-h-40 overflow-y-auto space-y-1">
                       {loadingSteam ? (
-                        <div className="py-4 text-center text-xs text-zinc-500">
+                        <div className="py-4 text-center text-xs text-muted">
                           正在读取本机 Steam 库...
                         </div>
                       ) : steamGames.filter((g) => {
@@ -588,7 +588,7 @@ export function GameModal({
                             g.steamAppId.includes(q)
                           );
                         }).length === 0 ? (
-                        <div className="py-4 text-center text-xs text-zinc-500">
+                        <div className="py-4 text-center text-xs text-muted">
                           未找到匹配的 Steam 游戏
                         </div>
                       ) : (
@@ -606,12 +606,12 @@ export function GameModal({
                               key={item.steamAppId}
                               type="button"
                               onClick={() => handlePickSteamGame(item)}
-                              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-sky-500/15 hover:text-sky-100 transition cursor-pointer"
+                              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-heading hover:bg-sky-500/15 hover:text-info transition cursor-pointer"
                             >
                               <span className="truncate font-medium">
                                 {item.title}
                               </span>
-                              <span className="shrink-0 text-[10px] text-zinc-500">
+                              <span className="shrink-0 text-[10px] text-muted">
                                 ID: {item.steamAppId}
                               </span>
                             </button>
@@ -625,34 +625,34 @@ export function GameModal({
 
             {useLocaleEmulator && (
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   LE 配置文件 GUID / 名称（可选，留空默认使用 -run）
                 </label>
                 <input
                   value={leProfile}
                   onChange={(e) => setLeProfile(e.target.value)}
                   placeholder="通常留空即可"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-xs text-ink placeholder-muted outline-none focus:border-accent"
                 />
               </div>
             )}
           </form>
 
           {/* 右侧在线刮削器 */}
-          <div className="flex flex-col bg-zinc-900/40 p-6 lg:col-span-5">
+          <div className="flex flex-col bg-surface/40 p-6 lg:col-span-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-zinc-200">
+              <h3 className="text-sm font-semibold text-heading">
                 在线元数据刮削
               </h3>
               <div className="flex items-center gap-1.5">
-                <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-0.5 text-xs">
+                <div className="inline-flex rounded-xl border border-line bg-canvas p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setScraperSource("vndb")}
                     className={`rounded-lg px-2 py-1 transition cursor-pointer ${
                       scraperSource === "vndb"
-                        ? "bg-indigo-500/20 text-indigo-300 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-companion/20 text-companion-ink font-medium"
+                        : "text-secondary hover:text-heading"
                     }`}
                   >
                     VNDB
@@ -662,15 +662,15 @@ export function GameModal({
                     onClick={() => setScraperSource("bangumi")}
                     className={`rounded-lg px-2 py-1 transition cursor-pointer ${
                       scraperSource === "bangumi"
-                        ? "bg-fuchsia-500/20 text-fuchsia-300 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-accent/20 text-highlight font-medium"
+                        : "text-secondary hover:text-heading"
                     }`}
                   >
                     Bangumi
                   </button>
                 </div>
                 <div
-                  className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-0.5 text-xs"
+                  className="inline-flex rounded-xl border border-line bg-canvas p-0.5 text-xs"
                   title="标题语言偏好（中文优先 / 日文优先）"
                 >
                   <button
@@ -678,8 +678,8 @@ export function GameModal({
                     onClick={() => setTitleLanguage("zh")}
                     className={`rounded-lg px-2 py-1 transition cursor-pointer ${
                       titleLanguage === "zh"
-                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-accent/20 text-selected font-medium"
+                        : "text-secondary hover:text-heading"
                     }`}
                   >
                     中
@@ -689,8 +689,8 @@ export function GameModal({
                     onClick={() => setTitleLanguage("ja")}
                     className={`rounded-lg px-2 py-1 transition cursor-pointer ${
                       titleLanguage === "ja"
-                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-accent/20 text-selected font-medium"
+                        : "text-secondary hover:text-heading"
                     }`}
                   >
                     日
@@ -710,13 +710,13 @@ export function GameModal({
                   }
                 }}
                 placeholder="输入游戏名搜索..."
-                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+                className="flex-1 rounded-control border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder-muted outline-none focus:border-accent"
               />
               <button
                 type="button"
                 onClick={handleSearchMetadata}
                 disabled={scraping}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-fuchsia-500/20 border border-fuchsia-500/30 px-3.5 py-2 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/30 transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control bg-accent/20 border border-accent/30 px-3.5 py-2 text-xs font-medium text-selected hover:bg-accent/30 transition disabled:opacity-50 cursor-pointer"
               >
                 {scraping ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -729,17 +729,17 @@ export function GameModal({
 
             {/* 当前封面预览 */}
             {previewCover && (
-              <div className="mb-4 flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+              <div className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-canvas/70 p-2.5">
                 <img
                   src={previewCover}
                   alt="封面预览"
-                  className="h-16 w-12 rounded-lg object-cover bg-zinc-800"
+                  className="h-16 w-12 rounded-lg object-cover bg-line"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-zinc-200">
+                  <div className="text-xs font-medium text-heading">
                     当前已选封面
                   </div>
-                  <div className="truncate text-[11px] text-zinc-500">
+                  <div className="truncate text-[11px] text-muted">
                     {coverPath}
                   </div>
                 </div>
@@ -749,23 +749,23 @@ export function GameModal({
             {/* 搜索结果列表 */}
             <div className="flex-1 space-y-2.5 overflow-y-auto max-h-80 pr-1">
               {applyingCover && (
-                <div className="flex items-center gap-2 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-xs text-fuchsia-200">
+                <div className="flex items-center gap-2 rounded-control border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-selected">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   正在下载并缓存高清封面到本地...
                 </div>
               )}
 
               {results.length === 0 && !scraping ? (
-                <div className="rounded-2xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500 leading-relaxed">
+                <div className="rounded-2xl border border-dashed border-line p-6 text-center text-xs text-muted leading-relaxed">
                   输入中文名或日文原名后点击搜索，即可一键拉取封面、开发商、发售日、简介与标签。
                 </div>
               ) : (
                 results.map((item) => (
                   <div
                     key={`${item.source}-${item.sourceId}`}
-                    className="flex gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-2.5 transition hover:border-fuchsia-500/40"
+                    className="flex gap-3 rounded-xl border border-line/80 bg-canvas/70 p-2.5 transition hover:border-accent/40"
                   >
-                    <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-800">
+                    <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-line">
                       {item.coverUrl && (
                         <img
                           src={item.coverUrl}
@@ -776,28 +776,28 @@ export function GameModal({
                     </div>
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
                       <div>
-                        <div className="line-clamp-1 text-xs font-semibold text-zinc-100">
+                        <div className="line-clamp-1 text-xs font-semibold text-ink">
                           {item.title}
                         </div>
                         {item.originalTitle && item.originalTitle !== item.title && (
-                          <div className="line-clamp-1 text-[11px] text-zinc-500">
+                          <div className="line-clamp-1 text-[11px] text-muted">
                             {item.originalTitle}
                           </div>
                         )}
-                        <div className="mt-1 text-[11px] text-zinc-400">
+                        <div className="mt-1 text-[11px] text-secondary">
                           {item.developer || "未知社团"}
                           {item.releaseDate ? ` · ${item.releaseDate}` : ""}
                         </div>
                       </div>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-[11px] text-amber-400">
+                        <span className="text-[11px] text-warning">
                           {item.rating > 0 ? `★ ${item.rating.toFixed(1)}` : ""}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleApplyResult(item)}
                           disabled={applyingCover}
-                          className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/20 px-2.5 py-1 text-[11px] font-medium text-fuchsia-200 hover:bg-fuchsia-500 hover:text-white transition cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-accent/20 px-2.5 py-1 text-[11px] font-medium text-selected hover:bg-action hover:text-white transition cursor-pointer"
                         >
                           <Download className="h-3 w-3" />
                           应用元数据
@@ -812,11 +812,11 @@ export function GameModal({
         </div>
 
         {/* 底部按钮 */}
-        <div className="flex items-center justify-end gap-3 border-t border-zinc-800/80 px-6 py-4 bg-zinc-950">
+        <div className="flex items-center justify-end gap-3 border-t border-line/80 px-6 py-4 bg-canvas">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-zinc-800 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-900 transition cursor-pointer"
+            className="rounded-control border border-line px-4 py-2 text-sm text-body hover:bg-surface transition cursor-pointer"
           >
             取消
           </button>
@@ -824,7 +824,7 @@ export function GameModal({
             type="submit"
             form="game-form"
             disabled={saving}
-            className="rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-6 py-2 text-sm font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 transition disabled:opacity-50 cursor-pointer"
+            className="rounded-control bg-action px-6 py-2 text-sm font-medium text-white hover:brightness-105 transition disabled:opacity-50 cursor-pointer"
           >
             {saving ? "保存中..." : "保存到游戏库"}
           </button>

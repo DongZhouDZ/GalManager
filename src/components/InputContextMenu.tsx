@@ -150,7 +150,7 @@ export function InputContextMenu({ menu, onClose }: InputContextMenuProps) {
   }
 
   const itemCls =
-    "flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-xs text-zinc-200 transition hover:bg-zinc-800/90 hover:text-zinc-100 disabled:opacity-35 disabled:pointer-events-none cursor-pointer";
+    "flex w-full items-center justify-between gap-4 rounded-control px-3 py-2 text-xs text-heading transition hover:bg-line/90 hover:text-ink disabled:opacity-35 disabled:pointer-events-none cursor-pointer";
 
   return (
     <motion.div
@@ -164,7 +164,7 @@ export function InputContextMenu({ menu, onClose }: InputContextMenuProps) {
         e.preventDefault();
         e.stopPropagation();
       }}
-      className="fixed z-[150] w-44 rounded-2xl border border-zinc-700/80 bg-zinc-900/95 p-1.5 shadow-2xl shadow-black/75 backdrop-blur-xl select-none"
+      className="fixed z-[150] w-44 rounded-panel border border-edge/80 bg-surface/95 p-1.5 shadow-menu backdrop-blur-xl select-none"
     >
       <button
         type="button"
@@ -174,10 +174,10 @@ export function InputContextMenu({ menu, onClose }: InputContextMenuProps) {
         className={itemCls}
       >
         <span className="inline-flex items-center gap-2">
-          <Scissors className="h-3.5 w-3.5 text-zinc-400" />
+          <Scissors className="h-3.5 w-3.5 text-secondary" />
           剪切
         </span>
-        <span className="text-[10px] text-zinc-500">Ctrl+X</span>
+        <span className="text-[10px] text-muted">Ctrl+X</span>
       </button>
 
       <button
@@ -188,10 +188,10 @@ export function InputContextMenu({ menu, onClose }: InputContextMenuProps) {
         className={itemCls}
       >
         <span className="inline-flex items-center gap-2">
-          <Copy className="h-3.5 w-3.5 text-zinc-400" />
+          <Copy className="h-3.5 w-3.5 text-secondary" />
           复制
         </span>
-        <span className="text-[10px] text-zinc-500">Ctrl+C</span>
+        <span className="text-[10px] text-muted">Ctrl+C</span>
       </button>
 
       <button
@@ -202,13 +202,13 @@ export function InputContextMenu({ menu, onClose }: InputContextMenuProps) {
         className={itemCls}
       >
         <span className="inline-flex items-center gap-2">
-          <ClipboardPaste className="h-3.5 w-3.5 text-fuchsia-400" />
+          <ClipboardPaste className="h-3.5 w-3.5 text-link" />
           粘贴
         </span>
-        <span className="text-[10px] text-zinc-500">Ctrl+V</span>
+        <span className="text-[10px] text-muted">Ctrl+V</span>
       </button>
 
-      <div className="my-1 h-px bg-zinc-800/80" />
+      <div className="my-1 h-px bg-line/80" />
 
       <button
         type="button"
@@ -218,10 +218,10 @@ export function InputContextMenu({ menu, onClose }: InputContextMenuProps) {
         className={itemCls}
       >
         <span className="inline-flex items-center gap-2">
-          <CheckSquare className="h-3.5 w-3.5 text-indigo-400" />
+          <CheckSquare className="h-3.5 w-3.5 text-companion-ink" />
           全选
         </span>
-        <span className="text-[10px] text-zinc-500">Ctrl+A</span>
+        <span className="text-[10px] text-muted">Ctrl+A</span>
       </button>
     </motion.div>
   );

@@ -255,7 +255,7 @@ export function RouteSwimlanesView({
   return (
     <div className="space-y-3">
       {/* 顶部常驻路线快捷定位条 + 同步横向滑条（随时可见，不用滚到底） */}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/75 bg-zinc-950/88 px-3.5 py-2 backdrop-blur-xl">
+      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/75 bg-canvas/88 px-3.5 py-2 backdrop-blur-xl">
         {/* 路线快捷胶囊 */}
         <div className="flex flex-wrap items-center gap-1.5">
           {lanes.map((lane) => (
@@ -263,7 +263,7 @@ export function RouteSwimlanesView({
               key={lane.key}
               type="button"
               onClick={() => scrollToLane(lane.key)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/80 px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800/80 hover:text-zinc-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/80 px-2.5 py-1 text-[11px] text-body transition hover:border-edge hover:bg-line/80 hover:text-ink cursor-pointer"
               title={`跳转到「${lane.label}」`}
             >
               <span
@@ -271,7 +271,7 @@ export function RouteSwimlanesView({
                 style={{ backgroundColor: lane.preset.swatchHex }}
               />
               <span className="max-w-[96px] truncate">{lane.shortLabel}</span>
-              <span className="text-[10px] text-zinc-500">
+              <span className="text-[10px] text-muted">
                 {lane.entries.length}
               </span>
             </button>
@@ -281,14 +281,14 @@ export function RouteSwimlanesView({
         {/* 顶部同步横向滑条 + 左右按钮（仅当超出屏幕宽度时显示） */}
         {hasOverflow && (
           <div
-            className="flex items-center gap-2 text-xs text-zinc-400"
+            className="flex items-center gap-2 text-xs text-secondary"
             title="拖动滑条、在空白处按住左键拖动，或按住 Shift + 滚轮左右滑动"
           >
             <button
               type="button"
               disabled={!scrollState.canLeft}
               onClick={() => scrollByStep(-320)}
-              className="rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-zinc-300 transition hover:border-fuchsia-500/40 hover:text-zinc-100 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+              className="rounded-lg border border-line bg-surface p-1 text-body transition hover:border-accent/40 hover:text-ink disabled:opacity-35 cursor-pointer disabled:cursor-default"
               title="向左滑动"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
@@ -304,13 +304,13 @@ export function RouteSwimlanesView({
                 el.scrollLeft = Number(e.target.value);
                 syncScrollMetrics();
               }}
-              className="h-1.5 w-28 sm:w-36 accent-fuchsia-500 cursor-pointer"
+              className="h-1.5 w-28 sm:w-36 accent-accent cursor-pointer"
             />
             <button
               type="button"
               disabled={!scrollState.canRight}
               onClick={() => scrollByStep(320)}
-              className="rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-zinc-300 transition hover:border-fuchsia-500/40 hover:text-zinc-100 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+              className="rounded-lg border border-line bg-surface p-1 text-body transition hover:border-accent/40 hover:text-ink disabled:opacity-35 cursor-pointer disabled:cursor-default"
               title="向右滑动"
             >
               <ChevronRight className="h-3.5 w-3.5" />
@@ -348,7 +348,7 @@ export function RouteSwimlanesView({
                 className="w-[300px] shrink-0"
               >
                 {/* 泳道路线头（支持点击色点自定义发色） */}
-                <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-900/80 px-3.5 py-2.5 backdrop-blur-md">
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-line/80 bg-surface/80 px-3.5 py-2.5 backdrop-blur-md">
                   <div className="flex min-w-0 items-center gap-2">
                     {lane.isCustomRoute && activeGameId && (
                       <RouteColorPicker
@@ -368,7 +368,7 @@ export function RouteSwimlanesView({
                       </span>
                     </span>
                   </div>
-                  <span className="shrink-0 text-[11px] text-zinc-500">
+                  <span className="shrink-0 text-[11px] text-muted">
                     {lane.entries.length} 条
                   </span>
                 </div>
@@ -405,7 +405,7 @@ export function RouteSwimlanesView({
                           ease: EASE_OUT,
                         }}
                         onClick={() => onOpenEntry(entry, 0)}
-                        className="group relative rounded-2xl border border-zinc-800/90 bg-zinc-900/85 p-3 journal-card-shadow transition hover:-translate-y-0.5 hover:border-fuchsia-500/40 cursor-pointer"
+                        className="group relative rounded-2xl border border-line/90 bg-surface/85 p-3 shadow-card hover:shadow-raised transition hover:-translate-y-0.5 hover:border-accent/40 cursor-pointer"
                       >
                         {/* 轨道发光节点 */}
                         <span
@@ -427,7 +427,7 @@ export function RouteSwimlanesView({
                           </span>
 
                           <div className="flex items-center gap-1">
-                            <span className="text-[10px] text-zinc-500">
+                            <span className="text-[10px] text-muted">
                               {formatDateTime(entry.createdAt)}
                             </span>
                             {onEditEntry && (
@@ -437,7 +437,7 @@ export function RouteSwimlanesView({
                                   e.stopPropagation();
                                   onEditEntry(entry);
                                 }}
-                                className="hidden rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 group-hover:inline-flex cursor-pointer"
+                                className="hidden rounded p-1 text-secondary hover:bg-line hover:text-ink group-hover:inline-flex cursor-pointer"
                                 title="编辑"
                               >
                                 <Pencil className="h-3 w-3" />
@@ -450,7 +450,7 @@ export function RouteSwimlanesView({
                                   e.stopPropagation();
                                   onDeleteEntry(entry);
                                 }}
-                                className="hidden rounded p-1 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-300 group-hover:inline-flex cursor-pointer"
+                                className="hidden rounded p-1 text-secondary hover:bg-rose-500/20 hover:text-danger group-hover:inline-flex cursor-pointer"
                                 title="删除"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -460,7 +460,7 @@ export function RouteSwimlanesView({
                         </div>
 
                         {firstImg && (
-                          <div className="relative mb-2.5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/80">
+                          <div className="relative mb-2.5 overflow-hidden rounded-xl border border-line bg-canvas/80">
                             <img
                               src={resolveImageSrc(
                                 firstImg.thumbPath || firstImg.imagePath
@@ -479,7 +479,7 @@ export function RouteSwimlanesView({
                             )}
                             {isMasked && (
                               <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-[11px] font-medium text-white">
-                                <EyeOff className="mr-1 h-3.5 w-3.5 text-amber-300" />
+                                <EyeOff className="mr-1 h-3.5 w-3.5 text-yellow-300" />
                                 点击灯箱查看
                               </span>
                             )}
@@ -487,14 +487,14 @@ export function RouteSwimlanesView({
                         )}
 
                         {entry.title && (
-                          <h4 className="mb-1 text-xs font-semibold text-zinc-100">
+                          <h4 className="mb-1 text-xs font-semibold text-ink">
                             {entry.title}
                           </h4>
                         )}
 
                         {entry.content && (
                           <p
-                            className={`line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-zinc-400 ${
+                            className={`line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-secondary ${
                               entry.spoiler ? "blur-[3px]" : ""
                             }`}
                           >
@@ -503,7 +503,7 @@ export function RouteSwimlanesView({
                         )}
 
                         {entry.sessionDurationSeconds > 0 && (
-                          <div className="mt-2 inline-flex items-center gap-1 text-[10px] text-indigo-400">
+                          <div className="mt-2 inline-flex items-center gap-1 text-[10px] text-companion-ink">
                             <Clock className="h-3 w-3" />
                             {formatPlayTime(entry.sessionDurationSeconds)}
                           </div>

@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  CalendarCheck,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Flame,
+  Crown,
   Gamepad2,
   RefreshCw,
   Star,
-  Trophy,
 } from "lucide-react";
 import { api, formatPlayTime, resolveImageSrc } from "../api";
 import {
@@ -28,8 +28,8 @@ import {
   type PlaySession,
   type StatsPeriodMode,
 } from "../types";
+import { PlayTimeValue } from "./LibraryMetric";
 import { useLocalDayKey } from "../useLocalDayKey";
-import { RippleButton } from "./RippleButton";
 
 interface StatsViewProps {
   games: Game[];
@@ -39,11 +39,11 @@ interface StatsViewProps {
 }
 
 function getHeatColor(seconds: number): string {
-  if (seconds <= 0) return "bg-zinc-900 border-zinc-800/80";
-  if (seconds < 1800) return "bg-fuchsia-950/90 border-fuchsia-800/50";
-  if (seconds < 5400) return "bg-fuchsia-800/80 border-fuchsia-600/50";
-  if (seconds < 10800) return "bg-fuchsia-600/90 border-fuchsia-400/60";
-  return "bg-fuchsia-400 border-fuchsia-300 shadow-sm shadow-fuchsia-400/40";
+  if (seconds <= 0) return "bg-surface border-line/80";
+  if (seconds < 1800) return "bg-accent/18 border-accent/20";
+  if (seconds < 5400) return "bg-accent/40 border-accent/35";
+  if (seconds < 10800) return "bg-accent/70 border-link/60";
+  return "bg-link border-highlight";
 }
 
 export function StatsView({
@@ -170,14 +170,14 @@ export function StatsView({
       {/* 顶部标题 */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-zinc-100">统计总览</h2>
-          <p className="text-sm text-zinc-500 mt-1">
+          <h2 className="text-2xl font-bold text-ink">统计总览</h2>
+          <p className="text-sm text-muted mt-1">
             按日 / 周 / 月 / 年 / 生涯追踪你的视觉小说游玩时长与投入分布
           </p>
         </div>
 
-        {/* 日 / 周 / 月 / 年 / 生涯 切换（柔和光晕淡入 + 指尖微光波纹） */}
-        <div className="inline-flex rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1 text-xs font-medium">
+        {/* 日 / 周 / 月 / 年 / 生涯 切换（分段选择） */}
+        <div className="inline-flex rounded-2xl border border-line bg-surface/80 p-1 text-xs font-medium">
           {(
             [
               { id: "day", label: "日统计" },
@@ -189,17 +189,17 @@ export function StatsView({
           ).map((tab) => {
             const active = periodMode === tab.id;
             return (
-              <RippleButton
+              <button
                 key={tab.id}
                 onClick={() => switchMode(tab.id)}
-                className={`rounded-xl px-4 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                className={`relative overflow-hidden rounded-control px-4 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                   active
-                    ? "bg-gradient-to-r from-fuchsia-500 to-indigo-500 text-white shadow-[0_0_16px_-3px_rgba(217,70,239,0.45)]"
-                    : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200"
+                    ? "bg-accent/20 text-selected"
+                    : "text-secondary hover:bg-line/60 hover:text-heading"
                 }`}
               >
                 <span className="relative z-10">{tab.label}</span>
-              </RippleButton>
+              </button>
             );
           })}
         </div>
@@ -207,16 +207,16 @@ export function StatsView({
 
       {/* 游玩记录读取失败提示（保留已有统计，提供重试入口） */}
       {sessionsError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-danger">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-danger" />
             <span className="truncate">{sessionsError}</span>
           </div>
           <button
             type="button"
             onClick={() => void loadSessions()}
             disabled={reloadingSessions}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1 text-[11px] font-medium text-danger hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
           >
             <RefreshCw
               className={`h-3 w-3 ${reloadingSessions ? "animate-spin" : ""}`}
@@ -227,27 +227,27 @@ export function StatsView({
       )}
 
       {/* 周/月/年 核心统计面板 */}
-      <div className="rounded-3xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-6">
+      <div className="rounded-3xl border border-line/80 bg-surface/60 p-6 space-y-6">
         {/* 周期翻页条 */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {periodMode !== "lifetime" && (
               <button
                 onClick={() => setOffset((o) => o - 1)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800 transition cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-canvas text-body hover:border-edge hover:bg-line transition cursor-pointer"
                 title="上一周期"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             )}
-            <div className="min-w-44 text-center text-base font-semibold text-zinc-100">
+            <div className="min-w-44 text-center text-base font-semibold text-ink">
               {periodStats.titleLabel}
             </div>
             {periodMode !== "lifetime" && (
               <button
                 onClick={() => setOffset((o) => Math.min(0, o + 1))}
                 disabled={offset >= 0}
-                className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800 transition disabled:opacity-30 cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-canvas text-body hover:border-edge hover:bg-line transition disabled:opacity-30 cursor-pointer"
                 title="下一周期"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -257,25 +257,25 @@ export function StatsView({
             {periodMode !== "lifetime" && offset !== 0 && (
               <button
                 onClick={() => setOffset(0)}
-                className="ml-1 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-1 text-xs text-fuchsia-300 hover:bg-fuchsia-500/20 transition cursor-pointer"
+                className="ml-1 rounded-xl border border-accent/30 bg-accent/10 px-3 py-1 text-xs text-highlight hover:bg-accent/20 transition cursor-pointer"
               >
                 回到当前
               </button>
             )}
           </div>
 
-          <div className="text-xs text-zinc-400">
+          <div className="text-xs text-secondary">
             {periodMode === "lifetime" ? "生涯累计游玩 " : "本期共游玩 "}
-            <span className="font-semibold text-fuchsia-300">
-              {formatPlayTime(periodStats.totalPeriodSeconds)}
+            <span className="font-semibold text-highlight">
+              <PlayTimeValue seconds={periodStats.totalPeriodSeconds} />
             </span>
           </div>
         </div>
 
         {/* 本期 4 项指标 */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="rounded-2xl border border-line/80 bg-canvas/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted">
               {periodMode === "lifetime"
                 ? "生涯总时长"
                 : periodMode === "day"
@@ -283,34 +283,34 @@ export function StatsView({
                     ? "今日总时长"
                     : "当日总时长"
                   : "本期总时长"}
-              <Clock className="h-3.5 w-3.5 text-fuchsia-400" />
+              <Clock className="h-3.5 w-3.5 text-link" />
             </div>
-            <div className="mt-1.5 text-xl font-bold text-zinc-100">
-              {formatPlayTime(periodStats.totalPeriodSeconds)}
+            <div className="mt-1.5 text-xl tabular-nums font-semibold text-ink">
+              <PlayTimeValue seconds={periodStats.totalPeriodSeconds} />
             </div>
           </div>
 
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="rounded-2xl border border-line/80 bg-canvas/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted">
               {periodMode === "day"
                 ? "游玩次数 / 均次"
                 : periodMode === "lifetime"
                   ? "累计活跃天数 / 日均"
                   : "活跃天数 / 日均"}
-              <Flame className="h-3.5 w-3.5 text-amber-400" />
+              <CalendarCheck className="h-3.5 w-3.5 text-link" />
             </div>
-            <div className="mt-1.5 text-xl font-bold text-zinc-100">
+            <div className="mt-1.5 text-xl tabular-nums font-semibold text-ink">
               {periodMode === "day" ? (
                 <>
                   {periodStats.sessionCount} 次
-                  <span className="ml-1.5 text-xs font-normal text-zinc-400">
+                  <span className="ml-1.5 text-xs font-normal text-secondary">
                     ({formatPlayTime(periodStats.avgPerSession)}/次)
                   </span>
                 </>
               ) : (
                 <>
                   {periodStats.activeDays} 天
-                  <span className="ml-1.5 text-xs font-normal text-zinc-400">
+                  <span className="ml-1.5 text-xs font-normal text-secondary">
                     ({formatPlayTime(periodStats.avgPerActiveDay)}/天)
                   </span>
                 </>
@@ -318,8 +318,8 @@ export function StatsView({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="rounded-2xl border border-line/80 bg-canvas/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted">
               {periodMode === "lifetime"
                 ? periodStats.lifetimeByYear
                   ? "高峰年份"
@@ -329,22 +329,22 @@ export function StatsView({
                   : periodMode === "year"
                     ? "单月峰值"
                     : "单日峰值"}
-              <CalendarDays className="h-3.5 w-3.5 text-indigo-400" />
+              <CalendarDays className="h-3.5 w-3.5 text-companion-ink" />
             </div>
-            <div className="mt-1.5 text-xl font-bold text-zinc-100">
+            <div className="mt-1.5 text-xl tabular-nums font-semibold text-ink">
               {periodStats.peakBucket && periodStats.peakBucket.seconds > 0
-                ? formatPlayTime(periodStats.peakBucket.seconds)
+                ? <PlayTimeValue seconds={periodStats.peakBucket.seconds} />
                 : "无记录"}
             </div>
             {periodStats.peakBucket && periodStats.peakBucket.seconds > 0 && (
-              <div className="text-[11px] text-zinc-500 mt-0.5">
+              <div className="text-[11px] text-muted mt-0.5">
                 {periodStats.peakBucket.subLabel}
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="rounded-2xl border border-line/80 bg-canvas/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted">
               {periodMode === "lifetime"
                 ? "生涯最常玩"
                 : periodMode === "day"
@@ -352,13 +352,13 @@ export function StatsView({
                     ? "今日最常玩"
                     : "当日最常玩"
                   : "本期最常玩"}
-              <Trophy className="h-3.5 w-3.5 text-emerald-400" />
+              <Crown className="h-3.5 w-3.5 text-link" />
             </div>
-            <div className="mt-1.5 truncate text-sm font-semibold text-zinc-100">
+            <div className="mt-1.5 truncate text-sm font-semibold text-ink">
               {periodStats.periodGames[0]?.game.title ?? "暂无"}
             </div>
             {periodStats.periodGames[0] && (
-              <div className="text-[11px] text-fuchsia-300 mt-0.5">
+              <div className="text-[11px] text-highlight mt-0.5">
                 {formatPlayTime(periodStats.periodGames[0].seconds)}
               </div>
             )}
@@ -366,7 +366,7 @@ export function StatsView({
         </div>
 
         {/* 交互式柱状图（每次切换周/月/年或翻页触发错峰生长动效） */}
-        <div className="rounded-2xl border border-zinc-800/60 bg-zinc-950/50 p-5">
+        <div className="rounded-2xl border border-line/60 bg-canvas/50 p-5">
           <div
             key={`${periodMode}-${offset}-${dayKey}`}
             className="flex h-52 items-end gap-1.5 sm:gap-2"
@@ -398,12 +398,12 @@ export function StatsView({
                   }`}
                 >
                   {/* 悬浮 Tooltip */}
-                  <div className="pointer-events-none absolute -top-11 z-20 hidden whitespace-nowrap rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-center text-[11px] text-zinc-100 shadow-xl group-hover:block">
+                  <div className="pointer-events-none absolute -top-11 z-20 hidden whitespace-nowrap rounded-lg border border-edge bg-surface px-2.5 py-1 text-center text-[11px] text-ink shadow-xl group-hover:block">
                     <div>
                       {b.subLabel}：{formatPlayTime(b.seconds)}
                     </div>
                     {drillTarget && (
-                      <div className="text-[10px] text-fuchsia-300/90">
+                      <div className="text-[10px] text-highlight/90">
                         {drillTarget.hint}
                       </div>
                     )}
@@ -411,7 +411,7 @@ export function StatsView({
 
                   {/* 顶部数值（周/年视图直接展示，日/月柱子较密悬停查看） */}
                   {periodMode !== "month" && periodMode !== "day" && compact && (
-                    <span className="mb-1 text-[10px] text-zinc-400">
+                    <span className="mb-1 text-[10px] text-secondary">
                       {compact}
                     </span>
                   )}
@@ -421,8 +421,8 @@ export function StatsView({
                     <div
                       className={`w-full max-w-10 rounded-t-lg transition-all duration-300 ${
                         b.seconds > 0
-                          ? "animate-bar-grow bg-gradient-to-t from-indigo-500 via-fuchsia-500 to-fuchsia-400 group-hover:brightness-125"
-                          : "h-[3px] bg-zinc-800/80"
+                          ? "animate-bar-grow bg-gradient-to-t from-companion via-accent to-link group-hover:brightness-125"
+                          : "h-[3px] bg-line/80"
                       }`}
                       style={
                         b.seconds > 0
@@ -438,7 +438,7 @@ export function StatsView({
                   {/* X 轴标签 */}
                   <span
                     className={`mt-2 text-[10px] ${
-                      b.seconds > 0 ? "text-zinc-300 font-medium" : "text-zinc-600"
+                      b.seconds > 0 ? "text-body font-medium" : "text-muted"
                     }`}
                   >
                     {b.label}
@@ -452,13 +452,13 @@ export function StatsView({
         {/* 本期游戏时长明细（单列纵向排行，垂直一扫直观对比） */}
         <div>
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary">
               本期游玩作品排行（{periodStats.periodGames.length} 部）
             </h3>
             {periodStats.periodGames.length > 8 && (
               <button
                 onClick={() => setShowAllPeriodGames((v) => !v)}
-                className="text-xs text-fuchsia-400 hover:underline cursor-pointer"
+                className="text-xs text-link hover:underline cursor-pointer"
               >
                 {showAllPeriodGames
                   ? "收起列表"
@@ -468,7 +468,7 @@ export function StatsView({
           </div>
 
           {periodStats.periodGames.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 py-8 text-center text-xs text-zinc-500">
+            <div className="rounded-2xl border border-dashed border-line py-8 text-center text-xs text-muted">
               该时间段内暂无游玩记录，点击左上角箭头可切换查看历史周期。
             </div>
           ) : (
@@ -497,23 +497,23 @@ export function StatsView({
                   <div
                     key={game.id}
                     onClick={() => onSelectGame(game)}
-                    className="group flex items-center gap-3.5 rounded-2xl border border-zinc-800/70 bg-zinc-950/60 px-3.5 py-2.5 hover:border-fuchsia-500/40 transition cursor-pointer"
+                    className="group flex items-center gap-3.5 rounded-2xl border border-line/70 bg-canvas/60 px-3.5 py-2.5 hover:border-accent/40 transition cursor-pointer"
                   >
                     <span
                       className={`w-6 shrink-0 text-center text-xs font-bold ${
                         idx === 0
-                          ? "text-amber-400"
+                          ? "text-warning"
                           : idx === 1
-                            ? "text-zinc-300"
+                            ? "text-body"
                             : idx === 2
-                              ? "text-amber-600"
-                              : "text-zinc-600"
+                              ? "text-warning"
+                              : "text-muted"
                       }`}
                     >
                       #{idx + 1}
                     </span>
 
-                    <div className="h-11 w-8 shrink-0 overflow-hidden rounded-lg bg-zinc-800">
+                    <div className="h-11 w-8 shrink-0 overflow-hidden rounded-lg bg-line">
                       {cover && (
                         <img
                           src={cover}
@@ -527,21 +527,21 @@ export function StatsView({
 
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center justify-between gap-3 text-xs">
-                        <span className="truncate font-medium text-zinc-200 group-hover:text-fuchsia-300 transition">
+                        <span className="truncate font-medium text-heading group-hover:text-highlight transition">
                           {game.title}
                         </span>
                         <div className="flex shrink-0 items-center gap-2">
-                          <span className="font-semibold text-fuchsia-300">
+                          <span className="font-semibold text-highlight">
                             {formatPlayTime(seconds)}
                           </span>
-                          <span className="w-9 text-right text-[11px] text-zinc-500">
+                          <span className="w-9 text-right text-[11px] text-muted">
                             {sharePct}%
                           </span>
                         </div>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-indigo-500 transition-all duration-500"
+                          className="h-full rounded-full bg-accent transition-all duration-500"
                           style={{ width: `${barPct}%` }}
                         />
                       </div>
@@ -553,7 +553,7 @@ export function StatsView({
               {periodStats.periodGames.length > 8 && (
                 <button
                   onClick={() => setShowAllPeriodGames((v) => !v)}
-                  className="w-full rounded-xl border border-zinc-800/80 bg-zinc-950/40 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 transition cursor-pointer"
+                  className="w-full rounded-control border border-line/80 bg-canvas/40 py-2 text-xs text-secondary hover:border-edge hover:text-heading transition cursor-pointer"
                 >
                   {showAllPeriodGames
                     ? "收起列表"
@@ -566,10 +566,10 @@ export function StatsView({
       </div>
 
       {/* 近半年游玩热力图 */}
-      <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+      <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
         <div className="mb-4 flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-fuchsia-400" />
-          <h3 className="text-sm font-semibold text-zinc-200">
+          <CalendarDays className="h-4 w-4 text-link" />
+          <h3 className="text-sm font-semibold text-heading">
             近半年每日游玩热力图
           </h3>
         </div>
@@ -583,7 +583,7 @@ export function StatsView({
                     <div
                       key={day.date}
                       title={`${day.date}：${formatPlayTime(day.seconds)}`}
-                      className={`h-3.5 w-3.5 rounded-[4px] border transition hover:scale-125 ${getHeatColor(
+                      className={`h-3.5 w-3.5 rounded-[4px] border transition hover:scale-110 ${getHeatColor(
                         day.seconds
                       )}`}
                     />
@@ -592,13 +592,13 @@ export function StatsView({
               ))}
             </div>
 
-            <div className="flex items-center justify-end gap-1.5 text-[11px] text-zinc-500">
+            <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted">
               <span>少</span>
-              <span className="h-3 w-3 rounded-sm bg-zinc-900 border border-zinc-800" />
-              <span className="h-3 w-3 rounded-sm bg-fuchsia-950/90 border border-fuchsia-800/50" />
-              <span className="h-3 w-3 rounded-sm bg-fuchsia-800/80 border border-fuchsia-600/50" />
-              <span className="h-3 w-3 rounded-sm bg-fuchsia-600/90 border border-fuchsia-400/60" />
-              <span className="h-3 w-3 rounded-sm bg-fuchsia-400 border border-fuchsia-300" />
+              <span className="h-3 w-3 rounded-sm bg-surface border border-line" />
+              <span className="h-3 w-3 rounded-sm bg-accent/18 border border-accent/20" />
+              <span className="h-3 w-3 rounded-sm bg-accent/40 border border-accent/35" />
+              <span className="h-3 w-3 rounded-sm bg-accent/70 border border-link/60" />
+              <span className="h-3 w-3 rounded-sm bg-link border border-highlight" />
               <span>多</span>
             </div>
           </div>
@@ -607,54 +607,54 @@ export function StatsView({
 
       {/* 全库总览 */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-5">
+          <div className="flex items-center justify-between text-xs text-secondary">
             收藏作品总数
-            <Gamepad2 className="h-4 w-4 text-fuchsia-400" />
+            <Gamepad2 className="h-4 w-4 text-link" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-100">{games.length}</div>
+          <div className="mt-2 text-2xl font-bold text-ink">{games.length}</div>
         </div>
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-5">
+          <div className="flex items-center justify-between text-xs text-secondary">
             已通关作品
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-100">
+          <div className="mt-2 text-2xl font-bold text-ink">
             {completedCount}
           </div>
         </div>
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-5">
+          <div className="flex items-center justify-between text-xs text-secondary">
             历史累计总时长
-            <Clock className="h-4 w-4 text-indigo-400" />
+            <Clock className="h-4 w-4 text-companion-ink" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-100">
+          <div className="mt-2 text-2xl font-bold text-ink">
             {formatPlayTime(totalSeconds)}
           </div>
         </div>
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-5">
+          <div className="flex items-center justify-between text-xs text-secondary">
             平均个人评分
-            <Star className="h-4 w-4 text-amber-400" />
+            <Star className="h-4 w-4 text-warning" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-100">{avgRating}</div>
+          <div className="mt-2 text-2xl font-bold text-ink">{avgRating}</div>
         </div>
       </div>
 
       {/* 状态分布 */}
-      <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
-        <h3 className="text-sm font-semibold text-zinc-200 mb-4">游玩状态分布</h3>
+      <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
+        <h3 className="text-sm font-semibold text-heading mb-4">游玩状态分布</h3>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {statusBreakdown.map((item) => (
             <div
               key={item.status}
-              className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-4"
+              className="rounded-xl border border-line/80 bg-canvas/60 p-4"
             >
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 text-xs text-secondary">
                 <span className={`h-2 w-2 rounded-full ${item.dotClass}`} />
                 {item.label}
               </div>
-              <div className="mt-1.5 text-2xl font-bold text-zinc-100">
+              <div className="mt-1.5 text-2xl font-bold text-ink">
                 {item.count}
               </div>
             </div>

@@ -17,31 +17,31 @@ export const THEME_PRESETS: {
     id: "system",
     name: "跟随系统",
     desc: "自动随系统浅色 / 深色模式切换配色",
-    swatches: ["#faf6f8", "#13161f", "#818cf8"],
+    swatches: ["#faf6f8", "#13161f", "#8996ff"],
   },
   {
     id: "slate",
     name: "柔和暮蓝",
     desc: "低对比度护眼深灰蓝，久看不累眼",
-    swatches: ["#13161f", "#1b202d", "#818cf8"],
+    swatches: ["#13161f", "#1b202d", "#8996ff"],
   },
   {
     id: "sakura",
     name: "樱雪浅色",
     desc: "柔和暖白底 + 樱粉点缀，日间清透",
-    swatches: ["#faf6f8", "#ffffff", "#ec4899"],
+    swatches: ["#faf6f8", "#ffffff", "#d05988"],
   },
   {
     id: "forest",
     name: "森影墨绿",
     desc: "深松绿暗调 + 翡翠青，沉稳护眼",
-    swatches: ["#0e1613", "#15221d", "#10b981"],
+    swatches: ["#0e1613", "#15221d", "#36c199"],
   },
   {
     id: "midnight",
     name: "暗夜霓虹",
     desc: "经典纯黑高对比 + 霓虹紫光",
-    swatches: ["#09090b", "#18181b", "#d946ef"],
+    swatches: ["#09090b", "#18181b", "#db52f3"],
   },
 ];
 
@@ -405,17 +405,17 @@ export const JOURNAL_TYPE_META: Record<
 > = {
   note: {
     label: "图文日记",
-    badgeClass: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
-    dotClass: "bg-fuchsia-400",
+    badgeClass: "bg-accent/15 text-highlight border-accent/30",
+    dotClass: "bg-link",
   },
   review: {
     label: "长篇感想",
-    badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
-    dotClass: "bg-indigo-400",
+    badgeClass: "bg-companion/15 text-companion-ink border-companion/30",
+    dotClass: "bg-companion-ink",
   },
   milestone: {
     label: "里程碑",
-    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    badgeClass: "bg-emerald-500/15 text-success border-emerald-500/30",
     dotClass: "bg-emerald-400",
   },
 };
@@ -456,27 +456,27 @@ export const STATUS_META: Record<
 > = {
   none: {
     label: "未标记",
-    badgeClass: "bg-zinc-800/70 text-zinc-400 border-zinc-700/60",
-    dotClass: "bg-zinc-500",
+    badgeClass: "bg-line/70 text-secondary border-edge/60",
+    dotClass: "bg-muted",
   },
   unplayed: {
     label: "未开始",
-    badgeClass: "bg-zinc-500/20 text-zinc-300 border-zinc-500/30",
-    dotClass: "bg-zinc-400",
+    badgeClass: "bg-muted/20 text-body border-muted/30",
+    dotClass: "bg-secondary",
   },
   playing: {
     label: "正在游玩",
-    badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/30",
+    badgeClass: "bg-sky-500/20 text-info border-sky-500/30",
     dotClass: "bg-sky-400",
   },
   completed: {
     label: "已通关",
-    badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+    badgeClass: "bg-emerald-500/20 text-success border-emerald-500/30",
     dotClass: "bg-emerald-400",
   },
   shelved: {
     label: "已搁置",
-    badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+    badgeClass: "bg-amber-500/20 text-warning border-amber-500/30",
     dotClass: "bg-amber-400",
   },
 };

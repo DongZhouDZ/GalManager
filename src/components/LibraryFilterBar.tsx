@@ -240,11 +240,11 @@ export function LibraryFilterBar({
             className="overflow-hidden"
           >
             <div className={showChipsRow ? "pb-2.5" : "pb-4"}>
-              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/75 p-3.5 backdrop-blur-md space-y-3">
+              <div className="rounded-2xl border border-line/80 bg-surface/75 p-3.5 backdrop-blur-md space-y-3">
                 {/* 第一行：游玩状态（全部游戏 / 收藏夹可见） */}
                 {showStatusFilter && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="w-12 shrink-0 text-[11px] font-medium text-zinc-500">
+                    <span className="w-12 shrink-0 text-[11px] font-medium text-muted">
                       状态
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -253,8 +253,8 @@ export function LibraryFilterBar({
                         onClick={() => onChange({ ...filters, statuses: [] })}
                         className={`rounded-lg border px-2.5 py-1 text-xs transition cursor-pointer ${
                           filters.statuses.length === 0
-                            ? "border-fuchsia-500/40 bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                            : "border-zinc-800 bg-zinc-900/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                            ? "border-accent/40 bg-accent/20 text-selected font-medium"
+                            : "border-line bg-surface/80 text-secondary hover:border-edge hover:text-heading"
                         }`}
                       >
                         全部
@@ -269,8 +269,8 @@ export function LibraryFilterBar({
                             onClick={() => toggleStatus(st)}
                             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition cursor-pointer ${
                               active
-                                ? "border-fuchsia-500/45 bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                                : "border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800/80"
+                                ? "border-accent/45 bg-accent/20 text-selected font-medium"
+                                : "border-line bg-surface/80 text-body hover:border-edge hover:bg-line/80"
                             }`}
                           >
                             <span
@@ -286,7 +286,7 @@ export function LibraryFilterBar({
 
                 {/* 第二行：社团 + 标签 + 启动方式 + 重置 */}
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="w-12 shrink-0 text-[11px] font-medium text-zinc-500">
+                  <span className="w-12 shrink-0 text-[11px] font-medium text-muted">
                     条件
                   </span>
 
@@ -302,15 +302,15 @@ export function LibraryFilterBar({
                       }
                       setDevOpen(next);
                     }}
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer ${
+                    className={`flex items-center gap-2 rounded-control border px-3 py-1.5 text-xs transition cursor-pointer ${
                       filters.developer
-                        ? "border-fuchsia-500/45 bg-fuchsia-500/15 text-fuchsia-200"
+                        ? "border-accent/45 bg-accent/15 text-selected"
                         : devOpen
-                          ? "border-fuchsia-500/60 bg-zinc-900 text-zinc-100 ring-1 ring-fuchsia-500/25"
-                          : "border-zinc-800 bg-zinc-900/90 text-zinc-200 hover:border-zinc-700"
+                          ? "border-accent/60 bg-surface text-ink ring-1 ring-accent/25"
+                          : "border-line bg-surface/90 text-heading hover:border-edge"
                     }`}
                   >
-                    <Building2 className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <Building2 className="h-3.5 w-3.5 shrink-0 text-muted" />
                     <span className="max-w-36 truncate">
                       {filters.developer || "社团 / 开发商"}
                     </span>
@@ -322,15 +322,15 @@ export function LibraryFilterBar({
                           e.stopPropagation();
                           onChange({ ...filters, developer: "" });
                         }}
-                        className="rounded-full p-0.5 text-fuchsia-300 hover:bg-fuchsia-500/25"
+                        className="rounded-full p-0.5 text-highlight hover:bg-accent/25"
                         title="清除社团筛选"
                       >
                         <X className="h-3 w-3" />
                       </span>
                     ) : (
                       <ChevronDown
-                        className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform duration-200 ${
-                          devOpen ? "rotate-180 text-fuchsia-400" : ""
+                        className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-200 ${
+                          devOpen ? "rotate-180 text-link" : ""
                         }`}
                       />
                     )}
@@ -348,15 +348,15 @@ export function LibraryFilterBar({
                       }
                       setTagOpen(next);
                     }}
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer ${
+                    className={`flex items-center gap-2 rounded-control border px-3 py-1.5 text-xs transition cursor-pointer ${
                       filters.tags.length > 0
-                        ? "border-fuchsia-500/45 bg-fuchsia-500/15 text-fuchsia-200"
+                        ? "border-accent/45 bg-accent/15 text-selected"
                         : tagOpen
-                          ? "border-fuchsia-500/60 bg-zinc-900 text-zinc-100 ring-1 ring-fuchsia-500/25"
-                          : "border-zinc-800 bg-zinc-900/90 text-zinc-200 hover:border-zinc-700"
+                          ? "border-accent/60 bg-surface text-ink ring-1 ring-accent/25"
+                          : "border-line bg-surface/90 text-heading hover:border-edge"
                     }`}
                   >
-                    <Tag className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <Tag className="h-3.5 w-3.5 shrink-0 text-muted" />
                     <span>
                       {filters.tags.length === 0
                         ? "标签"
@@ -372,22 +372,22 @@ export function LibraryFilterBar({
                           e.stopPropagation();
                           onChange({ ...filters, tags: [] });
                         }}
-                        className="rounded-full p-0.5 text-fuchsia-300 hover:bg-fuchsia-500/25"
+                        className="rounded-full p-0.5 text-highlight hover:bg-accent/25"
                         title="清除标签筛选"
                       >
                         <X className="h-3 w-3" />
                       </span>
                     ) : (
                       <ChevronDown
-                        className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform duration-200 ${
-                          tagOpen ? "rotate-180 text-fuchsia-400" : ""
+                        className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-200 ${
+                          tagOpen ? "rotate-180 text-link" : ""
                         }`}
                       />
                     )}
                   </button>
 
                   {/* 启动方式分段切换 */}
-                  <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950/70 p-0.5 text-[11px]">
+                  <div className="inline-flex rounded-xl border border-line bg-canvas/70 p-0.5 text-[11px]">
                     {(
                       [
                         { value: "all", label: "全部来源" },
@@ -405,8 +405,8 @@ export function LibraryFilterBar({
                           }
                           className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
                             active
-                              ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                              : "text-zinc-400 hover:text-zinc-200"
+                              ? "bg-accent/20 text-selected font-medium"
+                              : "text-secondary hover:text-heading"
                           }`}
                         >
                           {item.label}
@@ -419,7 +419,7 @@ export function LibraryFilterBar({
                     <button
                       type="button"
                       onClick={onReset}
-                      className="ml-auto inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-xs text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 cursor-pointer"
+                      className="ml-auto inline-flex items-center gap-1 rounded-control border border-line bg-surface/80 px-2.5 py-1.5 text-xs text-secondary transition hover:border-edge hover:text-heading cursor-pointer"
                     >
                       <RotateCcw className="h-3 w-3" />
                       重置筛选
@@ -451,7 +451,7 @@ export function LibraryFilterBar({
                   return (
                     <span
                       key={`st-${st}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-500/35 bg-fuchsia-500/15 px-2.5 py-0.5 text-[11px] text-fuchsia-200"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/15 px-2.5 py-0.5 text-[11px] text-selected"
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`}
@@ -460,7 +460,7 @@ export function LibraryFilterBar({
                       <button
                         type="button"
                         onClick={() => toggleStatus(st)}
-                        className="rounded-full hover:bg-fuchsia-500/25 p-0.5 cursor-pointer"
+                        className="rounded-full hover:bg-accent/25 p-0.5 cursor-pointer"
                       >
                         <X className="h-2.5 w-2.5" />
                       </button>
@@ -469,13 +469,13 @@ export function LibraryFilterBar({
                 })}
 
               {!open && filters.developer && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-500/35 bg-fuchsia-500/15 px-2.5 py-0.5 text-[11px] text-fuchsia-200">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/15 px-2.5 py-0.5 text-[11px] text-selected">
                   <Building2 className="h-3 w-3 opacity-75" />
                   {filters.developer}
                   <button
                     type="button"
                     onClick={() => onChange({ ...filters, developer: "" })}
-                    className="rounded-full hover:bg-fuchsia-500/25 p-0.5 cursor-pointer"
+                    className="rounded-full hover:bg-accent/25 p-0.5 cursor-pointer"
                   >
                     <X className="h-2.5 w-2.5" />
                   </button>
@@ -485,14 +485,14 @@ export function LibraryFilterBar({
               {filters.tags.map((tag) => (
                 <span
                   key={`tag-${tag}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] text-indigo-200"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-companion/35 bg-companion/15 px-2.5 py-0.5 text-[11px] text-companion-ink"
                 >
                   <Tag className="h-2.5 w-2.5 opacity-75" />
                   {tag}
                   <button
                     type="button"
                     onClick={() => toggleTag(tag)}
-                    className="rounded-full hover:bg-indigo-500/25 p-0.5 cursor-pointer"
+                    className="rounded-full hover:bg-companion/25 p-0.5 cursor-pointer"
                   >
                     <X className="h-2.5 w-2.5" />
                   </button>
@@ -500,7 +500,7 @@ export function LibraryFilterBar({
               ))}
 
               {!open && filters.launchType !== "all" && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/35 bg-sky-500/15 px-2.5 py-0.5 text-[11px] text-sky-200">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/35 bg-sky-500/15 px-2.5 py-0.5 text-[11px] text-info">
                   {filters.launchType === "steam" ? "Steam" : "本地游戏"}
                   <button
                     type="button"
@@ -516,7 +516,7 @@ export function LibraryFilterBar({
                 <button
                   type="button"
                   onClick={onReset}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-secondary hover:text-heading transition cursor-pointer"
                 >
                   <RotateCcw className="h-2.5 w-2.5" />
                   清空筛选
@@ -542,16 +542,16 @@ export function LibraryFilterBar({
                 top: devPos.top,
                 transformOrigin: "top left",
               }}
-              className="fixed z-[95] w-64 rounded-2xl border border-zinc-700/70 bg-zinc-900/95 p-2 shadow-2xl shadow-black/60 backdrop-blur-xl"
+              className="fixed z-[95] w-64 rounded-panel border border-edge/70 bg-surface/95 p-2 shadow-menu backdrop-blur-xl"
             >
               <div className="relative mb-2">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                 <input
                   value={devSearch}
                   onChange={(e) => setDevSearch(e.target.value)}
                   placeholder="搜索社团 / 开发商..."
                   autoFocus
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950/80 py-1.5 pr-2.5 pl-8 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500/60"
+                  className="w-full rounded-control border border-line bg-canvas/80 py-1.5 pr-2.5 pl-8 text-xs text-ink placeholder-muted outline-none focus:border-accent/60"
                 />
               </div>
 
@@ -563,13 +563,13 @@ export function LibraryFilterBar({
                       onChange({ ...filters, developer: "" });
                       setDevOpen(false);
                     }}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-secondary hover:bg-line hover:text-ink cursor-pointer"
                   >
                     <span>全部社团</span>
                   </button>
                 )}
                 {filteredDevelopers.length === 0 ? (
-                  <div className="py-5 text-center text-xs text-zinc-500">
+                  <div className="py-5 text-center text-xs text-muted">
                     {developerOptions.length === 0
                       ? "当前暂无社团信息"
                       : "未找到匹配的社团"}
@@ -590,15 +590,15 @@ export function LibraryFilterBar({
                         }}
                         className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                           active
-                            ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                            : "text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100"
+                            ? "bg-accent/20 text-selected font-medium"
+                            : "text-heading hover:bg-line hover:text-ink"
                         }`}
                       >
                         <span className="truncate">{opt.name}</span>
-                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-zinc-500">
+                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
                           <span>{opt.count}</span>
                           {active && (
-                            <Check className="h-3.5 w-3.5 text-fuchsia-400" />
+                            <Check className="h-3.5 w-3.5 text-link" />
                           )}
                         </span>
                       </button>
@@ -627,22 +627,22 @@ export function LibraryFilterBar({
                 top: tagPos.top,
                 transformOrigin: "top left",
               }}
-              className="fixed z-[95] w-72 rounded-2xl border border-zinc-700/70 bg-zinc-900/95 p-2 shadow-2xl shadow-black/60 backdrop-blur-xl"
+              className="fixed z-[95] w-72 rounded-panel border border-edge/70 bg-surface/95 p-2 shadow-menu backdrop-blur-xl"
             >
               <div className="relative mb-2">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                 <input
                   value={tagSearch}
                   onChange={(e) => setTagSearch(e.target.value)}
                   placeholder="搜索标签（可多选，取交集）..."
                   autoFocus
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950/80 py-1.5 pr-2.5 pl-8 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500/60"
+                  className="w-full rounded-control border border-line bg-canvas/80 py-1.5 pr-2.5 pl-8 text-xs text-ink placeholder-muted outline-none focus:border-accent/60"
                 />
               </div>
 
               <div className="max-h-56 overflow-y-auto space-y-0.5">
                 {filteredTags.length === 0 ? (
-                  <div className="py-5 text-center text-xs text-zinc-500">
+                  <div className="py-5 text-center text-xs text-muted">
                     {tagOptions.length === 0
                       ? "当前暂无标签信息"
                       : "未找到匹配的标签"}
@@ -657,15 +657,15 @@ export function LibraryFilterBar({
                         onClick={() => toggleTag(opt.name)}
                         className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                           active
-                            ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                            : "text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100"
+                            ? "bg-accent/20 text-selected font-medium"
+                            : "text-heading hover:bg-line hover:text-ink"
                         }`}
                       >
                         <span className="truncate">{opt.name}</span>
-                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-zinc-500">
+                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
                           <span>{opt.count}</span>
                           {active && (
-                            <Check className="h-3.5 w-3.5 text-fuchsia-400" />
+                            <Check className="h-3.5 w-3.5 text-link" />
                           )}
                         </span>
                       </button>
@@ -675,14 +675,14 @@ export function LibraryFilterBar({
               </div>
 
               {filters.tags.length > 0 && (
-                <div className="mt-1.5 flex items-center justify-between border-t border-zinc-800/80 pt-1.5 px-1">
-                  <span className="text-[11px] text-zinc-500">
+                <div className="mt-1.5 flex items-center justify-between border-t border-line/80 pt-1.5 px-1">
+                  <span className="text-[11px] text-muted">
                     已选 {filters.tags.length} 个标签
                   </span>
                   <button
                     type="button"
                     onClick={() => onChange({ ...filters, tags: [] })}
-                    className="text-[11px] text-fuchsia-400 hover:underline cursor-pointer"
+                    className="text-[11px] text-link hover:underline cursor-pointer"
                   >
                     清空标签
                   </button>

@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpCircle,
-  BarChart3,
-  BookMarked,
-  Camera,
+  Bookmark,
+  ChartNoAxesColumn,
   CheckCircle2,
   Clock,
   Eye,
   EyeOff,
-  FolderHeart,
-  Home,
-  Library,
+  FolderClosed,
+  House,
+  LibraryBig,
+  NotebookText,
   PauseCircle,
   Pencil,
   Play,
@@ -29,7 +29,6 @@ import type {
   RunningGameInfo,
   UpdateInfo,
 } from "../types";
-import { RippleButton, useRipple } from "./RippleButton";
 
 interface SidebarProps {
   activeNav: NavSection;
@@ -51,10 +50,9 @@ interface SidebarProps {
   onOpenUpdateModal?: () => void;
 }
 
-const NAV_ACTIVE_CLS =
-  "border-fuchsia-500/30 bg-gradient-to-r from-fuchsia-500/20 to-indigo-500/15 text-fuchsia-200 font-medium shadow-[0_0_16px_-4px_rgba(217,70,239,0.28)]";
+const NAV_ACTIVE_CLS = "nav-current border-transparent";
 const NAV_IDLE_CLS =
-  "border-transparent text-zinc-400 hover:bg-zinc-900/90 hover:text-zinc-200";
+  "border-transparent text-secondary hover:bg-line/55 hover:text-heading";
 
 function CollectionNavItem({
   col,
@@ -69,30 +67,24 @@ function CollectionNavItem({
   onRename: () => void;
   onDelete: () => void;
 }) {
-  const { triggerRipple, handleMouseMove, handleMouseLeave, rippleLayer } =
-    useRipple();
   return (
     <div
-      onPointerDown={triggerRipple}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      className={`group relative overflow-hidden flex items-center justify-between rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.99] ${
+      className={`group relative overflow-hidden flex items-center justify-between rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.99] ${
         active ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
       }`}
     >
-      {rippleLayer}
       <button
         onClick={onSelect}
         className="relative z-10 flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
       >
         <motion.span
-          animate={active ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+          animate={active ? { scale: [1, 1.08, 1] } : { scale: 1 }}
           transition={{ duration: 0.24, ease: EASE_OUT }}
           className="inline-flex shrink-0"
         >
-          <FolderHeart
+          <FolderClosed
             className={`h-4 w-4 transition-colors duration-200 ${
-              active ? "text-fuchsia-400" : "text-zinc-500"
+              active ? "text-link" : "text-muted"
             }`}
           />
         </motion.span>
@@ -106,7 +98,7 @@ function CollectionNavItem({
             e.stopPropagation();
             onRename();
           }}
-          className="hidden rounded p-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 group-hover:inline-flex cursor-pointer"
+          className="hidden rounded p-0.5 text-muted hover:bg-line hover:text-heading group-hover:inline-flex cursor-pointer"
           title="重命名收藏夹"
         >
           <Pencil className="h-3 w-3" />
@@ -117,16 +109,16 @@ function CollectionNavItem({
             e.stopPropagation();
             onDelete();
           }}
-          className="hidden rounded p-0.5 text-zinc-500 hover:bg-rose-500/20 hover:text-rose-300 group-hover:inline-flex cursor-pointer"
+          className="hidden rounded p-0.5 text-muted hover:bg-rose-500/20 hover:text-danger group-hover:inline-flex cursor-pointer"
           title="删除收藏夹"
         >
           <Trash2 className="h-3 w-3" />
         </button>
         <span
-          className={`rounded-full px-2 py-0.5 text-xs group-hover:hidden transition-colors duration-200 ${
+          className={`tabular-nums px-2 py-0.5 text-xs group-hover:hidden transition-colors duration-200 ${
             active
-              ? "bg-fuchsia-500/25 text-fuchsia-200"
-              : "bg-zinc-900 text-zinc-500"
+              ? "text-highlight"
+              : "text-muted"
           }`}
         >
           {col.gameIds.length}
@@ -175,13 +167,13 @@ export function Sidebar({
   const libraryItems: {
     id: NavSection;
     label: string;
-    icon: typeof Library;
+    icon: typeof LibraryBig;
     count: number;
   }[] = [
-    { id: "all", label: "全部游戏", icon: Library, count: counts.all },
+    { id: "all", label: "全部游戏", icon: LibraryBig, count: counts.all },
     { id: "playing", label: "正在游玩", icon: Play, count: counts.playing },
     { id: "completed", label: "已通关", icon: CheckCircle2, count: counts.completed },
-    { id: "unplayed", label: "未开始", icon: BookMarked, count: counts.unplayed },
+    { id: "unplayed", label: "未开始", icon: Bookmark, count: counts.unplayed },
     { id: "shelved", label: "已搁置", icon: PauseCircle, count: counts.shelved },
   ];
 
@@ -191,46 +183,46 @@ export function Sidebar({
   const isSettingsActive = activeNav === "settings" && !activeCollectionId;
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950/90 backdrop-blur-xl select-none">
+    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-line/80 bg-surface/35 select-none">
       {/* 顶部品牌 */}
       <div className="flex items-center gap-3 px-5 py-5">
         <img
           src={appLogo}
           alt="GalManager"
-          className="h-9 w-9 shrink-0 rounded-xl shadow-lg shadow-black/30"
+          className="h-9 w-9 shrink-0 rounded-xl shadow-card"
         />
         <div>
-          <h1 className="text-base font-semibold tracking-tight text-zinc-100">
+          <h1 className="text-base font-semibold tracking-tight text-ink">
             GalManager
           </h1>
-          <p className="text-[11px] text-zinc-500">视觉小说库管理器</p>
+          <p className="text-[11px] text-muted">视觉小说库管理器</p>
         </div>
       </div>
 
       {/* 导航菜单 */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-6">
         <div>
-          <RippleButton
+          <button
             onClick={() => onSelectNav("home")}
-            className={`mb-4 flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+            className={`relative overflow-hidden mb-4 flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
               isHomeActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
             }`}
           >
             <motion.span
-              animate={isHomeActive ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+              animate={isHomeActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
               transition={{ duration: 0.24, ease: EASE_OUT }}
               className="relative z-10 inline-flex"
             >
-              <Home
+              <House
                 className={`h-4 w-4 transition-colors duration-200 ${
-                  isHomeActive ? "text-fuchsia-400" : "text-zinc-500"
+                  isHomeActive ? "text-link" : "text-muted"
                 }`}
               />
             </motion.span>
             <span className="relative z-10">主页</span>
-          </RippleButton>
+          </button>
 
-          <div className="px-2.5 mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+          <div className="px-2.5 mb-2 text-[11px] font-medium tracking-widest text-muted">
             游戏库
           </div>
           <nav className="space-y-1">
@@ -238,37 +230,37 @@ export function Sidebar({
               const Icon = item.icon;
               const active = activeNav === item.id && !activeCollectionId;
               return (
-                <RippleButton
+                <button
                   key={item.id}
                   onClick={() => onSelectNav(item.id)}
-                  className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+                  className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                     active ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
                   }`}
                 >
                   <span className="relative z-10 flex items-center gap-2.5">
                     <motion.span
-                      animate={active ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+                      animate={active ? { scale: [1, 1.08, 1] } : { scale: 1 }}
                       transition={{ duration: 0.24, ease: EASE_OUT }}
                       className="inline-flex"
                     >
                       <Icon
                         className={`h-4 w-4 transition-colors duration-200 ${
-                          active ? "text-fuchsia-400" : "text-zinc-500"
+                          active ? "text-link" : "text-muted"
                         }`}
                       />
                     </motion.span>
                     {item.label}
                   </span>
                   <span
-                    className={`relative z-10 rounded-full px-2 py-0.5 text-xs transition-colors duration-200 ${
+                    className={`relative z-10 tabular-nums px-2 py-0.5 text-xs transition-colors duration-200 ${
                       active
-                        ? "bg-fuchsia-500/25 text-fuchsia-200"
-                        : "bg-zinc-900 text-zinc-500"
+                        ? "text-highlight"
+                        : "text-muted"
                     }`}
                   >
                     {item.count}
                   </span>
-                </RippleButton>
+                </button>
               );
             })}
           </nav>
@@ -277,12 +269,12 @@ export function Sidebar({
         {/* 自定义收藏夹 */}
         <div>
           <div className="mb-2 flex items-center justify-between px-2.5">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            <span className="text-[11px] font-medium tracking-widest text-muted">
               收藏夹
             </span>
             <button
               onClick={onCreateCollection}
-              className="rounded-md p-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-fuchsia-300 transition active:scale-95 cursor-pointer"
+              className="rounded-md p-0.5 text-muted hover:bg-line hover:text-highlight transition active:scale-95 cursor-pointer"
               title="新建收藏夹"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -306,78 +298,78 @@ export function Sidebar({
         </div>
 
         <div>
-          <div className="px-2.5 mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+          <div className="px-2.5 mb-2 text-[11px] font-medium tracking-widest text-muted">
             工具与偏好
           </div>
           <nav className="space-y-1">
-            <RippleButton
+            <button
               onClick={() => onSelectNav("journal")}
-              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                 isJournalActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
               <span className="relative z-10 flex items-center gap-2.5">
                 <motion.span
-                  animate={isJournalActive ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+                  animate={isJournalActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
                   transition={{ duration: 0.24, ease: EASE_OUT }}
                   className="inline-flex"
                 >
-                  <Camera
+                  <NotebookText
                     className={`h-4 w-4 transition-colors duration-200 ${
-                      isJournalActive ? "text-fuchsia-400" : "text-zinc-500"
+                      isJournalActive ? "text-link" : "text-muted"
                     }`}
                   />
                 </motion.span>
                 游玩履历
               </span>
               <span
-                className={`relative z-10 rounded-full px-2 py-0.5 text-xs transition-colors duration-200 ${
+                className={`relative z-10 tabular-nums px-2 py-0.5 text-xs transition-colors duration-200 ${
                   isJournalActive
-                    ? "bg-fuchsia-500/25 text-fuchsia-200"
-                    : "bg-zinc-900 text-zinc-500"
+                    ? "text-highlight"
+                    : "text-muted"
                 }`}
               >
                 {journalCount}
               </span>
-            </RippleButton>
-            <RippleButton
+            </button>
+            <button
               onClick={() => onSelectNav("stats")}
-              className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                 isStatsActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
               <motion.span
-                animate={isStatsActive ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+                animate={isStatsActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
                 transition={{ duration: 0.24, ease: EASE_OUT }}
                 className="relative z-10 inline-flex"
               >
-                <BarChart3
+                <ChartNoAxesColumn
                   className={`h-4 w-4 transition-colors duration-200 ${
-                    isStatsActive ? "text-fuchsia-400" : "text-zinc-500"
+                    isStatsActive ? "text-link" : "text-muted"
                   }`}
                 />
               </motion.span>
               <span className="relative z-10">统计总览</span>
-            </RippleButton>
-            <RippleButton
+            </button>
+            <button
               onClick={() => onSelectNav("settings")}
-              className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                 isSettingsActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
               <motion.span
-                animate={isSettingsActive ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+                animate={isSettingsActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
                 transition={{ duration: 0.24, ease: EASE_OUT }}
                 className="relative z-10 inline-flex"
               >
                 <Settings
                   className={`h-4 w-4 transition-colors duration-200 ${
-                    isSettingsActive ? "text-fuchsia-400" : "text-zinc-500"
+                    isSettingsActive ? "text-link" : "text-muted"
                   }`}
                 />
               </motion.span>
               <span className="relative z-10">系统设置</span>
-            </RippleButton>
+            </button>
           </nav>
         </div>
 
@@ -391,7 +383,7 @@ export function Sidebar({
               transition={{ duration: 0.2, ease: EASE_OUT }}
               className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-2"
             >
-              <div className="flex items-center gap-2 text-xs font-medium text-emerald-300">
+              <div className="flex items-center gap-2 text-xs font-medium text-success">
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -401,21 +393,21 @@ export function Sidebar({
               {runningGames.map((rg) => (
                 <div
                   key={rg.gameId}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-950/60 px-2 py-1.5"
+                  className="flex items-center gap-1.5 rounded-lg bg-surface/80 px-2 py-1.5"
                 >
                   <button
                     onClick={() => onSelectGame(rg.gameId)}
-                    className="flex min-w-0 flex-1 flex-col text-left text-xs text-emerald-100 hover:text-white transition cursor-pointer"
+                    className="flex min-w-0 flex-1 flex-col text-left text-xs text-ink hover:text-link transition cursor-pointer"
                   >
                     <span className="truncate font-medium">{rg.title}</span>
-                    <span className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-emerald-300/90 tabular-nums">
+                    <span className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-success/90 tabular-nums">
                       <Clock className="h-2.5 w-2.5 shrink-0" />
                       {formatElapsedHMS(rg.startedAt, nowMs)}
                     </span>
                   </button>
                   <button
                     onClick={() => onStopGame(rg.gameId)}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-rose-500/20 text-rose-300 hover:bg-rose-600 hover:text-white transition active:scale-95 cursor-pointer"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-rose-500/20 text-danger hover:bg-rose-600 hover:text-white transition active:scale-95 cursor-pointer"
                     title="停止游戏"
                   >
                     <Square className="h-3 w-3 fill-current" />
@@ -428,7 +420,7 @@ export function Sidebar({
       </div>
 
       {/* 底部：发现新版本提示 + 隐私保护开关 */}
-      <div className="border-t border-zinc-800/80 p-3 space-y-2">
+      <div className="border-t border-line/80 p-3 space-y-2">
         <AnimatePresence>
           {availableUpdate?.hasUpdate && onOpenUpdateModal && (
             <motion.div
@@ -437,35 +429,35 @@ export function Sidebar({
               exit={{ opacity: 0, y: 4, scale: 0.97 }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
             >
-              <RippleButton
+              <button
                 onClick={onOpenUpdateModal}
-                className="flex w-full items-center justify-between rounded-xl border border-fuchsia-500/35 bg-gradient-to-r from-fuchsia-500/15 to-indigo-500/15 px-3 py-2 text-xs font-medium text-fuchsia-200 shadow-[0_0_16px_-4px_rgba(217,70,239,0.3)] hover:from-fuchsia-500/25 hover:to-indigo-500/25 active:scale-[0.98] transition cursor-pointer"
+                className="relative overflow-hidden flex w-full items-center justify-between rounded-control border border-accent/35 bg-accent/10 px-3 py-2 text-xs font-medium text-selected hover:bg-accent/20 active:scale-[0.98] transition cursor-pointer"
                 title={`点击查看 v${availableUpdate.latestVersion} 更新详情`}
               >
                 <span className="relative z-10 flex items-center gap-2">
-                  <ArrowUpCircle className="h-4 w-4 text-fuchsia-400" />
+                  <ArrowUpCircle className="h-4 w-4 text-link" />
                   发现新版本
                 </span>
-                <span className="relative z-10 rounded-full bg-fuchsia-500/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-fuchsia-200">
+                <span className="relative z-10 rounded-full bg-accent/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-selected">
                   v{availableUpdate.latestVersion}
                 </span>
-              </RippleButton>
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
 
-        <RippleButton
+        <button
           onClick={onToggleNsfwBlur}
-          className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer border active:scale-[0.98] ${
+          className={`relative overflow-hidden flex w-full items-center justify-between rounded-control px-3 py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer border active:scale-[0.98] ${
             nsfwBlur
-              ? "border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-200 shadow-[0_0_14px_-4px_rgba(217,70,239,0.25)]"
-              : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:text-zinc-200"
+              ? "border-accent/30 bg-accent/10 text-selected"
+              : "border-line bg-surface/70 text-secondary hover:text-heading"
           }`}
           title="开启后将自动模糊标记为 NSFW 的封面图"
         >
           <span className="relative z-10 flex items-center gap-2">
             {nsfwBlur ? (
-              <EyeOff className="h-4 w-4 text-fuchsia-400" />
+              <EyeOff className="h-4 w-4 text-link" />
             ) : (
               <Eye className="h-4 w-4" />
             )}
@@ -474,7 +466,7 @@ export function Sidebar({
           <span className="relative z-10 text-[11px] opacity-80">
             {nsfwBlur ? "已开启" : "已关闭"}
           </span>
-        </RippleButton>
+        </button>
       </div>
     </aside>
   );

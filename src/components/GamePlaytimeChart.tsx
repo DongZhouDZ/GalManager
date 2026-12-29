@@ -10,7 +10,6 @@ import {
 } from "../playtimeStats";
 import type { PlaySession, StatsPeriodMode } from "../types";
 import { useLocalDayKey } from "../useLocalDayKey";
-import { RippleButton } from "./RippleButton";
 
 interface GamePlaytimeChartProps {
   sessions: PlaySession[];
@@ -70,24 +69,24 @@ export function GamePlaytimeChart({
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5 space-y-4">
+    <div className="rounded-2xl border border-line/80 bg-surface/50 p-5 space-y-4">
       {/* 头部标题 + 尺度切换 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-fuchsia-400" />
-          <h2 className="text-sm font-semibold text-zinc-200">
+          <BarChart3 className="h-4 w-4 text-link" />
+          <h2 className="text-sm font-semibold text-heading">
             游玩时长趋势
           </h2>
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-muted">
             · {periodMode === "lifetime" ? "累计" : "本期"}{" "}
-            <span className="font-medium text-fuchsia-300">
+            <span className="font-medium text-highlight">
               {formatPlayTime(stats.totalPeriodSeconds)}
             </span>
             {stats.sessionCount > 0 && `（${stats.sessionCount} 次）`}
           </span>
         </div>
 
-        <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950/80 p-0.5 text-[11px] font-medium">
+        <div className="inline-flex rounded-xl border border-line bg-canvas/80 p-0.5 text-[11px] font-medium">
           {(
             [
               { id: "day", label: "日" },
@@ -99,27 +98,27 @@ export function GamePlaytimeChart({
           ).map((tab) => {
             const active = periodMode === tab.id;
             return (
-              <RippleButton
+              <button
                 key={tab.id}
                 type="button"
                 onClick={() => switchMode(tab.id)}
-                className={`rounded-lg px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                className={`relative overflow-hidden rounded-lg px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                   active
-                    ? "bg-gradient-to-r from-fuchsia-500 to-indigo-500 text-white shadow-[0_0_12px_-3px_rgba(217,70,239,0.45)]"
-                    : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                    ? "bg-accent/20 text-selected"
+                    : "text-secondary hover:bg-line/70 hover:text-heading"
                 }`}
               >
                 <span className="relative z-10">{tab.label}</span>
-              </RippleButton>
+              </button>
             );
           })}
         </div>
       </div>
 
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-danger">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-danger" />
             <span className="truncate">{error}</span>
           </div>
           {onRetry && (
@@ -127,7 +126,7 @@ export function GamePlaytimeChart({
               type="button"
               onClick={onRetry}
               disabled={loading}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
             >
               <RefreshCw
                 className={`h-3 w-3 ${loading ? "animate-spin" : ""}`}
@@ -145,13 +144,13 @@ export function GamePlaytimeChart({
             <button
               type="button"
               onClick={() => setOffset((o) => o - 1)}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950/80 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800 transition cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-canvas/80 text-body hover:border-edge hover:bg-line transition cursor-pointer"
               title="上一周期"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
           )}
-          <span className="min-w-28 text-center text-xs font-medium text-zinc-300">
+          <span className="min-w-28 text-center text-xs font-medium text-body">
             {stats.titleLabel}
           </span>
           {periodMode !== "lifetime" && (
@@ -159,7 +158,7 @@ export function GamePlaytimeChart({
               type="button"
               onClick={() => setOffset((o) => Math.min(0, o + 1))}
               disabled={offset >= 0}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950/80 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800 transition disabled:opacity-30 cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-canvas/80 text-body hover:border-edge hover:bg-line transition disabled:opacity-30 cursor-pointer"
               title="下一周期"
             >
               <ChevronRight className="h-3.5 w-3.5" />
@@ -169,7 +168,7 @@ export function GamePlaytimeChart({
             <button
               type="button"
               onClick={() => setOffset(0)}
-              className="ml-1 rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 px-2.5 py-0.5 text-[11px] text-fuchsia-300 hover:bg-fuchsia-500/20 transition cursor-pointer"
+              className="ml-1 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] text-highlight hover:bg-accent/20 transition cursor-pointer"
             >
               回到当前
             </button>
@@ -177,12 +176,12 @@ export function GamePlaytimeChart({
         </div>
 
         {!stats.hasAnyInPeriod && (
-          <span className="text-[11px] text-zinc-500">当前周期暂无游玩记录</span>
+          <span className="text-[11px] text-muted">当前周期暂无游玩记录</span>
         )}
       </div>
 
       {/* 交互式柱状图 */}
-      <div className="rounded-xl border border-zinc-800/60 bg-zinc-950/50 px-4 pt-6 pb-3">
+      <div className="rounded-xl border border-line/60 bg-canvas/50 px-4 pt-6 pb-3">
         <div
           key={`${periodMode}-${offset}-${dayKey}`}
           className="flex h-40 items-end gap-1 sm:gap-1.5"
@@ -212,19 +211,19 @@ export function GamePlaytimeChart({
                   drillTarget ? "cursor-pointer" : ""
                 }`}
               >
-                <div className="pointer-events-none absolute -top-11 z-20 hidden whitespace-nowrap rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-center text-[11px] text-zinc-100 shadow-xl group-hover:block">
+                <div className="pointer-events-none absolute -top-11 z-20 hidden whitespace-nowrap rounded-lg border border-edge bg-surface px-2.5 py-1 text-center text-[11px] text-ink shadow-xl group-hover:block">
                   <div>
                     {b.subLabel}：{formatPlayTime(b.seconds)}
                   </div>
                   {drillTarget && (
-                    <div className="text-[10px] text-fuchsia-300/90">
+                    <div className="text-[10px] text-highlight/90">
                       {drillTarget.hint}
                     </div>
                   )}
                 </div>
 
                 {periodMode !== "month" && periodMode !== "day" && compact && (
-                  <span className="mb-1 text-[10px] text-zinc-400">
+                  <span className="mb-1 text-[10px] text-secondary">
                     {compact}
                   </span>
                 )}
@@ -233,8 +232,8 @@ export function GamePlaytimeChart({
                   <div
                     className={`w-full max-w-9 rounded-t-md transition-all duration-300 ${
                       b.seconds > 0
-                        ? "animate-bar-grow bg-gradient-to-t from-indigo-500 via-fuchsia-500 to-fuchsia-400 group-hover:brightness-125"
-                        : "h-[3px] bg-zinc-800/80"
+                        ? "animate-bar-grow bg-gradient-to-t from-companion via-accent to-link group-hover:brightness-125"
+                        : "h-[3px] bg-line/80"
                     }`}
                     style={
                       b.seconds > 0
@@ -249,7 +248,7 @@ export function GamePlaytimeChart({
 
                 <span
                   className={`mt-1.5 text-[10px] ${
-                    b.seconds > 0 ? "text-zinc-300 font-medium" : "text-zinc-600"
+                    b.seconds > 0 ? "text-body font-medium" : "text-muted"
                   }`}
                 >
                   {b.label}

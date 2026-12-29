@@ -112,10 +112,10 @@ export function RouteColorPicker({
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.stopPropagation()}
             style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
-            className="fixed z-[200] w-[216px] rounded-2xl border border-zinc-700/80 bg-zinc-900/95 p-3 shadow-2xl shadow-black/50 backdrop-blur-xl"
+            className="fixed z-[200] w-[216px] rounded-panel border border-edge/80 bg-surface/95 p-3 shadow-menu backdrop-blur-xl"
           >
             <div className="mb-2 flex items-center justify-between">
-              <span className="truncate max-w-[130px] text-[11px] font-medium text-zinc-300">
+              <span className="truncate max-w-[130px] text-[11px] font-medium text-body">
                 路线代表色
               </span>
               {customId && (
@@ -125,7 +125,7 @@ export function RouteColorPicker({
                     void updateRouteColor(gameId, trimmedRoute, "");
                     setOpen(false);
                   }}
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-secondary hover:bg-line hover:text-ink transition cursor-pointer"
                   title="恢复默认颜色"
                 >
                   <RotateCcw className="h-2.5 w-2.5" />
@@ -153,7 +153,7 @@ export function RouteColorPicker({
                     <span
                       className={`flex h-6 w-6 items-center justify-center rounded-full border transition group-hover:scale-110 ${
                         selected
-                          ? "border-white ring-2 ring-fuchsia-400/60"
+                          ? "border-white ring-2 ring-link/60"
                           : "border-white/20"
                       }`}
                       style={{ backgroundColor: item.swatchHex }}
@@ -162,13 +162,13 @@ export function RouteColorPicker({
                         <Check
                           className={`h-3 w-3 ${
                             item.id === "silver"
-                              ? "text-zinc-900"
+                              ? "text-surface"
                               : "text-white"
                           }`}
                         />
                       )}
                     </span>
-                    <span className="text-[9px] text-zinc-400 group-hover:text-zinc-200">
+                    <span className="text-[9px] text-secondary group-hover:text-heading">
                       {item.label}
                     </span>
                   </button>

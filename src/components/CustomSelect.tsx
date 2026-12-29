@@ -60,12 +60,12 @@ export function CustomSelect<T extends string = string>({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs text-zinc-200 transition hover:border-zinc-700 focus:border-fuchsia-500/60 outline-none cursor-pointer ${
-          open ? "border-fuchsia-500/60 ring-1 ring-fuchsia-500/25" : ""
+        className={`flex w-full items-center justify-between gap-2 rounded-control border border-line bg-surface/90 px-3 py-2 text-xs text-heading transition hover:border-edge focus:border-accent/60 outline-none cursor-pointer ${
+          open ? "border-accent/60 ring-1 ring-accent/25" : ""
         } ${buttonClassName}`}
       >
         <span className="flex min-w-0 items-center gap-2 truncate">
-          {icon && <span className="shrink-0 text-zinc-500">{icon}</span>}
+          {icon && <span className="shrink-0 text-muted">{icon}</span>}
           {selected?.dotClass && (
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${selected.dotClass}`}
@@ -80,8 +80,8 @@ export function CustomSelect<T extends string = string>({
           </span>
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform duration-200 ${
-            open ? "rotate-180 text-fuchsia-400" : ""
+          className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-200 ${
+            open ? "rotate-180 text-link" : ""
           }`}
         />
       </button>
@@ -94,7 +94,7 @@ export function CustomSelect<T extends string = string>({
             exit={{ opacity: 0, scale: 0.96, y: openUp ? 4 : -4 }}
             transition={POPOVER_TRANSITION}
             style={{ transformOrigin: openUp ? "bottom right" : "top right" }}
-            className={`absolute right-0 z-50 min-w-full w-44 rounded-2xl border border-zinc-700/70 bg-zinc-900/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl ${
+            className={`absolute right-0 z-50 min-w-full w-44 rounded-panel border border-edge/70 bg-surface/95 p-1.5 shadow-menu backdrop-blur-xl ${
               openUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
             }`}
           >
@@ -111,8 +111,8 @@ export function CustomSelect<T extends string = string>({
                     }}
                     className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                       active
-                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                        : "text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100"
+                        ? "bg-accent/20 text-selected font-medium"
+                        : "text-heading hover:bg-line hover:text-ink"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2 truncate">
@@ -124,7 +124,7 @@ export function CustomSelect<T extends string = string>({
                       <span className="truncate">{opt.label}</span>
                     </span>
                     {active && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-fuchsia-400" />
+                      <Check className="h-3.5 w-3.5 shrink-0 text-link" />
                     )}
                   </button>
                 );

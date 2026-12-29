@@ -12,9 +12,9 @@ import {
   Images,
   Loader2,
   Minus,
+  NotebookPen,
   Plus,
   Save,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -34,7 +34,6 @@ import {
   InputContextMenu,
   type InputContextMenuState,
 } from "./InputContextMenu";
-import { RippleButton } from "./RippleButton";
 import { RouteColorPicker } from "./RouteColorPicker";
 
 interface QuickNoteShot {
@@ -368,32 +367,32 @@ export function QuickNoteWindow() {
   }
 
   return (
-    <div className="h-screen w-screen select-none bg-zinc-950 text-zinc-100">
-      <div className="flex h-full w-full flex-col overflow-hidden border border-zinc-800 bg-zinc-950 text-zinc-100">
+    <div className="h-screen w-screen select-none bg-canvas text-ink">
+      <div className="flex h-full w-full flex-col overflow-hidden border border-line bg-canvas text-ink">
         {/* 可拖动顶栏（对齐本体弹窗视觉） */}
         <div
           onMouseDown={(e) => {
             if ((e.target as HTMLElement).closest("button")) return;
             startDragging();
           }}
-          className="flex shrink-0 items-center justify-between border-b border-zinc-800/80 px-5 py-3 cursor-move"
+          className="flex shrink-0 items-center justify-between border-b border-line/80 px-5 py-3 cursor-move"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-accent/30 bg-accent/15 text-link">
               <Camera className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   悬浮速记
                 </h3>
                 {shots.length > 0 && (
-                  <span className="rounded-full border border-fuchsia-500/30 bg-fuchsia-500/15 px-2 py-0.5 text-[10px] font-medium text-fuchsia-300">
+                  <span className="rounded-full border border-accent/30 bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-highlight">
                     已汇总 {shots.length} 张截图
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-muted">
                 支持分次抓拍汇总为一条履历 · 按热键可暂存收起
               </p>
             </div>
@@ -403,7 +402,7 @@ export function QuickNoteWindow() {
               type="button"
               disabled={capturingExtra || saving}
               onClick={() => void handleStash()}
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-50 transition cursor-pointer"
+              className="rounded-lg p-1.5 text-muted hover:bg-line hover:text-heading disabled:opacity-50 transition cursor-pointer"
               title="暂存收起（保留草稿与截图，按速记热键可随时恢复继续追加）"
             >
               <Minus className="h-4 w-4" />
@@ -411,7 +410,7 @@ export function QuickNoteWindow() {
             <button
               type="button"
               onClick={() => void handleCancel()}
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+              className="rounded-lg p-1.5 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
               title="放弃草稿并关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -424,7 +423,7 @@ export function QuickNoteWindow() {
           {/* 多图抓拍预览与缩略图条 */}
           <div className="space-y-2">
             {activeShot ? (
-              <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/80">
+              <div className="relative overflow-hidden rounded-2xl border border-line bg-surface/80">
                 <img
                   src={resolveImageSrc(activeShot.imagePath)}
                   alt=""
@@ -473,12 +472,12 @@ export function QuickNoteWindow() {
                         setError(`另存为失败：${String(err)}`);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-black/65 px-2.5 py-1 text-[11px] text-white/90 hover:bg-fuchsia-500 transition cursor-pointer backdrop-blur-sm"
+                    className="inline-flex items-center gap-1 rounded-lg bg-black/65 px-2.5 py-1 text-[11px] text-white/90 hover:bg-action transition cursor-pointer backdrop-blur-sm"
                     title="将当前原图另存为到指定位置"
                   >
                     {savedImageNotice ? (
                       <>
-                        <Check className="h-3 w-3 text-emerald-300" />
+                        <Check className="h-3 w-3 text-white" />
                         已另存
                       </>
                     ) : (
@@ -499,7 +498,7 @@ export function QuickNoteWindow() {
                   </button>
                 </div>
                 <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] text-white/90 backdrop-blur-sm">
-                  <Camera className="h-3 w-3 text-fuchsia-300" />
+                  <Camera className="h-3 w-3 text-highlight" />
                   {shots.length > 1
                     ? `${safeActiveIndex + 1} / ${shots.length}`
                     : "已自动抓拍"}
@@ -522,8 +521,8 @@ export function QuickNoteWindow() {
                       onClick={() => setActiveShotIndex(idx)}
                       className={`relative h-10 w-16 shrink-0 overflow-hidden rounded-lg border transition cursor-pointer ${
                         idx === safeActiveIndex
-                          ? "border-fuchsia-500 ring-2 ring-fuchsia-500/30"
-                          : "border-zinc-800 opacity-75 hover:opacity-100"
+                          ? "border-accent ring-2 ring-accent/30"
+                          : "border-line opacity-75 hover:opacity-100"
                       }`}
                     >
                       <img
@@ -540,13 +539,13 @@ export function QuickNoteWindow() {
                 type="button"
                 disabled={capturingExtra || saving}
                 onClick={() => void handleCaptureExtraShot()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-[11px] text-zinc-200 hover:border-fuchsia-500/40 hover:bg-fuchsia-500/10 hover:text-fuchsia-200 disabled:opacity-50 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface/80 px-2.5 py-1.5 text-[11px] text-heading hover:border-accent/40 hover:bg-accent/10 hover:text-selected disabled:opacity-50 transition cursor-pointer"
                 title="暂时隐藏速记窗并追加抓拍一张画面"
               >
                 {capturingExtra ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-fuchsia-400" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-link" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5 text-fuchsia-400" />
+                  <Plus className="h-3.5 w-3.5 text-link" />
                 )}
                 再拍一张
               </button>
@@ -555,7 +554,7 @@ export function QuickNoteWindow() {
                 <button
                   type="button"
                   onClick={handleImportPendingShots}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/35 bg-fuchsia-500/10 px-2.5 py-1.5 text-[11px] font-medium text-fuchsia-200 hover:bg-fuchsia-500/20 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-control border border-accent/35 bg-accent/10 px-2.5 py-1.5 text-[11px] font-medium text-selected hover:bg-accent/20 transition cursor-pointer"
                   title="把刚才静默抓拍的暂存截图一并加入本条速记"
                 >
                   <Images className="h-3.5 w-3.5" />
@@ -567,7 +566,7 @@ export function QuickNoteWindow() {
 
           {/* 关联作品 */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+            <label className="mb-1.5 block text-xs font-medium text-secondary">
               关联作品
             </label>
             <GameSearchSelect
@@ -581,10 +580,10 @@ export function QuickNoteWindow() {
           </div>
 
           {/* 记录类型（对齐 JournalEditorModal 风格） */}
-          <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/70 p-1 text-xs font-medium">
+          <div className="inline-flex rounded-xl border border-line bg-surface/70 p-1 text-xs font-medium">
             {(
               [
-                { id: "note", label: "图文日记", icon: Sparkles },
+                { id: "note", label: "图文日记", icon: NotebookPen },
                 { id: "review", label: "长篇感想", icon: BookOpenText },
                 { id: "milestone", label: "里程碑", icon: Award },
               ] as const
@@ -592,19 +591,19 @@ export function QuickNoteWindow() {
               const Icon = item.icon;
               const active = entryType === item.id;
               return (
-                <RippleButton
+                <button
                   key={item.id}
                   type="button"
                   onClick={() => setEntryType(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
+                  className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
                     active
-                      ? "border-fuchsia-500/35 bg-fuchsia-500/20 text-fuchsia-200"
-                      : "border-transparent text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                      ? "border-accent/35 bg-accent/20 text-selected"
+                      : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
                   }`}
                 >
                   <Icon className="relative z-10 h-3.5 w-3.5" />
                   <span className="relative z-10">{item.label}</span>
-                </RippleButton>
+                </button>
               );
             })}
           </div>
@@ -612,8 +611,8 @@ export function QuickNoteWindow() {
           {/* 攻略路线（可选）& 章节小标题（可选） */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-                <GitBranch className="h-3.5 w-3.5 text-sky-400" />
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-secondary">
+                <GitBranch className="h-3.5 w-3.5 text-info" />
                 攻略路线（可选）
               </label>
               <div className="flex items-center gap-1.5">
@@ -621,7 +620,7 @@ export function QuickNoteWindow() {
                   type="text"
                   value={route}
                   onChange={(e) => setRoute(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-fuchsia-500/60 transition"
+                  className="w-full rounded-control border border-line bg-surface/80 px-3 py-1.5 text-xs text-ink outline-none focus:border-accent/60 transition"
                 />
                 {gameId && route.trim() && (
                   <RouteColorPicker
@@ -643,8 +642,8 @@ export function QuickNoteWindow() {
                         onClick={() => setRoute(active ? "" : r)}
                         className={`rounded-full border px-2 py-0.5 text-[10px] transition cursor-pointer ${
                           active
-                            ? "border-sky-500/45 bg-sky-500/20 text-sky-200 font-medium"
-                            : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                            ? "border-sky-500/45 bg-sky-500/20 text-info font-medium"
+                            : "border-line bg-surface/70 text-secondary hover:border-edge hover:text-heading"
                         }`}
                       >
                         {r}
@@ -656,14 +655,14 @@ export function QuickNoteWindow() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-secondary">
                 章节小标题（可选）
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-fuchsia-500/60 transition"
+                className="w-full rounded-control border border-line bg-surface/80 px-3 py-1.5 text-xs text-ink outline-none focus:border-accent/60 transition"
               />
             </div>
           </div>
@@ -671,10 +670,10 @@ export function QuickNoteWindow() {
           {/* 感想正文 */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-medium text-zinc-400">
+              <label className="text-xs font-medium text-secondary">
                 感想 / 碎碎念 / 台词摘录
               </label>
-              <span className="text-[11px] text-zinc-500">
+              <span className="text-[11px] text-muted">
                 Ctrl + Enter 快捷保存
               </span>
             </div>
@@ -683,26 +682,26 @@ export function QuickNoteWindow() {
               rows={4}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2.5 text-xs leading-relaxed text-zinc-100 outline-none focus:border-fuchsia-500/60 transition"
+              className="w-full resize-none rounded-control border border-line bg-surface/80 px-3.5 py-2.5 text-xs leading-relaxed text-ink outline-none focus:border-accent/60 transition"
             />
           </div>
 
           {error && (
-            <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            <p className="rounded-control border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-danger">
               {error}
             </p>
           )}
         </div>
 
         {/* 底部操作栏（对齐本体弹窗风格） */}
-        <div className="flex shrink-0 items-center justify-between border-t border-zinc-800/80 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-t border-line/80 px-5 py-3">
           <button
             type="button"
             onClick={() => setSpoiler((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs transition cursor-pointer ${
               spoiler
-                ? "border-amber-500/45 bg-amber-500/15 text-amber-300"
-                : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                ? "border-amber-500/45 bg-amber-500/15 text-warning"
+                : "border-line bg-surface/70 text-secondary hover:border-edge hover:text-heading"
             }`}
           >
             <EyeOff className="h-3.5 w-3.5" />
@@ -714,7 +713,7 @@ export function QuickNoteWindow() {
               type="button"
               disabled={capturingExtra || saving}
               onClick={() => void handleStash()}
-              className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-control border border-line bg-surface/80 px-3 py-2 text-xs text-body hover:border-accent/40 hover:text-selected transition disabled:opacity-50 cursor-pointer"
               title="保留草稿与截图并收起窗口，继续游玩后按热键可随时恢复"
             >
               <Minus className="h-3.5 w-3.5" />
@@ -724,7 +723,7 @@ export function QuickNoteWindow() {
               type="button"
               disabled={saving}
               onClick={() => void handleCancel()}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-300 hover:bg-zinc-800 transition disabled:opacity-50 cursor-pointer"
+              className="rounded-control border border-line bg-surface px-3.5 py-2 text-xs text-body hover:bg-line transition disabled:opacity-50 cursor-pointer"
             >
               取消
             </button>
@@ -732,7 +731,7 @@ export function QuickNoteWindow() {
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control bg-action px-4 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] disabled:opacity-50 transition cursor-pointer"
             >
               {saving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

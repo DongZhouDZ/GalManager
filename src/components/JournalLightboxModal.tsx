@@ -16,9 +16,9 @@ import {
   Gamepad2,
   GitBranch,
   Maximize2,
+  NotebookPen,
   Pencil,
   RotateCcw,
-  Sparkles,
   Trash2,
   X,
   ZoomIn,
@@ -258,15 +258,15 @@ export function JournalLightboxModal({
         className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 10 }}
+          initial={{ opacity: 0, scale: 0.98, y: 6 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
+          exit={{ opacity: 0, scale: 0.98, y: 6 }}
           transition={SPRING_GENTLE}
           onClick={(e) => e.stopPropagation()}
-          className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/90 lg:flex-row"
+          className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-dialog border border-line bg-canvas shadow-dialog lg:flex-row"
         >
           {/* 左侧看图 / 无图引文展示区 */}
-          <div className="relative flex min-h-[260px] flex-1 flex-col items-center justify-center bg-zinc-900/60 p-5 lg:min-h-[520px]">
+          <div className="relative flex min-h-[260px] flex-1 flex-col items-center justify-center bg-surface/60 p-5 lg:min-h-[520px]">
             {entry.images.length > 0 && currentImage ? (
               <>
                 <div className="group relative flex h-full max-h-[64vh] w-full items-center justify-center overflow-hidden rounded-2xl bg-black/40">
@@ -349,7 +349,7 @@ export function JournalLightboxModal({
                       onClick={() => setRevealedSpoiler(true)}
                       className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/45 text-white transition hover:bg-black/35 cursor-pointer"
                     >
-                      <EyeOff className="h-7 w-7 text-amber-300" />
+                      <EyeOff className="h-7 w-7 text-yellow-300" />
                       <span className="rounded-full border border-white/20 bg-black/50 px-4 py-1.5 text-xs font-medium backdrop-blur-sm">
                         {entry.spoiler || currentImage.spoiler
                           ? "含剧透内容 · 点击查看原图"
@@ -400,8 +400,8 @@ export function JournalLightboxModal({
                         onClick={() => setImageIndex(idx)}
                         className={`h-12 w-16 shrink-0 overflow-hidden rounded-lg border transition cursor-pointer ${
                           idx === imageIndex
-                            ? "border-fuchsia-400 ring-2 ring-fuchsia-500/35"
-                            : "border-zinc-800 opacity-60 hover:opacity-100"
+                            ? "border-link ring-2 ring-accent/35"
+                            : "border-line opacity-60 hover:opacity-100"
                         }`}
                       >
                         <img
@@ -426,10 +426,10 @@ export function JournalLightboxModal({
                 <div
                   className={`mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border ${
                     entry.entryType === "milestone"
-                      ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
+                      ? "border-emerald-500/30 bg-emerald-500/15 text-success"
                       : entry.entryType === "review"
-                        ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-400"
-                        : "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-400"
+                        ? "border-companion/30 bg-companion/15 text-companion-ink"
+                        : "border-accent/30 bg-accent/15 text-link"
                   }`}
                 >
                   {entry.entryType === "milestone" ? (
@@ -437,13 +437,13 @@ export function JournalLightboxModal({
                   ) : entry.entryType === "review" ? (
                     <BookOpenText className="h-7 w-7" />
                   ) : (
-                    <Sparkles className="h-7 w-7" />
+                    <NotebookPen className="h-7 w-7" />
                   )}
                 </div>
-                <p className="text-sm font-medium text-zinc-200">
+                <p className="text-sm font-medium text-heading">
                   {entry.title || typeMeta.label}
                 </p>
-                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-zinc-400">
+                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-secondary">
                   {entry.content || "无附带截图的文字记忆"}
                 </p>
               </div>
@@ -451,8 +451,8 @@ export function JournalLightboxModal({
           </div>
 
           {/* 右侧档案详情区 */}
-          <div className="flex w-full shrink-0 flex-col border-t border-zinc-800/80 lg:w-96 lg:border-t-0 lg:border-l">
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-800/80 px-5 py-4">
+          <div className="flex w-full shrink-0 flex-col border-t border-line/80 lg:w-96 lg:border-t-0 lg:border-l">
+            <div className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-4">
               {game ? (
                 <button
                   type="button"
@@ -463,7 +463,7 @@ export function JournalLightboxModal({
                   className="group flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                   title="点击前往该作品详情页"
                 >
-                  <div className="h-11 w-8 shrink-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900">
+                  <div className="h-11 w-8 shrink-0 overflow-hidden rounded-lg border border-line bg-surface">
                     {coverSrc ? (
                       <img
                         src={coverSrc}
@@ -473,23 +473,23 @@ export function JournalLightboxModal({
                         }`}
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                      <div className="flex h-full w-full items-center justify-center text-muted">
                         <Gamepad2 className="h-4 w-4" />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-sm font-semibold text-zinc-100 group-hover:text-fuchsia-300 transition">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-ink group-hover:text-highlight transition">
                       <span className="truncate">{game.title}</span>
                       <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60 group-hover:opacity-100" />
                     </div>
-                    <div className="truncate text-[11px] text-zinc-500">
+                    <div className="truncate text-[11px] text-muted">
                       {game.developer || "点击查看作品详情"}
                     </div>
                   </div>
                 </button>
               ) : (
-                <div className="text-sm font-semibold text-zinc-300">
+                <div className="text-sm font-semibold text-body">
                   游玩履历详情
                 </div>
               )}
@@ -497,7 +497,7 @@ export function JournalLightboxModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                className="rounded-lg p-1.5 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -533,42 +533,42 @@ export function JournalLightboxModal({
                     {entry.route}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                <span className="inline-flex items-center gap-1 text-[11px] text-secondary">
                   <Calendar className="h-3 w-3" />
                   {formatDateTime(entry.createdAt)}
                 </span>
                 {entry.sessionDurationSeconds > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-300">
-                    <Clock className="h-3 w-3 text-indigo-400" />
+                  <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] text-body">
+                    <Clock className="h-3 w-3 text-companion-ink" />
                     {formatPlayTime(entry.sessionDurationSeconds)}
                   </span>
                 )}
               </div>
 
               {entry.title && (
-                <h4 className="text-base font-semibold text-zinc-100">
+                <h4 className="text-base font-semibold text-ink">
                   {entry.title}
                 </h4>
               )}
 
               {entry.spoiler && !revealedSpoiler ? (
                 <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-center">
-                  <p className="text-xs text-amber-200">
+                  <p className="text-xs text-warning">
                     这条记忆包含剧透内容，已自动折叠
                   </p>
                   <button
                     type="button"
                     onClick={() => setRevealedSpoiler(true)}
-                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/25 transition cursor-pointer"
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-control border border-amber-500/35 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-warning hover:bg-amber-500/25 transition cursor-pointer"
                   >
                     <Eye className="h-3.5 w-3.5" />
                     展开查看全部内容
                   </button>
                 </div>
               ) : (
-                <div className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-300">
+                <div className="whitespace-pre-wrap text-sm leading-relaxed text-body">
                   {entry.content || (
-                    <span className="text-zinc-500 italic">暂无文字感想</span>
+                    <span className="text-muted italic">暂无文字感想</span>
                   )}
                 </div>
               )}
@@ -578,7 +578,7 @@ export function JournalLightboxModal({
                   {entry.tags.map((t) => (
                     <span
                       key={t}
-                      className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-[11px] text-zinc-400"
+                      className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] text-secondary"
                     >
                       #{t}
                     </span>
@@ -587,11 +587,11 @@ export function JournalLightboxModal({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-zinc-800/80 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-2 border-t border-line/80 px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => onDelete(entry)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-600 hover:text-white transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-medium text-danger hover:bg-rose-600 hover:text-white transition cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 删除
@@ -599,9 +599,9 @@ export function JournalLightboxModal({
               <button
                 type="button"
                 onClick={() => onEdit(entry)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-200 hover:border-fuchsia-500/40 hover:bg-zinc-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-edge bg-surface px-4 py-2 text-xs font-medium text-heading hover:border-accent/40 hover:bg-line transition cursor-pointer"
               >
-                <Pencil className="h-3.5 w-3.5 text-fuchsia-400" />
+                <Pencil className="h-3.5 w-3.5 text-link" />
                 编辑履历
               </button>
             </div>
@@ -783,31 +783,31 @@ export function JournalLightboxModal({
               e.preventDefault();
               e.stopPropagation();
             }}
-            className="fixed z-[160] w-44 rounded-2xl border border-zinc-700/80 bg-zinc-900/95 p-1.5 shadow-2xl shadow-black/80 backdrop-blur-xl select-none"
+            className="fixed z-[160] w-44 rounded-panel border border-edge/80 bg-surface/95 p-1.5 shadow-menu backdrop-blur-xl select-none"
           >
             <button
               type="button"
               onClick={() => void handleCopyImage()}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 transition hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+              className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-xs text-heading transition hover:bg-line hover:text-ink cursor-pointer"
             >
-              <Copy className="h-3.5 w-3.5 text-fuchsia-400" />
+              <Copy className="h-3.5 w-3.5 text-link" />
               复制图片
             </button>
             <button
               type="button"
               onClick={() => void handleSaveImageAs()}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 transition hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+              className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-xs text-heading transition hover:bg-line hover:text-ink cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5 text-indigo-400" />
+              <Download className="h-3.5 w-3.5 text-companion-ink" />
               另存为...
             </button>
-            <div className="my-1 h-px bg-zinc-800/80" />
+            <div className="my-1 h-px bg-line/80" />
             <button
               type="button"
               onClick={() => void handleRevealOriginalPath()}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 transition hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+              className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-xs text-heading transition hover:bg-line hover:text-ink cursor-pointer"
             >
-              <FolderOpen className="h-3.5 w-3.5 text-emerald-400" />
+              <FolderOpen className="h-3.5 w-3.5 text-success" />
               打开原路径
             </button>
           </motion.div>

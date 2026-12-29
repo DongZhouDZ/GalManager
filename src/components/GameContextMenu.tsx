@@ -141,7 +141,7 @@ export function GameContextMenu({
   }, [onClose]);
 
   const itemCls =
-    "flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 transition hover:bg-fuchsia-500/20 hover:text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+    "flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs text-heading transition hover:bg-accent/15 hover:text-ink cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
 
   function act(fn: () => void) {
     onClose();
@@ -157,11 +157,11 @@ export function GameContextMenu({
       transition={POPOVER_TRANSITION}
       style={{ left: pos.left, top: pos.top, transformOrigin: "top left" }}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-[100] w-56 rounded-2xl border border-zinc-700/70 bg-zinc-900/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl select-none"
+      className="fixed z-[100] w-56 rounded-panel border border-edge/70 bg-surface/95 p-1.5 shadow-menu backdrop-blur-xl select-none"
     >
       {/* 标题预览 */}
-      <div className="px-2.5 py-1.5 mb-1 border-b border-zinc-800/80">
-        <div className="truncate text-xs font-semibold text-zinc-100">
+      <div className="px-2.5 py-1.5 mb-1 border-b border-line/80">
+        <div className="truncate text-xs font-semibold text-ink">
           {isBatch ? `已选 ${batchCount} 部作品（批量操作）` : game.title}
         </div>
       </div>
@@ -171,7 +171,7 @@ export function GameContextMenu({
         (isRunning ? (
           <button
             onClick={() => act(() => onStop(game.id))}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-rose-400 transition hover:bg-rose-500/20 hover:text-rose-200 cursor-pointer"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-danger transition hover:bg-rose-500/20 hover:text-danger cursor-pointer"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
             停止游戏
@@ -182,7 +182,7 @@ export function GameContextMenu({
             className={itemCls}
           >
             <span className="flex items-center gap-2">
-              <Play className="h-3.5 w-3.5 text-fuchsia-400 fill-current" />
+              <Play className="h-3.5 w-3.5 text-link fill-current" />
               开始游戏
             </span>
           </button>
@@ -195,10 +195,10 @@ export function GameContextMenu({
           className={itemCls}
         >
           <span className="flex items-center gap-2">
-            <CheckSquare className="h-3.5 w-3.5 text-fuchsia-400" />
+            <CheckSquare className="h-3.5 w-3.5 text-link" />
             {isSelected ? "取消多选" : "多选"}
           </span>
-          <kbd className="rounded border border-zinc-700/80 bg-zinc-800/90 px-1.5 py-0.5 font-sans text-[10px] text-zinc-400">
+          <kbd className="rounded border border-edge/80 bg-line/90 px-1.5 py-0.5 font-sans text-[10px] text-secondary">
             Ctrl+左键
           </kbd>
         </button>
@@ -207,22 +207,22 @@ export function GameContextMenu({
       {(isBatch || game.launchType !== "steam") && (
         <button onClick={() => act(() => onToggleLe(game))} className={itemCls}>
           <span className="flex items-center gap-2">
-            <Globe className="h-3.5 w-3.5 text-indigo-400" />
+            <Globe className="h-3.5 w-3.5 text-companion-ink" />
             {isBatch ? "批量切换 LE 转区" : "LE 转区启动"}
           </span>
           {!isBatch && game.useLocaleEmulator && (
-            <Check className="h-3.5 w-3.5 text-fuchsia-400" />
+            <Check className="h-3.5 w-3.5 text-link" />
           )}
         </button>
       )}
 
       <button onClick={() => act(() => onToggleMagpie(game))} className={itemCls}>
         <span className="flex items-center gap-2">
-          <Maximize2 className="h-3.5 w-3.5 text-fuchsia-400" />
+          <Maximize2 className="h-3.5 w-3.5 text-link" />
           {isBatch ? "批量切换 Magpie 超分" : "Magpie 超分联动"}
         </span>
         {!isBatch && game.useMagpie && (
-          <Check className="h-3.5 w-3.5 text-fuchsia-400" />
+          <Check className="h-3.5 w-3.5 text-link" />
         )}
       </button>
 
@@ -234,10 +234,10 @@ export function GameContextMenu({
       >
         <button className={itemCls}>
           <span className="flex items-center gap-2">
-            <Tag className="h-3.5 w-3.5 text-sky-400" />
+            <Tag className="h-3.5 w-3.5 text-info" />
             {isBatch ? "批量标记状态" : "标记游玩状态"}
           </span>
-          <ChevronRight className="h-3.5 w-3.5 text-zinc-500" />
+          <ChevronRight className="h-3.5 w-3.5 text-muted" />
         </button>
 
         <AnimatePresence>
@@ -247,7 +247,7 @@ export function GameContextMenu({
               animate={{ opacity: 1, scale: 1, x: 0 }}
               exit={{ opacity: 0, scale: 0.96, x: subOpenLeft ? 4 : -4 }}
               transition={POPOVER_TRANSITION}
-              className={`absolute top-0 z-10 w-36 rounded-xl border border-zinc-700/70 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-xl ${
+              className={`absolute top-0 z-10 w-36 rounded-xl border border-edge/70 bg-surface/95 p-1 shadow-menu backdrop-blur-xl ${
                 subOpenLeft ? "right-full mr-1" : "left-full ml-1"
               }`}
             >
@@ -264,7 +264,7 @@ export function GameContextMenu({
                       <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
                       {meta.label}
                     </span>
-                    {active && <Check className="h-3.5 w-3.5 text-fuchsia-400" />}
+                    {active && <Check className="h-3.5 w-3.5 text-link" />}
                   </button>
                 );
               })}
@@ -277,7 +277,7 @@ export function GameContextMenu({
       {activeCollectionName && onRemoveFromActiveCollection && (
         <button
           onClick={() => act(() => onRemoveFromActiveCollection(game))}
-          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-amber-300 transition hover:bg-amber-500/20 hover:text-amber-100 cursor-pointer"
+          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-warning transition hover:bg-amber-500/20 hover:text-warning cursor-pointer"
         >
           <FolderMinus className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">
@@ -296,10 +296,10 @@ export function GameContextMenu({
       >
         <button className={itemCls}>
           <span className="flex items-center gap-2">
-            <FolderHeart className="h-3.5 w-3.5 text-fuchsia-400" />
+            <FolderHeart className="h-3.5 w-3.5 text-link" />
             {isBatch ? "批量加入收藏夹" : "加入收藏夹"}
           </span>
-          <ChevronRight className="h-3.5 w-3.5 text-zinc-500" />
+          <ChevronRight className="h-3.5 w-3.5 text-muted" />
         </button>
 
         <AnimatePresence>
@@ -309,7 +309,7 @@ export function GameContextMenu({
               animate={{ opacity: 1, scale: 1, x: 0 }}
               exit={{ opacity: 0, scale: 0.96, x: subOpenLeft ? 4 : -4 }}
               transition={POPOVER_TRANSITION}
-              className={`absolute top-0 z-10 w-44 rounded-xl border border-zinc-700/70 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-xl ${
+              className={`absolute top-0 z-10 w-44 rounded-xl border border-edge/70 bg-surface/95 p-1 shadow-menu backdrop-blur-xl ${
                 subOpenLeft ? "right-full mr-1" : "left-full ml-1"
               }`}
             >
@@ -318,7 +318,7 @@ export function GameContextMenu({
                   onClick={() => act(() => onCreateCollection())}
                   className={itemCls}
                 >
-                  <span className="flex items-center gap-2 text-fuchsia-300">
+                  <span className="flex items-center gap-2 text-highlight">
                     <Plus className="h-3.5 w-3.5" />
                     新建收藏夹...
                   </span>
@@ -338,18 +338,18 @@ export function GameContextMenu({
                         >
                           <span className="truncate">{col.name}</span>
                           {included && (
-                            <Check className="h-3.5 w-3.5 shrink-0 text-fuchsia-400" />
+                            <Check className="h-3.5 w-3.5 shrink-0 text-link" />
                           )}
                         </button>
                       );
                     })}
                   </div>
-                  <div className="my-1 border-t border-zinc-800/80" />
+                  <div className="my-1 border-t border-line/80" />
                   <button
                     onClick={() => act(() => onCreateCollection())}
                     className={itemCls}
                   >
-                    <span className="flex items-center gap-2 text-zinc-400">
+                    <span className="flex items-center gap-2 text-secondary">
                       <Plus className="h-3.5 w-3.5" />
                       新建收藏夹
                     </span>
@@ -361,14 +361,14 @@ export function GameContextMenu({
         </AnimatePresence>
       </div>
 
-      <div className="my-1 border-t border-zinc-800/80" />
+      <div className="my-1 border-t border-line/80" />
 
       {/* 3. 封面与元数据 */}
       {!isBatch && (
         <>
           <button onClick={() => act(() => onEdit(game))} className={itemCls}>
             <span className="flex items-center gap-2">
-              <Pencil className="h-3.5 w-3.5 text-zinc-400" />
+              <Pencil className="h-3.5 w-3.5 text-secondary" />
               编辑信息 / 刮削元数据
             </span>
           </button>
@@ -378,7 +378,7 @@ export function GameContextMenu({
             className={itemCls}
           >
             <span className="flex items-center gap-2">
-              <ImageIcon className="h-3.5 w-3.5 text-zinc-400" />
+              <ImageIcon className="h-3.5 w-3.5 text-secondary" />
               更换本地封面
             </span>
           </button>
@@ -388,7 +388,7 @@ export function GameContextMenu({
             className={itemCls}
           >
             <span className="flex items-center gap-2">
-              <RefreshCw className="h-3.5 w-3.5 text-zinc-400" />
+              <RefreshCw className="h-3.5 w-3.5 text-secondary" />
               重新拉取在线封面
             </span>
           </button>
@@ -397,20 +397,20 @@ export function GameContextMenu({
 
       <button onClick={() => act(() => onToggleNsfw(game))} className={itemCls}>
         <span className="flex items-center gap-2">
-          <EyeOff className="h-3.5 w-3.5 text-zinc-400" />
+          <EyeOff className="h-3.5 w-3.5 text-secondary" />
           {isBatch ? "批量切换 NSFW 模糊" : "NSFW 隐私模糊"}
         </span>
         {!isBatch && game.nsfw && (
-          <Check className="h-3.5 w-3.5 text-fuchsia-400" />
+          <Check className="h-3.5 w-3.5 text-link" />
         )}
       </button>
 
       {isBatch && (
         <>
-          <div className="my-1 border-t border-zinc-800/80" />
+          <div className="my-1 border-t border-line/80" />
           <button
             onClick={() => act(() => onDelete(game))}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-rose-400 transition hover:bg-rose-500/20 hover:text-rose-200 cursor-pointer"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-danger transition hover:bg-rose-500/20 hover:text-danger cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
             批量移出游戏库（{batchCount} 部）
@@ -420,7 +420,7 @@ export function GameContextMenu({
 
       {!isBatch && (
         <>
-          <div className="my-1 border-t border-zinc-800/80" />
+          <div className="my-1 border-t border-line/80" />
 
           {/* 4. 目录与外链 */}
           <button
@@ -429,7 +429,7 @@ export function GameContextMenu({
             className={itemCls}
           >
             <span className="flex items-center gap-2">
-              <FolderOpen className="h-3.5 w-3.5 text-zinc-400" />
+              <FolderOpen className="h-3.5 w-3.5 text-secondary" />
               打开游戏所在目录
             </span>
           </button>
@@ -440,7 +440,7 @@ export function GameContextMenu({
             className={itemCls}
           >
             <span className="flex items-center gap-2">
-              <HardDrive className="h-3.5 w-3.5 text-zinc-400" />
+              <HardDrive className="h-3.5 w-3.5 text-secondary" />
               打开存档目录
             </span>
           </button>
@@ -453,7 +453,7 @@ export function GameContextMenu({
               className={itemCls}
             >
               <span className="flex items-center gap-2">
-                <ExternalLink className="h-3.5 w-3.5 text-indigo-400" />
+                <ExternalLink className="h-3.5 w-3.5 text-companion-ink" />
                 打开 VNDB 页面
               </span>
             </button>
@@ -467,18 +467,18 @@ export function GameContextMenu({
               className={itemCls}
             >
               <span className="flex items-center gap-2">
-                <ExternalLink className="h-3.5 w-3.5 text-fuchsia-400" />
+                <ExternalLink className="h-3.5 w-3.5 text-link" />
                 打开 Bangumi 页面
               </span>
             </button>
           )}
 
-          <div className="my-1 border-t border-zinc-800/80" />
+          <div className="my-1 border-t border-line/80" />
 
           {/* 5. 移除 */}
           <button
             onClick={() => act(() => onDelete(game))}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-rose-400 transition hover:bg-rose-500/20 hover:text-rose-200 cursor-pointer"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-danger transition hover:bg-rose-500/20 hover:text-danger cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
             从游戏库移除

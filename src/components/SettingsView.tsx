@@ -4,6 +4,8 @@ import {
   Archive,
   ArchiveRestore,
   ArrowUpCircle,
+  Bell,
+  Blend,
   BookOpen,
   Camera,
   Check,
@@ -17,12 +19,12 @@ import {
   Languages,
   Loader2,
   Maximize2,
+  PackageOpen,
   Palette,
   Power,
   RefreshCw,
   RotateCcw,
   Shield,
-  Sparkles,
   X,
 } from "lucide-react";
 import { EASE_OUT, SPRING_GENTLE } from "../motion";
@@ -50,7 +52,6 @@ import {
 } from "../types";
 import { BackupImportModal } from "./BackupImportModal";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { RippleButton } from "./RippleButton";
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -549,9 +550,9 @@ export function SettingsView({
   return (
     <div className="flex-1 flex min-h-0 overflow-hidden">
       {/* 左侧固定类别锚点导航 */}
-      <aside className="hidden md:flex w-52 shrink-0 flex-col border-r border-zinc-800/70 bg-zinc-950/35 px-3.5 py-6">
+      <aside className="hidden md:flex w-52 shrink-0 flex-col border-r border-line/70 bg-canvas/35 px-3.5 py-6">
         <div className="px-2.5 mb-4">
-          <h2 className="text-lg font-bold text-zinc-100">系统设置</h2>
+          <h2 className="text-lg font-bold text-ink">系统设置</h2>
         </div>
         <nav className="space-y-1">
           {settingCategories.map((cat) => {
@@ -562,29 +563,29 @@ export function SettingsView({
                 key={cat.id}
                 type="button"
                 onClick={() => scrollToCategory(cat.id)}
-                className={`relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`relative flex w-full items-center gap-2.5 rounded-control px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
                   active
-                    ? "text-fuchsia-200"
-                    : "text-zinc-400 hover:bg-zinc-900/70 hover:text-zinc-200"
+                    ? "text-selected"
+                    : "text-secondary hover:bg-surface/70 hover:text-heading"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="settings-nav-active"
                     transition={{ duration: 0.24, ease: EASE_OUT }}
-                    className="absolute inset-0 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15"
+                    className="absolute inset-0 rounded-xl border border-accent/30 bg-accent/15"
                   />
                 )}
                 {active && (
                   <motion.span
                     layoutId="settings-nav-bar"
                     transition={{ duration: 0.24, ease: EASE_OUT }}
-                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-fuchsia-400"
+                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-link"
                   />
                 )}
                 <Icon
                   className={`relative z-10 h-4 w-4 transition-colors ${
-                    active ? "text-fuchsia-400" : "text-zinc-500"
+                    active ? "text-link" : "text-muted"
                   }`}
                 />
                 <span className="relative z-10">{cat.label}</span>
@@ -604,8 +605,8 @@ export function SettingsView({
       >
         <div className="max-w-2xl space-y-6 pb-16">
           <div className="md:hidden">
-            <h2 className="text-2xl font-bold text-zinc-100">系统设置</h2>
-            <p className="text-sm text-zinc-500 mt-1">
+            <h2 className="text-2xl font-bold text-ink">系统设置</h2>
+            <p className="text-sm text-muted mt-1">
               配置界面主题、快捷键、转区超分联动与本地数据存储
             </p>
           </div>
@@ -617,21 +618,21 @@ export function SettingsView({
             }}
             className="flex items-center gap-2 pt-1"
           >
-            <span className="text-xs font-semibold tracking-wider text-zinc-400">
+            <span className="text-xs font-semibold tracking-wider text-secondary">
               外观与常规
             </span>
-            <div className="h-px flex-1 bg-zinc-800/70" />
+            <div className="h-px flex-1 bg-line/70" />
           </div>
 
         {/* 主题配色预设 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <Palette className="h-5 w-5 text-fuchsia-400" />
+            <Palette className="h-5 w-5 text-link" />
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">
+              <h3 className="text-sm font-semibold text-ink">
                 界面主题配色
               </h3>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted">
                 点击色卡即时切换，支持多套护眼深色与日间浅色主题
               </p>
             </div>
@@ -649,18 +650,18 @@ export function SettingsView({
                     preset.id === "system" ? "sm:col-span-2" : ""
                   } ${
                     active
-                      ? "border-fuchsia-500 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/40"
-                      : "border-zinc-800 bg-zinc-950/60 hover:border-zinc-700"
+                      ? "border-accent bg-accent/10 ring-1 ring-accent/40"
+                      : "border-line bg-canvas/60 hover:border-edge"
                   }`}
                 >
                   <div className="min-w-0 pr-3">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                       {preset.name}
                       {active && (
-                        <Check className="h-3.5 w-3.5 text-fuchsia-400" />
+                        <Check className="h-3.5 w-3.5 text-link" />
                       )}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-zinc-500">
+                    <div className="mt-0.5 text-[11px] text-muted">
                       {preset.desc}
                     </div>
                   </div>
@@ -680,20 +681,20 @@ export function SettingsView({
         </div>
 
         {/* 启动默认页面 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <Home className="h-5 w-5 text-indigo-400" />
+              <Home className="h-5 w-5 text-companion-ink" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   启动默认页面
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   选择打开软件时默认进入「主页」还是直接进入「全部游戏」库
                 </p>
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+            <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
               {(
                 [
                   { id: "home", label: "主页" },
@@ -702,21 +703,21 @@ export function SettingsView({
               ).map((opt) => {
                 const active = startupPage === opt.id;
                 return (
-                  <RippleButton
+                  <button
                     key={opt.id}
                     type="button"
                     onClick={() => {
                       setStartupPage(opt.id);
                       void persistSettings({ startupPage: opt.id });
                     }}
-                    className={`rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`relative overflow-hidden rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
-                        ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_14px_-4px_rgba(217,70,239,0.35)]"
-                        : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                        ? "border-accent/30 bg-accent/20 text-selected"
+                        : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
                     <span className="relative z-10">{opt.label}</span>
-                  </RippleButton>
+                  </button>
                 );
               })}
             </div>
@@ -724,20 +725,20 @@ export function SettingsView({
         </div>
 
         {/* 关闭主窗口行为 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <Power className="h-5 w-5 text-fuchsia-400" />
+              <Power className="h-5 w-5 text-link" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   关闭主窗口时
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   控制点击窗口右上角关闭按钮后的行为；最小化到托盘可在后台持续统计游玩时长
                 </p>
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+            <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
               {(
                 [
                   { id: "ask", label: "每次询问" },
@@ -747,21 +748,21 @@ export function SettingsView({
               ).map((opt) => {
                 const active = closeAction === opt.id;
                 return (
-                  <RippleButton
+                  <button
                     key={opt.id}
                     type="button"
                     onClick={() => {
                       setCloseAction(opt.id);
                       void persistSettings({ closeAction: opt.id });
                     }}
-                    className={`rounded-lg border px-3 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`relative overflow-hidden rounded-lg border px-3 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
-                        ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_14px_-4px_rgba(217,70,239,0.35)]"
-                        : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                        ? "border-accent/30 bg-accent/20 text-selected"
+                        : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
                     <span className="relative z-10">{opt.label}</span>
-                  </RippleButton>
+                  </button>
                 );
               })}
             </div>
@@ -769,15 +770,15 @@ export function SettingsView({
         </div>
 
         {/* 界面动效偏好 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <Sparkles className="h-5 w-5 text-fuchsia-400" />
+              <Blend className="h-5 w-5 text-link" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   精简界面动效
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   关闭过渡缩放、卡片微光倾角、波纹切主题与抽签动画，切换为极简静谧模式（也会自动尊重系统“减弱动态效果”设置）
                 </p>
               </div>
@@ -786,21 +787,21 @@ export function SettingsView({
               type="checkbox"
               checked={reducedMotion}
               onChange={(e) => onToggleReducedMotion(e.target.checked)}
-              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+              className="h-5 w-5 accent-accent cursor-pointer"
             />
           </div>
         </div>
 
         {/* 隐私设置（归入外观与常规） */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <Shield className="h-5 w-5 text-fuchsia-400" />
+              <Shield className="h-5 w-5 text-link" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   默认开启 NSFW 封面模糊
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   自动模糊标记为 NSFW 的游戏封面，防止屏幕共享或旁人路过社死
                 </p>
               </div>
@@ -813,7 +814,7 @@ export function SettingsView({
                 setNsfwBlur(next);
                 void persistSettings({ nsfwBlur: next });
               }}
-              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+              className="h-5 w-5 accent-accent cursor-pointer"
             />
           </div>
         </div>
@@ -825,22 +826,22 @@ export function SettingsView({
           }}
           className="flex items-center gap-2 pt-3"
         >
-          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+          <span className="text-xs font-semibold tracking-wider text-secondary">
             履历与快捷键
           </span>
-          <div className="h-px flex-1 bg-zinc-800/70" />
+          <div className="h-px flex-1 bg-line/70" />
         </div>
 
         {/* 游戏内快捷记录与抓拍（第二期全局快捷键） */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <Camera className="h-5 w-5 text-fuchsia-400" />
+              <Camera className="h-5 w-5 text-link" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   游戏内全局快捷键与快捷抓拍
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   游玩时随时一键静默截图或唤醒悬浮速记窗，默认避开 Galgame 常用的 F1～F12 快存键
                 </p>
               </div>
@@ -853,7 +854,7 @@ export function SettingsView({
                 setHotkeyEnabled(next);
                 void persistSettings({ hotkeyEnabled: next });
               }}
-              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+              className="h-5 w-5 accent-accent cursor-pointer"
             />
           </div>
 
@@ -863,12 +864,12 @@ export function SettingsView({
             }`}
           >
             {/* 静默截图快捷键 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
-                <div className="text-xs font-medium text-zinc-200">
+                <div className="text-xs font-medium text-heading">
                   静默即时截图
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-muted">
                   仅在运行游戏时生效；不抢焦点、不打断 Magpie，右下角闪现 1.5 秒无焦点提示
                 </div>
               </div>
@@ -882,8 +883,8 @@ export function SettingsView({
                   }
                   className={`min-w-[120px] rounded-lg border px-3 py-1.5 font-mono text-xs transition cursor-pointer ${
                     recordingTarget === "screenshot"
-                      ? "border-fuchsia-500 bg-fuchsia-500/20 text-fuchsia-200 animate-pulse"
-                      : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-fuchsia-500/50"
+                      ? "border-accent bg-accent/20 text-selected animate-pulse"
+                      : "border-edge bg-surface text-ink hover:border-accent/50"
                   }`}
                 >
                   {recordingTarget === "screenshot"
@@ -897,7 +898,7 @@ export function SettingsView({
                       setScreenshotHotkey("Ctrl+Alt+S");
                       void persistSettings({ screenshotHotkey: "Ctrl+Alt+S" });
                     }}
-                    className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                    className="rounded-lg p-1.5 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
                     title="恢复默认 Ctrl+Alt+S"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -907,12 +908,12 @@ export function SettingsView({
             </div>
 
             {/* 悬浮速记窗快捷键 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
-                <div className="text-xs font-medium text-zinc-200">
+                <div className="text-xs font-medium text-heading">
                   截屏并唤醒悬浮速记窗
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-muted">
                   先静默截屏再弹出毛玻璃速记小窗，自动关联当前游戏，Ctrl+Enter 秒存并隐藏
                 </div>
               </div>
@@ -926,8 +927,8 @@ export function SettingsView({
                   }
                   className={`min-w-[120px] rounded-lg border px-3 py-1.5 font-mono text-xs transition cursor-pointer ${
                     recordingTarget === "quickNote"
-                      ? "border-fuchsia-500 bg-fuchsia-500/20 text-fuchsia-200 animate-pulse"
-                      : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-fuchsia-500/50"
+                      ? "border-accent bg-accent/20 text-selected animate-pulse"
+                      : "border-edge bg-surface text-ink hover:border-accent/50"
                   }`}
                 >
                   {recordingTarget === "quickNote"
@@ -941,7 +942,7 @@ export function SettingsView({
                       setQuickNoteHotkey("Ctrl+Alt+D");
                       void persistSettings({ quickNoteHotkey: "Ctrl+Alt+D" });
                     }}
-                    className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                    className="rounded-lg p-1.5 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
                     title="恢复默认 Ctrl+Alt+D"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -951,17 +952,17 @@ export function SettingsView({
             </div>
 
             {/* 抓拍范围 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
-                <div className="text-xs font-medium text-zinc-200">
+                <div className="text-xs font-medium text-heading">
                   截屏范围模式
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-muted">
                   「自动识别」会在 Magpie 缩放时截超分全屏，普通窗口游玩时截纯游戏客户区
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+                <div className="inline-flex rounded-xl border border-line bg-surface p-0.5 text-xs">
                   {(
                     [
                       { id: "auto", label: "自动识别" },
@@ -978,8 +979,8 @@ export function SettingsView({
                       }}
                       className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
                         captureMode === opt.id
-                          ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                          : "text-zinc-400 hover:text-zinc-200"
+                          ? "bg-accent/20 text-selected font-medium"
+                          : "text-secondary hover:text-heading"
                       }`}
                     >
                       {opt.label}
@@ -989,7 +990,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => void api.testCaptureToast()}
-                  className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition cursor-pointer"
+                  className="rounded-lg border border-edge bg-surface px-2.5 py-1 text-xs text-body hover:border-accent/40 hover:text-selected transition cursor-pointer"
                   title="在屏幕右下角预览 1.5 秒无焦点轻提示"
                 >
                   预览提示
@@ -998,16 +999,16 @@ export function SettingsView({
             </div>
 
             {/* 静默截图保存方式 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
-                <div className="text-xs font-medium text-zinc-200">
+                <div className="text-xs font-medium text-heading">
                   静默截图保存方式
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-muted">
                   「退出后挑选整理」会先暂存截图不刷屏，退出游戏后再挑图汇总写成图文履历
                 </div>
               </div>
-              <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+              <div className="inline-flex rounded-xl border border-line bg-surface p-0.5 text-xs">
                 {(
                   [
                     { id: "inbox", label: "退出后挑选整理（推荐）" },
@@ -1023,8 +1024,8 @@ export function SettingsView({
                     }}
                     className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
                       silentScreenshotMode === opt.id
-                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-accent/20 text-selected font-medium"
+                        : "text-secondary hover:text-heading"
                     }`}
                   >
                     {opt.label}
@@ -1034,16 +1035,16 @@ export function SettingsView({
             </div>
 
             {/* 截图保存格式 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
-                <div className="text-xs font-medium text-zinc-200">
+                <div className="text-xs font-medium text-heading">
                   截图保存格式
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-muted">
                   「高质量 JPG」清晰度几乎无损但体积小 10 倍，长期堆积更省硬盘与备份空间
                 </div>
               </div>
-              <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+              <div className="inline-flex rounded-xl border border-line bg-surface p-0.5 text-xs">
                 {(
                   [
                     { id: "jpg", label: "高质量 JPG（推荐）" },
@@ -1059,8 +1060,8 @@ export function SettingsView({
                     }}
                     className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
                       captureFormat === opt.id
-                        ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-accent/20 text-selected font-medium"
+                        : "text-secondary hover:text-heading"
                     }`}
                   >
                     {opt.label}
@@ -1070,7 +1071,7 @@ export function SettingsView({
             </div>
 
             {hotkeyWarnings.length > 0 && (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-300 space-y-1">
+              <div className="rounded-control border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-warning space-y-1">
                 {hotkeyWarnings.map((w, i) => (
                   <div key={i}>⚠ {w}</div>
                 ))}
@@ -1080,15 +1081,15 @@ export function SettingsView({
         </div>
 
         {/* 退出游戏后的顺手记一笔提示开关 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <Sparkles className="h-5 w-5 text-indigo-400" />
+              <Bell className="h-5 w-5 text-companion-ink" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   退出游戏后弹出「顺手记一笔」提示
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   结束一段游玩后在主界面底部轻提示询问是否记录本次感想，关闭后仅静默统计时长
                 </p>
               </div>
@@ -1101,7 +1102,7 @@ export function SettingsView({
                 setPostSessionJournalPrompt(next);
                 void persistSettings({ postSessionJournalPrompt: next });
               }}
-              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+              className="h-5 w-5 accent-accent cursor-pointer"
             />
           </div>
         </div>
@@ -1113,21 +1114,21 @@ export function SettingsView({
           }}
           className="flex items-center gap-2 pt-3"
         >
-          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+          <span className="text-xs font-semibold tracking-wider text-secondary">
             启动与工具
           </span>
-          <div className="h-px flex-1 bg-zinc-800/70" />
+          <div className="h-px flex-1 bg-line/70" />
         </div>
 
         {/* 转区工具配置 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <Globe className="h-5 w-5 text-indigo-400" />
+            <Globe className="h-5 w-5 text-companion-ink" />
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">
+              <h3 className="text-sm font-semibold text-ink">
                 Locale Emulator (LE) 路径
               </h3>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted">
                 用于以日区环境启动日文 Galgame，建议选择 LEProc.exe（若选 LEGUI.exe 会自动切换同目录 LEProc.exe）
               </p>
             </div>
@@ -1147,27 +1148,27 @@ export function SettingsView({
                 }
               }}
               placeholder="例如 C:\gal\Locale.Emulator.2.5.0.1\LEProc.exe"
-              className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+              className="flex-1 rounded-control border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder-muted outline-none focus:border-accent"
             />
             <button
               onClick={handlePickLe}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control border border-edge bg-line px-4 py-2.5 text-xs font-medium text-heading hover:bg-edge transition cursor-pointer"
             >
-              <FolderOpen className="h-4 w-4 text-fuchsia-400" />
+              <FolderOpen className="h-4 w-4 text-link" />
               选择文件
             </button>
           </div>
         </div>
 
         {/* Magpie 超分联动 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <Maximize2 className="h-5 w-5 text-fuchsia-400" />
+            <Maximize2 className="h-5 w-5 text-link" />
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">
+              <h3 className="text-sm font-semibold text-ink">
                 Magpie 超分辨率联动
               </h3>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted">
                 启动游戏时自动检测并拉起 Magpie.exe
               </p>
             </div>
@@ -1187,18 +1188,18 @@ export function SettingsView({
                 }
               }}
               placeholder="例如 C:\gal\magpie\Magpie.exe"
-              className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-fuchsia-500"
+              className="flex-1 rounded-control border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder-muted outline-none focus:border-accent"
             />
             <button
               onClick={handlePickMagpie}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control border border-edge bg-line px-4 py-2.5 text-xs font-medium text-heading hover:bg-edge transition cursor-pointer"
             >
-              <FolderOpen className="h-4 w-4 text-fuchsia-400" />
+              <FolderOpen className="h-4 w-4 text-link" />
               选择文件
             </button>
           </div>
 
-          <label className="inline-flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+          <label className="inline-flex items-center gap-2.5 text-xs text-body cursor-pointer">
             <input
               type="checkbox"
               checked={defaultMagpie}
@@ -1207,7 +1208,7 @@ export function SettingsView({
                 setDefaultMagpie(next);
                 void persistSettings({ defaultMagpie: next });
               }}
-              className="h-4 w-4 accent-fuchsia-500"
+              className="h-4 w-4 accent-accent"
             />
             默认所有游戏启动时自动联动开启 Magpie
           </label>
@@ -1220,22 +1221,22 @@ export function SettingsView({
           }}
           className="flex items-center gap-2 pt-3"
         >
-          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+          <span className="text-xs font-semibold tracking-wider text-secondary">
             资料与封面
           </span>
-          <div className="h-px flex-1 bg-zinc-800/70" />
+          <div className="h-px flex-1 bg-line/70" />
         </div>
 
         {/* 自动封面补全与优先数据源 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-4">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <ImageDown className="h-5 w-5 text-indigo-400" />
+              <ImageDown className="h-5 w-5 text-companion-ink" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   自动补全缺失封面与优先数据源
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   启动时自动检测本地缺失的封面，并按下方所选数据源拉取缓存到本地
                 </p>
               </div>
@@ -1248,20 +1249,20 @@ export function SettingsView({
                 setAutoFetchCovers(next);
                 void persistSettings({ autoFetchCovers: next });
               }}
-              className="h-5 w-5 accent-fuchsia-500 cursor-pointer"
+              className="h-5 w-5 accent-accent cursor-pointer"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line/80 bg-canvas/60 px-3.5 py-2.5">
             <div>
-              <div className="text-xs font-medium text-zinc-200">
+              <div className="text-xs font-medium text-heading">
                 优先数据源
               </div>
-              <div className="text-[11px] text-zinc-500">
+              <div className="text-[11px] text-muted">
                 优先使用所选数据源，未找到时自动尝试另一数据源
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+            <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
               {(
                 [
                   { id: "vndb", label: "VNDB 优先" },
@@ -1270,37 +1271,37 @@ export function SettingsView({
               ).map((opt) => {
                 const active = preferredSource === opt.id;
                 return (
-                  <RippleButton
+                  <button
                     key={opt.id}
                     type="button"
                     onClick={() => {
                       setPreferredSource(opt.id);
                       void persistSettings({ preferredSource: opt.id });
                     }}
-                    className={`rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`relative overflow-hidden rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
-                        ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                        : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                        ? "border-accent/30 bg-accent/20 text-selected"
+                        : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
                     <span className="relative z-10">{opt.label}</span>
-                  </RippleButton>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line/80 bg-canvas/60 px-3.5 py-2.5">
             <div>
-              <div className="text-xs font-medium text-zinc-200">
+              <div className="text-xs font-medium text-heading">
                 导入 / 刮削标题语言
               </div>
-              <div className="text-[11px] text-zinc-500">
+              <div className="text-[11px] text-muted">
                 VNDB 与 Bangumi 均支持优先提取中文名；切换后可一键同步已有游戏库标题
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs font-medium">
+              <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
                 {(
                   [
                     { id: "zh", label: "中文优先" },
@@ -1309,21 +1310,21 @@ export function SettingsView({
                 ).map((opt) => {
                   const active = titleLanguage === opt.id;
                   return (
-                    <RippleButton
+                    <button
                       key={opt.id}
                       type="button"
                       onClick={() => {
                         setTitleLanguage(opt.id);
                         void persistSettings({ titleLanguage: opt.id });
                       }}
-                      className={`rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                      className={`relative overflow-hidden rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                         active
-                          ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                          : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                          ? "border-accent/30 bg-accent/20 text-selected"
+                          : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                       }`}
                     >
                       <span className="relative z-10">{opt.label}</span>
-                    </RippleButton>
+                    </button>
                   );
                 })}
               </div>
@@ -1331,7 +1332,7 @@ export function SettingsView({
                 type="button"
                 disabled={syncingTitles}
                 onClick={() => setConfirmSyncTitlesOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15 px-3 py-1.5 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-accent/30 bg-accent/15 px-3 py-1.5 text-xs font-medium text-selected hover:bg-accent/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
                 title="按当前中日偏好批量刷新库内已有作品标题"
               >
                 {syncingTitles ? (
@@ -1347,7 +1348,7 @@ export function SettingsView({
           <button
             onClick={onSyncMissingCovers}
             disabled={syncingCovers}
-            className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/15 px-4 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 transition disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-control border border-companion/30 bg-companion/15 px-4 py-2 text-xs font-medium text-companion-ink hover:bg-companion/25 transition disabled:opacity-50 cursor-pointer"
           >
             {syncingCovers ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1365,28 +1366,28 @@ export function SettingsView({
           }}
           className="flex items-center gap-2 pt-3"
         >
-          <span className="text-xs font-semibold tracking-wider text-zinc-400">
+          <span className="text-xs font-semibold tracking-wider text-secondary">
             数据与关于
           </span>
-          <div className="h-px flex-1 bg-zinc-800/70" />
+          <div className="h-px flex-1 bg-line/70" />
         </div>
 
         {/* 本地数据库信息 */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 space-y-3">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-3">
           <div className="flex items-center gap-2.5">
-            <Database className="h-5 w-5 text-emerald-400" />
+            <Database className="h-5 w-5 text-success" />
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">
+              <h3 className="text-sm font-semibold text-ink">
                 本地数据与封面缓存
               </h3>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted">
                 所有游戏数据保存在便携目录下的 SQLite 数据库（galmanager.db）中
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-zinc-950/80 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-control bg-canvas/80 px-3.5 py-2.5">
             <code
-              className="min-w-0 flex-1 truncate text-xs text-zinc-400"
+              className="min-w-0 flex-1 truncate text-xs text-secondary"
               title={settings.dataDir}
             >
               {settings.dataDir}
@@ -1396,7 +1397,7 @@ export function SettingsView({
                 type="button"
                 disabled={migratingDir}
                 onClick={handleChangeDataDir}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/15 px-3 py-1.5 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/15 px-3 py-1.5 text-xs font-medium text-selected hover:bg-accent/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
               >
                 {migratingDir ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1409,7 +1410,7 @@ export function SettingsView({
                 type="button"
                 disabled={migratingDir}
                 onClick={handleResetDefaultDataDir}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-secondary hover:bg-line hover:text-heading transition disabled:opacity-50 cursor-pointer"
                 title="恢复到软件默认 data 目录"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -1418,23 +1419,23 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={handleOpenDataDir}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-body hover:bg-line transition cursor-pointer"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
                 打开目录
               </button>
             </div>
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-muted">
             若目标目录为空，会自动将当前数据库与封面安全复制过去；若目标目录已有旧数据，则直接读取而不覆盖。
           </p>
 
-          <div className="pt-2 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-2 border-t border-line/80 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-medium text-zinc-200">
+              <div className="text-xs font-medium text-heading">
                 一键导出 / 异地导入备份包
               </div>
-              <div className="text-[11px] text-zinc-500">
+              <div className="text-[11px] text-muted">
                 打包 GalManager 数据、封面与全部已配置路径的游戏存档到单个 .zip，方便存 U 盘异地恢复
               </div>
             </div>
@@ -1443,7 +1444,7 @@ export function SettingsView({
                 type="button"
                 disabled={exportingBackup}
                 onClick={() => setExportModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-2 text-xs font-medium text-success hover:bg-emerald-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
               >
                 {exportingBackup ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1456,7 +1457,7 @@ export function SettingsView({
                 type="button"
                 disabled={inspectingBackup}
                 onClick={handlePickImportBackup}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-companion/30 bg-companion/15 px-3.5 py-2 text-xs font-medium text-companion-ink hover:bg-companion/25 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
               >
                 {inspectingBackup ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1470,15 +1471,15 @@ export function SettingsView({
         </div>
 
         {/* 快速上手引导（归入数据与关于） */}
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
+        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <BookOpen className="h-5 w-5 text-indigo-400" />
+              <BookOpen className="h-5 w-5 text-companion-ink" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+                <h3 className="text-sm font-semibold text-ink">
                   使用引导教程
                 </h3>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   随时重新查看批量扫描导入、快捷手势与隐私保护等上手介绍
                 </p>
               </div>
@@ -1486,39 +1487,39 @@ export function SettingsView({
             <button
               type="button"
               onClick={onOpenOnboarding}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-200 hover:border-fuchsia-500/40 hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control border border-edge bg-line/80 px-4 py-2 text-xs font-medium text-heading hover:border-accent/40 hover:bg-line active:scale-[0.98] transition cursor-pointer"
             >
-              <BookOpen className="h-3.5 w-3.5 text-fuchsia-400" />
+              <BookOpen className="h-3.5 w-3.5 text-link" />
               查看使用引导
             </button>
           </div>
         </div>
 
         {/* 软件版本与联网更新 */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-3">
+        <div className="rounded-2xl border border-line bg-surface/70 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-highlight">
                 <ArrowUpCircle className="h-4 w-4" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-semibold text-zinc-100">
+                  <h3 className="text-sm font-semibold text-ink">
                     版本与联网更新
                   </h3>
-                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                  <span className="rounded-md bg-line px-2 py-0.5 font-mono text-[11px] text-body">
                     v{appVersion || "0.1.0"}
                   </span>
                   {/-(preview|alpha|beta|rc)/i.test(appVersion || "") && (
-                    <span className="rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                    <span className="rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-warning">
                       Preview 预览版
                     </span>
                   )}
-                  <span className="rounded-md bg-indigo-500/15 px-2 py-0.5 text-[11px] text-indigo-300">
+                  <span className="rounded-md bg-companion/15 px-2 py-0.5 text-[11px] text-companion-ink">
                     {installMode === "installer" ? "安装版" : "绿色便携版"}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-secondary">
                   {availableUpdate?.hasUpdate
                     ? `检测到新版本 v${availableUpdate.latestVersion}，支持软件内下载并无损升级`
                     : "自动连接 GitHub Releases 检查最新版本，更新不影响本地数据"}
@@ -1528,25 +1529,25 @@ export function SettingsView({
 
             <div className="flex items-center gap-2">
               {availableUpdate?.hasUpdate && (
-                <RippleButton
+                <button
                   type="button"
                   onClick={onOpenUpdateModal}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-3.5 py-2 text-xs font-medium text-white shadow-md shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+                  className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-control bg-action px-3.5 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
                 >
                   <span className="relative z-10 inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <PackageOpen className="h-3.5 w-3.5" />
                     查看 v{availableUpdate.latestVersion}
                   </span>
-                </RippleButton>
+                </button>
               )}
               <button
                 type="button"
                 disabled={checkingUpdate}
                 onClick={onCheckUpdates}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-line bg-canvas/80 px-3.5 py-2 text-xs font-medium text-heading hover:bg-line active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin text-fuchsia-400" : ""}`}
+                  className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin text-link" : ""}`}
                 />
                 {checkingUpdate ? "检查中..." : "检查更新"}
               </button>
@@ -1557,7 +1558,7 @@ export function SettingsView({
                     (e) => onNotify(`打开链接失败：${String(e)}`, true)
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control border border-line bg-canvas/80 px-3 py-2 text-xs text-secondary hover:bg-line hover:text-heading transition cursor-pointer"
                 title="访问 GitHub 仓库主页"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -1580,23 +1581,23 @@ export function SettingsView({
             className="fixed inset-0 z-[125] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              initial={{ opacity: 0, scale: 0.98, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              exit={{ opacity: 0, scale: 0.98, y: 6 }}
               transition={SPRING_GENTLE}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl shadow-black/80"
+              className="w-full max-w-md rounded-dialog border border-line bg-canvas p-6 shadow-dialog"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-success">
                     <Archive className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-zinc-100">
+                    <h3 className="text-base font-semibold text-ink">
                       导出迁移备份包
                     </h3>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-muted">
                       选择要打包进 .zip 备份文件的内容
                     </p>
                   </div>
@@ -1604,29 +1605,29 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => setExportModalOpen(false)}
-                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                  className="rounded-lg p-1 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="mt-4 space-y-2.5">
-                <div className="flex items-start gap-3 rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3.5">
+                <div className="flex items-start gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-3.5">
                   <input
                     type="checkbox"
                     checked
                     disabled
-                    className="mt-0.5 h-4 w-4 accent-fuchsia-500"
+                    className="mt-0.5 h-4 w-4 accent-accent"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-                      <Database className="h-4 w-4 text-emerald-400" />
+                    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                      <Database className="h-4 w-4 text-success" />
                       GalManager 数据库
-                      <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-400">
+                      <span className="rounded-full bg-line px-2 py-0.5 text-[10px] font-medium text-secondary">
                         必选
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
+                    <p className="mt-0.5 text-xs text-secondary">
                       包含游戏库元数据、游玩时长统计、收藏夹、游玩履历文字与个人笔记。
                     </p>
                   </div>
@@ -1635,8 +1636,8 @@ export function SettingsView({
                 <label
                   className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
                     exportIncludeJournalImages
-                      ? "border-fuchsia-500/50 bg-fuchsia-500/10"
-                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                      ? "border-accent/50 bg-accent/10"
+                      : "border-line bg-surface/60 hover:border-edge"
                   }`}
                 >
                   <input
@@ -1645,14 +1646,14 @@ export function SettingsView({
                     onChange={(e) =>
                       setExportIncludeJournalImages(e.target.checked)
                     }
-                    className="mt-0.5 h-4 w-4 accent-fuchsia-500 cursor-pointer"
+                    className="mt-0.5 h-4 w-4 accent-accent cursor-pointer"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-                      <Camera className="h-4 w-4 text-amber-400" />
+                    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                      <Camera className="h-4 w-4 text-warning" />
                       游玩履历截图
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
+                    <p className="mt-0.5 text-xs text-secondary">
                       履历截图均为本地保存的珍贵游玩回忆，无法联网重新下载，建议勾选打包。
                     </p>
                   </div>
@@ -1661,22 +1662,22 @@ export function SettingsView({
                 <label
                   className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
                     exportIncludeSaves
-                      ? "border-fuchsia-500/50 bg-fuchsia-500/10"
-                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                      ? "border-accent/50 bg-accent/10"
+                      : "border-line bg-surface/60 hover:border-edge"
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={exportIncludeSaves}
                     onChange={(e) => setExportIncludeSaves(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-fuchsia-500 cursor-pointer"
+                    className="mt-0.5 h-4 w-4 accent-accent cursor-pointer"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-                      <HardDrive className="h-4 w-4 text-indigo-400" />
+                    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                      <HardDrive className="h-4 w-4 text-companion-ink" />
                       游戏存档
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
+                    <p className="mt-0.5 text-xs text-secondary">
                       打包全部已配置存档路径的游戏存档，异地导入时自动归位。
                     </p>
                   </div>
@@ -1685,22 +1686,22 @@ export function SettingsView({
                 <label
                   className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
                     exportIncludeCovers
-                      ? "border-fuchsia-500/50 bg-fuchsia-500/10"
-                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                      ? "border-accent/50 bg-accent/10"
+                      : "border-line bg-surface/60 hover:border-edge"
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={exportIncludeCovers}
                     onChange={(e) => setExportIncludeCovers(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-fuchsia-500 cursor-pointer"
+                    className="mt-0.5 h-4 w-4 accent-accent cursor-pointer"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-                      <ImageDown className="h-4 w-4 text-fuchsia-400" />
+                    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                      <ImageDown className="h-4 w-4 text-link" />
                       本地封面缓存
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
+                    <p className="mt-0.5 text-xs text-secondary">
                       默认不勾选以大幅减小备份体积；异地导入后软件会自动联网补全缺失封面（如新电脑无网络或有大量自定义本地封面可勾选）。
                     </p>
                   </div>
@@ -1711,14 +1712,14 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => setExportModalOpen(false)}
-                  className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                  className="rounded-control border border-line bg-surface px-4 py-2 text-xs font-medium text-body hover:bg-line transition cursor-pointer"
                 >
                   取消
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmExportBackup}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-5 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-control bg-action px-5 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
                 >
                   <Archive className="h-3.5 w-3.5" />
                   选择位置并导出

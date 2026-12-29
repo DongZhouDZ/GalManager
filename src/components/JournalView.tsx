@@ -27,7 +27,7 @@ import {
   Pencil,
   Plus,
   Search,
-  Sparkles,
+  NotebookText,
   Star,
   Trash2,
   X,
@@ -59,7 +59,6 @@ import {
 } from "../types";
 import { CustomSelect } from "./CustomSelect";
 import { GameSearchSelect } from "./GameSearchSelect";
-import { RippleButton } from "./RippleButton";
 import { RouteSwimlanesView } from "./RouteSwimlanesView";
 
 interface JournalViewProps {
@@ -188,13 +187,13 @@ function ScaleSliderControl({
 }) {
   return (
     <div
-      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/85 px-2.5 py-1 text-[11px] text-zinc-400"
+      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/85 px-2.5 py-1 text-[11px] text-secondary"
       title="按住 Ctrl + 滚轮也可快速缩放，点击百分比重置"
     >
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - step))}
-        className="rounded p-0.5 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+        className="rounded p-0.5 hover:bg-line hover:text-heading transition cursor-pointer"
         title="缩小"
       >
         <ZoomOut className="h-3.5 w-3.5" />
@@ -206,12 +205,12 @@ function ScaleSliderControl({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1 w-20 accent-fuchsia-500 cursor-pointer"
+        className="h-1 w-20 accent-accent cursor-pointer"
       />
       <button
         type="button"
         onClick={() => onChange(Math.min(max, value + step))}
-        className="rounded p-0.5 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+        className="rounded p-0.5 hover:bg-line hover:text-heading transition cursor-pointer"
         title="放大"
       >
         <ZoomIn className="h-3.5 w-3.5" />
@@ -219,7 +218,7 @@ function ScaleSliderControl({
       <button
         type="button"
         onClick={() => onChange(defaultValue)}
-        className="ml-0.5 min-w-[36px] text-center font-mono text-[10px] text-zinc-400 hover:text-fuchsia-300 transition cursor-pointer"
+        className="ml-0.5 min-w-[36px] text-center font-mono text-[10px] text-secondary hover:text-highlight transition cursor-pointer"
         title="点击重置默认尺寸"
       >
         {label}
@@ -273,7 +272,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
         <button
           type="button"
           onClick={() => onToggleReveal(entry.id)}
-          className="rounded-lg bg-zinc-900/90 p-1.5 text-zinc-300 hover:bg-amber-500/20 hover:text-amber-300 transition cursor-pointer"
+          className="rounded-lg bg-surface/90 p-1.5 text-body hover:bg-amber-500/20 hover:text-warning transition cursor-pointer"
           title={revealed ? "重新遮罩剧透" : "临时展开剧透"}
         >
           {revealed ? (
@@ -286,7 +285,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
       <button
         type="button"
         onClick={() => onEditEntry(entry)}
-        className="rounded-lg bg-zinc-900/90 p-1.5 text-zinc-300 hover:bg-fuchsia-500/20 hover:text-fuchsia-300 transition cursor-pointer"
+        className="rounded-lg bg-surface/90 p-1.5 text-body hover:bg-accent/20 hover:text-highlight transition cursor-pointer"
         title="编辑履历"
       >
         <Pencil className="h-3.5 w-3.5" />
@@ -294,7 +293,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
       <button
         type="button"
         onClick={() => onDeleteEntry(entry)}
-        className="rounded-lg bg-zinc-900/90 p-1.5 text-zinc-300 hover:bg-rose-500/20 hover:text-rose-400 transition cursor-pointer"
+        className="rounded-lg bg-surface/90 p-1.5 text-body hover:bg-rose-500/20 hover:text-danger transition cursor-pointer"
         title="删除履历"
       >
         <Trash2 className="h-3.5 w-3.5" />
@@ -314,7 +313,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
         onClick={() =>
           isEntrySpoilerBlurred ? onToggleReveal(entry.id) : onOpenEntry(entry, 0)
         }
-        className="group relative w-full overflow-hidden rounded-2xl border border-emerald-500/35 bg-zinc-900/80 transition duration-200 hover:border-emerald-400/55 journal-card-shadow cursor-pointer"
+        className="group relative w-full overflow-hidden rounded-2xl border border-emerald-500/35 bg-surface/80 transition duration-200 hover:border-emerald-400/55 shadow-card hover:shadow-raised cursor-pointer"
       >
         {coverSrc && (
           <img
@@ -333,7 +332,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                   e.stopPropagation();
                   onToggleReveal(entry.id);
                 }}
-                className="relative h-22 w-36 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-zinc-950/60"
+                className="relative h-22 w-36 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-canvas/60"
               >
                 <JournalThumbImage
                   image={leadImage}
@@ -343,7 +342,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                 {leadImageMasked && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
-                      <EyeOff className="h-3 w-3 text-amber-300" />
+                      <EyeOff className="h-3 w-3 text-yellow-300" />
                       点击查看
                     </span>
                   </div>
@@ -355,7 +354,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                 )}
               </div>
             ) : coverSrc ? (
-              <div className="h-22 w-16 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-zinc-950/60 shadow-md">
+              <div className="h-22 w-16 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-canvas/60 shadow-md">
                 <img
                   src={coverSrc}
                   alt=""
@@ -366,14 +365,14 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                 />
               </div>
             ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-400">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/15 text-success">
                 <Award className="h-7 w-7" />
               </div>
             )}
 
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-success">
                   <Award className="h-3 w-3" />
                   里程碑
                 </span>
@@ -384,7 +383,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                       e.stopPropagation();
                       onSelectGame(game.id);
                     }}
-                    className="truncate text-xs font-medium text-zinc-300 hover:text-fuchsia-300 transition cursor-pointer"
+                    className="truncate text-xs font-medium text-body hover:text-highlight transition cursor-pointer"
                   >
                     《{game.title}》
                   </button>
@@ -400,18 +399,18 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                     {entry.route}
                   </span>
                 )}
-                <span className="text-[11px] text-zinc-500">
+                <span className="text-[11px] text-muted">
                   {formatDateTime(entry.createdAt)}
                 </span>
               </div>
 
-              <h3 className="text-base font-semibold text-zinc-100">
+              <h3 className="text-base font-semibold text-ink">
                 {entry.title || (game ? `达成《${game.title}》里程碑` : "通关里程碑")}
               </h3>
 
               {entry.content && (
                 <p
-                  className={`line-clamp-2 text-xs leading-relaxed text-zinc-400 ${
+                  className={`line-clamp-2 text-xs leading-relaxed text-secondary ${
                     isEntrySpoilerBlurred ? "blur-sm select-none" : ""
                   }`}
                 >
@@ -425,13 +424,13 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
             {actionButtons}
             <div className="flex items-center gap-3 text-xs">
               {game && game.playTimeSeconds > 0 && (
-                <span className="inline-flex items-center gap-1 text-zinc-400">
-                  <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                <span className="inline-flex items-center gap-1 text-secondary">
+                  <Clock className="h-3.5 w-3.5 text-success" />
                   {formatPlayTime(game.playTimeSeconds)}
                 </span>
               )}
               {game && game.rating > 0 && (
-                <span className="inline-flex items-center gap-1 font-semibold text-amber-400">
+                <span className="inline-flex items-center gap-1 font-semibold text-warning">
                   <Star className="h-3.5 w-3.5 fill-amber-400" />
                   {game.rating}/10
                 </span>
@@ -452,7 +451,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
             ? onToggleReveal(entry.id)
             : onOpenEntry(entry, 0)
         }
-        className="group relative flex flex-col justify-between rounded-2xl border border-zinc-800/90 bg-zinc-900/75 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 journal-card-shadow cursor-pointer"
+        className="group relative flex flex-col justify-between rounded-2xl border border-line/90 bg-surface/75 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 shadow-card hover:shadow-raised cursor-pointer"
         style={
           routePreset
             ? { borderColor: routePreset.lineColor }
@@ -468,7 +467,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                   e.stopPropagation();
                   onSelectGame(game.id);
                 }}
-                className="max-w-[160px] truncate rounded-full border border-zinc-800 bg-zinc-950/70 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-300 transition cursor-pointer"
+                className="max-w-[160px] truncate rounded-full border border-line bg-canvas/70 px-2.5 py-0.5 text-[11px] font-medium text-body hover:border-accent/40 hover:text-highlight transition cursor-pointer"
               >
                 {game.title}
               </button>
@@ -494,29 +493,29 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
             style={{
               color: routePreset
                 ? routePreset.dotColor
-                : "var(--color-fuchsia-400)",
+                : "var(--color-link)",
             }}
           >
             “
           </div>
           {entry.title && (
-            <h3 className="text-sm font-semibold text-zinc-100">
+            <h3 className="text-sm font-semibold text-ink">
               {entry.title}
             </h3>
           )}
           {isEntrySpoilerBlurred ? (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/12 px-3 py-2 text-xs font-medium text-amber-500">
+            <div className="flex items-center gap-2 rounded-control border border-amber-500/35 bg-amber-500/12 px-3 py-2 text-xs font-medium text-warning">
               <EyeOff className="h-3.5 w-3.5 shrink-0" />
               <span>含剧透文字，点击临时查看</span>
             </div>
           ) : (
-            <p className="line-clamp-5 whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">
+            <p className="line-clamp-5 whitespace-pre-wrap text-xs leading-relaxed text-heading">
               {entry.content || "（空白记录）"}
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 pt-2.5 text-[11px] text-zinc-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5 text-[11px] text-muted">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`rounded-full border px-2 py-0.5 text-[10px] ${typeMeta.badgeClass}`}
@@ -524,7 +523,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
               {typeMeta.label}
             </span>
             {entry.tags.slice(0, 2).map((tag) => (
-              <span key={tag} className="text-[10px] text-zinc-400">
+              <span key={tag} className="text-[10px] text-secondary">
                 #{tag}
               </span>
             ))}
@@ -544,10 +543,10 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
       onClick={() =>
         anyMasked ? onToggleReveal(entry.id) : onOpenEntry(entry, 0)
       }
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-800/90 bg-zinc-900/75 transition duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 journal-card-shadow cursor-pointer"
+      className="group relative flex flex-col overflow-hidden rounded-2xl border border-line/90 bg-surface/75 transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 shadow-card hover:shadow-raised cursor-pointer"
     >
       {/* 图片区域 */}
-      <div className="relative bg-zinc-950/70">
+      <div className="relative bg-canvas/70">
         {isCollage ? (
           entry.images.length === 2 ? (
             /* 2 张图改为左右并排紧凑双格，避免上下堆叠拉出过高卡片 */
@@ -560,7 +559,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                     e.stopPropagation();
                     onOpenEntry(entry, idx);
                   }}
-                  className="relative aspect-[4/3] overflow-hidden rounded-xl bg-zinc-900"
+                  className="relative aspect-[4/3] overflow-hidden rounded-xl bg-surface"
                 >
                   <JournalThumbImage
                     image={img}
@@ -579,7 +578,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                   e.stopPropagation();
                   onOpenEntry(entry, 0);
                 }}
-                className="relative col-span-2 aspect-[16/9] overflow-hidden rounded-xl bg-zinc-900"
+                className="relative col-span-2 aspect-[16/9] overflow-hidden rounded-xl bg-surface"
               >
                 <JournalThumbImage
                   image={entry.images[0]}
@@ -596,7 +595,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                   e.stopPropagation();
                   onOpenEntry(entry, 1);
                 }}
-                className="relative aspect-[16/10] overflow-hidden rounded-lg bg-zinc-900"
+                className="relative aspect-[16/10] overflow-hidden rounded-lg bg-surface"
               >
                 <JournalThumbImage
                   image={entry.images[1]}
@@ -614,7 +613,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                     e.stopPropagation();
                     onOpenEntry(entry, 2);
                   }}
-                  className="relative aspect-[16/10] overflow-hidden rounded-lg bg-zinc-900"
+                  className="relative aspect-[16/10] overflow-hidden rounded-lg bg-surface"
                 >
                   <JournalThumbImage
                     image={entry.images[2]}
@@ -633,7 +632,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
             </div>
           )
         ) : (
-          <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-900">
+          <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface">
             <JournalThumbImage
               image={entry.images[0]}
               blurred={
@@ -652,7 +651,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
               e.stopPropagation();
               onSelectGame(game.id);
             }}
-            className="absolute top-2.5 left-2.5 max-w-[60%] truncate rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm hover:bg-fuchsia-500 transition cursor-pointer"
+            className="absolute top-2.5 left-2.5 max-w-[60%] truncate rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm hover:bg-action transition cursor-pointer"
           >
             {game.title}
           </button>
@@ -665,7 +664,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
         {anyMasked && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
-              <EyeOff className="h-3.5 w-3.5 text-amber-300" />
+              <EyeOff className="h-3.5 w-3.5 text-yellow-300" />
               {isEntrySpoilerBlurred ? "含剧透 · 点击查看" : "NSFW · 点击查看"}
             </span>
           </div>
@@ -696,20 +695,20 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                 </span>
               )}
             </div>
-            <span className="text-zinc-500">
+            <span className="text-muted">
               {formatDateTime(entry.createdAt)}
             </span>
           </div>
 
           {entry.title && (
-            <h3 className="line-clamp-1 text-sm font-semibold text-zinc-100">
+            <h3 className="line-clamp-1 text-sm font-semibold text-ink">
               {entry.title}
             </h3>
           )}
 
           {entry.content && (
             <p
-              className={`line-clamp-3 text-xs leading-relaxed text-zinc-400 ${
+              className={`line-clamp-3 text-xs leading-relaxed text-secondary ${
                 isEntrySpoilerBlurred ? "blur-sm select-none" : ""
               }`}
             >
@@ -719,10 +718,10 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
         </div>
 
         {(entry.tags.length > 0 || entry.sessionDurationSeconds > 0) && (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-800/60 pt-2 text-[10px] text-zinc-500">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-line/60 pt-2 text-[10px] text-muted">
             <div className="flex flex-wrap gap-1.5">
               {entry.tags.slice(0, 3).map((tag) => (
-                <span key={tag} className="text-zinc-400">
+                <span key={tag} className="text-secondary">
                   #{tag}
                 </span>
               ))}
@@ -809,7 +808,7 @@ function HandcraftGalleryView({
     <div ref={wrapperRef} className="mx-auto w-full max-w-[1600px] space-y-6 pb-4">
       {/* 顶部子工具栏 */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-muted">
           手账画廊 · 显示 {entries.length} / {totalFilteredCount} 条记忆
         </span>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -817,13 +816,13 @@ function HandcraftGalleryView({
             <button
               type="button"
               onClick={onToggleShowRoutes}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                 showRoutes
-                  ? "border-sky-500/45 bg-sky-500/20 text-sky-200"
-                  : "border-zinc-800 bg-zinc-900/85 text-zinc-300 hover:border-sky-500/35 hover:text-sky-200"
+                  ? "border-sky-500/45 bg-sky-500/20 text-info"
+                  : "border-line bg-surface/85 text-body hover:border-sky-500/35 hover:text-info"
               }`}
             >
-              <GitBranch className="h-3.5 w-3.5 text-sky-400" />
+              <GitBranch className="h-3.5 w-3.5 text-info" />
               平行路线轨
             </button>
           )}
@@ -845,12 +844,12 @@ function HandcraftGalleryView({
         return (
           <section key={group.key} className="space-y-4">
             <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1 text-xs font-semibold text-zinc-200">
-                <Calendar className="h-3.5 w-3.5 text-fuchsia-400" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/90 px-3.5 py-1 text-xs font-semibold text-heading">
+                <Calendar className="h-3.5 w-3.5 text-link" />
                 {group.label}
               </span>
-              <div className="h-px flex-1 bg-zinc-800/70" />
-              <span className="text-[11px] text-zinc-500">
+              <div className="h-px flex-1 bg-line/70" />
+              <span className="text-[11px] text-muted">
                 {group.entryCount} 条记忆
                 {group.imageCount > 0 ? ` · ${group.imageCount} 张截图` : ""}
               </span>
@@ -1137,14 +1136,14 @@ const GameTrackRow = memo(function GameTrackRow({
   };
 
   return (
-    <section className="rounded-2xl border border-zinc-800/85 bg-zinc-900/55 p-4 journal-card-shadow">
+    <section className="rounded-2xl border border-line/85 bg-surface/55 p-4 shadow-card hover:shadow-raised">
       <div className="flex flex-col gap-4 md:flex-row md:items-stretch">
         {/* 左侧作品封面锚点卡 */}
-        <div className="flex shrink-0 flex-row gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/65 p-3 md:w-48 md:flex-col">
+        <div className="flex shrink-0 flex-row gap-3 rounded-xl border border-line/80 bg-canvas/65 p-3 md:w-48 md:flex-col">
           <button
             type="button"
             onClick={() => onSelectGame(track.gameId)}
-            className="group/cover relative h-24 w-18 shrink-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 md:h-44 md:w-full cursor-pointer"
+            className="group/cover relative h-24 w-18 shrink-0 overflow-hidden rounded-lg border border-line bg-surface md:h-44 md:w-full cursor-pointer"
             title="打开作品详情页"
           >
             {coverSrc ? (
@@ -1157,7 +1156,7 @@ const GameTrackRow = memo(function GameTrackRow({
                 }`}
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-zinc-600">
+              <div className="flex h-full w-full items-center justify-center text-muted">
                 <Gamepad2 className="h-8 w-8" />
               </div>
             )}
@@ -1175,17 +1174,17 @@ const GameTrackRow = memo(function GameTrackRow({
               <button
                 type="button"
                 onClick={() => onSelectGame(track.gameId)}
-                className="line-clamp-2 text-left text-sm font-semibold text-zinc-100 hover:text-fuchsia-300 transition cursor-pointer"
+                className="line-clamp-2 text-left text-sm font-semibold text-ink hover:text-highlight transition cursor-pointer"
               >
                 {game?.title ?? "未知作品"}
               </button>
-              <div className="mt-1 text-[11px] text-zinc-500">
+              <div className="mt-1 text-[11px] text-muted">
                 {track.entryCount} 条回忆
                 {track.imageCount > 0 ? ` · ${track.imageCount} 图` : ""}
               </div>
               {game && game.playTimeSeconds > 0 && (
-                <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                  <Clock className="h-3 w-3 text-fuchsia-400" />
+                <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-secondary">
+                  <Clock className="h-3 w-3 text-link" />
                   {formatPlayTime(game.playTimeSeconds)}
                 </div>
               )}
@@ -1196,7 +1195,7 @@ const GameTrackRow = memo(function GameTrackRow({
                 <button
                   type="button"
                   onClick={() => onOpenGameRoutes(track.gameId)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/12 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/12 px-2 py-1 text-[11px] font-medium text-info hover:bg-sky-500/20 transition cursor-pointer"
                   title="展开该作多条路线平行泳道"
                 >
                   <GitBranch className="h-3 w-3" />
@@ -1206,7 +1205,7 @@ const GameTrackRow = memo(function GameTrackRow({
               <button
                 type="button"
                 onClick={onToggleCollapse}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[11px] text-secondary hover:text-heading transition cursor-pointer"
               >
                 {collapsed ? (
                   <>
@@ -1226,7 +1225,7 @@ const GameTrackRow = memo(function GameTrackRow({
 
         {/* 右侧横向发光胶片轨 */}
         {collapsed ? (
-          <div className="flex flex-1 items-center justify-between rounded-xl border border-dashed border-zinc-800/80 px-4 py-3 text-xs text-zinc-500">
+          <div className="flex flex-1 items-center justify-between rounded-xl border border-dashed border-line/80 px-4 py-3 text-xs text-muted">
             <span>
               已折叠 {track.entryCount} 条记忆（最近记录：
               {formatDateTime(track.latestAt)}）
@@ -1234,7 +1233,7 @@ const GameTrackRow = memo(function GameTrackRow({
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="text-fuchsia-400 hover:text-fuchsia-300 cursor-pointer"
+              className="text-link hover:text-highlight cursor-pointer"
             >
               点击展开
             </button>
@@ -1245,7 +1244,7 @@ const GameTrackRow = memo(function GameTrackRow({
               <button
                 type="button"
                 onClick={() => scrollRailBy(-1)}
-                className="absolute top-1/2 left-1.5 z-20 -translate-y-1/2 rounded-full border border-zinc-700/80 bg-zinc-950/85 p-2 text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-fuchsia-500/50 hover:text-fuchsia-300 cursor-pointer"
+                className="absolute top-1/2 left-1.5 z-20 -translate-y-1/2 rounded-full border border-edge/80 bg-canvas/85 p-2 text-heading shadow-lg backdrop-blur-md transition hover:border-accent/50 hover:text-highlight cursor-pointer"
                 title="向左滚动"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -1255,7 +1254,7 @@ const GameTrackRow = memo(function GameTrackRow({
               <button
                 type="button"
                 onClick={() => scrollRailBy(1)}
-                className="absolute top-1/2 right-1.5 z-20 -translate-y-1/2 rounded-full border border-zinc-700/80 bg-zinc-950/85 p-2 text-zinc-200 shadow-lg backdrop-blur-md transition hover:border-fuchsia-500/50 hover:text-fuchsia-300 cursor-pointer"
+                className="absolute top-1/2 right-1.5 z-20 -translate-y-1/2 rounded-full border border-edge/80 bg-canvas/85 p-2 text-heading shadow-lg backdrop-blur-md transition hover:border-accent/50 hover:text-highlight cursor-pointer"
                 title="向右滚动"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -1310,16 +1309,16 @@ const GameTrackRow = memo(function GameTrackRow({
                     {/* 轨道节点 + 日期/路线标记 */}
                     <div className="mb-2.5 flex items-center gap-2 pl-1">
                       <span
-                        className="h-3 w-3 shrink-0 rounded-full ring-4 ring-zinc-900"
+                        className="h-3 w-3 shrink-0 rounded-full ring-4 ring-surface"
                         style={{
                           backgroundColor: isMilestone
                             ? "#34d399"
                             : routePreset
                               ? routePreset.dotColor
-                              : "var(--color-fuchsia-400)",
+                              : "var(--color-link)",
                         }}
                       />
-                      <span className="truncate text-[11px] text-zinc-400">
+                      <span className="truncate text-[11px] text-secondary">
                         {formatShortDate(entry.createdAt)}
                       </span>
                       {routePreset && (
@@ -1344,11 +1343,11 @@ const GameTrackRow = memo(function GameTrackRow({
                       className={`group relative flex flex-1 flex-col overflow-hidden rounded-xl border transition duration-200 hover:-translate-y-0.5 cursor-pointer ${
                         isMilestone
                           ? "border-emerald-500/40 bg-emerald-500/10"
-                          : "border-zinc-800/90 bg-zinc-950/75 hover:border-fuchsia-500/45"
+                          : "border-line/90 bg-canvas/75 hover:border-accent/45"
                       }`}
                     >
                       {leadImage ? (
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-900">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface">
                           <JournalThumbImage
                             image={leadImage}
                             blurred={
@@ -1364,7 +1363,7 @@ const GameTrackRow = memo(function GameTrackRow({
                           {anyMasked && (
                             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                               <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] text-white">
-                                <EyeOff className="h-3 w-3 text-amber-300" />
+                                <EyeOff className="h-3 w-3 text-yellow-300" />
                                 点击查看
                               </span>
                             </div>
@@ -1380,7 +1379,7 @@ const GameTrackRow = memo(function GameTrackRow({
                         <button
                           type="button"
                           onClick={() => onEditEntry(entry)}
-                          className="rounded-md bg-zinc-900/90 p-1 text-zinc-300 hover:text-fuchsia-300 transition cursor-pointer"
+                          className="rounded-md bg-surface/90 p-1 text-body hover:text-highlight transition cursor-pointer"
                           title="编辑"
                         >
                           <Pencil className="h-3 w-3" />
@@ -1388,7 +1387,7 @@ const GameTrackRow = memo(function GameTrackRow({
                         <button
                           type="button"
                           onClick={() => onDeleteEntry(entry)}
-                          className="rounded-md bg-zinc-900/90 p-1 text-zinc-300 hover:text-rose-400 transition cursor-pointer"
+                          className="rounded-md bg-surface/90 p-1 text-body hover:text-danger transition cursor-pointer"
                           title="删除"
                         >
                           <Trash2 className="h-3 w-3" />
@@ -1398,19 +1397,19 @@ const GameTrackRow = memo(function GameTrackRow({
                       <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
                         <div className="space-y-1">
                           {isMilestone && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-success">
                               <Award className="h-3 w-3" />
                               里程碑
                             </span>
                           )}
                           {entry.title && (
-                            <h4 className="line-clamp-1 text-xs font-semibold text-zinc-100">
+                            <h4 className="line-clamp-1 text-xs font-semibold text-ink">
                               {entry.title}
                             </h4>
                           )}
                           {entry.content ? (
                             <p
-                              className={`text-xs leading-relaxed text-zinc-400 ${
+                              className={`text-xs leading-relaxed text-secondary ${
                                 leadImage ? "line-clamp-2" : "line-clamp-5"
                               } ${
                                 isEntrySpoilerBlurred
@@ -1421,7 +1420,7 @@ const GameTrackRow = memo(function GameTrackRow({
                               {entry.content}
                             </p>
                           ) : !leadImage && !entry.title ? (
-                            <p className="text-xs text-zinc-500">（空白记录）</p>
+                            <p className="text-xs text-muted">（空白记录）</p>
                           ) : null}
                         </div>
                       </div>
@@ -1497,7 +1496,7 @@ function GameTracksView({
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-4">
       <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-muted">
           作品胶片轨 · {tracks.length} 部作品 · 显示 {entries.length} /{" "}
           {totalFilteredCount} 条记忆（左键按住拖拽或点两侧箭头可横滑）
         </span>
@@ -1506,13 +1505,13 @@ function GameTracksView({
             <button
               type="button"
               onClick={onToggleShowRoutes}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                 showRoutes
-                  ? "border-sky-500/45 bg-sky-500/20 text-sky-200"
-                  : "border-zinc-800 bg-zinc-900/85 text-zinc-300 hover:border-sky-500/35 hover:text-sky-200"
+                  ? "border-sky-500/45 bg-sky-500/20 text-info"
+                  : "border-line bg-surface/85 text-body hover:border-sky-500/35 hover:text-info"
               }`}
             >
-              <GitBranch className="h-3.5 w-3.5 text-sky-400" />
+              <GitBranch className="h-3.5 w-3.5 text-info" />
               平行路线轨
             </button>
           )}
@@ -1790,14 +1789,14 @@ export function JournalView({
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* 顶部栏（z-30 确保下拉菜单浮于下方卡片之上） */}
-      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 bg-zinc-950/80 px-6 py-4 backdrop-blur-md">
+      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line/80 bg-canvas/80 px-6 py-4 backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-3">
           <div>
-            <h1 className="flex items-center gap-2 text-lg font-semibold text-zinc-100">
-              <Sparkles className="h-5 w-5 text-fuchsia-400" />
+            <h1 className="flex items-center gap-2 text-lg font-semibold text-ink">
+              <NotebookText className="h-5 w-5 text-link" />
               游玩履历
             </h1>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               {stats.totalEntries} 条记忆 · {stats.totalImages} 张截图
               {stats.milestones > 0 ? ` · ${stats.milestones} 个里程碑` : ""}
             </p>
@@ -1807,18 +1806,18 @@ export function JournalView({
         <div className="flex flex-wrap items-center gap-2">
           {/* 搜索 */}
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜标题、感想、路线、标签..."
-              className="w-44 rounded-xl border border-zinc-800 bg-zinc-900/80 py-1.5 pr-7 pl-8 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500/50 sm:w-52"
+              className="w-44 rounded-control border border-line bg-surface/80 py-1.5 pr-7 pl-8 text-xs text-ink placeholder-muted outline-none focus:border-accent/50 sm:w-52"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute top-1/2 right-2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                className="absolute top-1/2 right-2 -translate-y-1/2 text-muted hover:text-heading cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1857,10 +1856,10 @@ export function JournalView({
           <button
             type="button"
             onClick={() => setOnlyWithImages((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-control border px-2.5 py-1.5 text-xs transition cursor-pointer ${
               onlyWithImages
-                ? "border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300"
-                : "border-zinc-800 bg-zinc-900/80 text-zinc-400 hover:text-zinc-200"
+                ? "border-accent/40 bg-accent/15 text-highlight"
+                : "border-line bg-surface/80 text-secondary hover:text-heading"
             }`}
             title="仅显示包含截图的履历"
           >
@@ -1872,38 +1871,38 @@ export function JournalView({
             <button
               type="button"
               onClick={resetFilters}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+              className="rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs text-secondary hover:text-heading transition cursor-pointer"
             >
               重置
             </button>
           )}
 
           {/* 双视图切换器：手账画廊 / 作品胶片轨 */}
-          <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/80 p-0.5">
-            <RippleButton
+          <div className="inline-flex rounded-xl border border-line bg-surface/80 p-0.5">
+            <button
               onClick={() => handleChangeViewMode("gallery")}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
+              className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
                 viewMode === "gallery"
-                  ? "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-300 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                  : "border-transparent text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                  ? "border-accent/30 bg-accent/15 text-highlight"
+                  : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
               }`}
               title="CG 手账瀑布流画廊"
             >
               <LayoutGrid className="relative z-10 h-3.5 w-3.5" />
               <span className="relative z-10">手账画廊</span>
-            </RippleButton>
-            <RippleButton
+            </button>
+            <button
               onClick={() => handleChangeViewMode("tracks")}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
+              className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
                 viewMode === "tracks"
-                  ? "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-300 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                  : "border-transparent text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                  ? "border-accent/30 bg-accent/15 text-highlight"
+                  : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
               }`}
               title="按作品横向展开的回忆胶片轨"
             >
               <Film className="relative z-10 h-3.5 w-3.5" />
               <span className="relative z-10">作品胶片轨</span>
-            </RippleButton>
+            </button>
           </div>
 
           {pendingScreenshotsCount > 0 && onOpenPendingScreenshots && (
@@ -1914,11 +1913,11 @@ export function JournalView({
                   gameFilter !== "all" ? gameFilter : undefined
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/35 bg-fuchsia-500/12 px-3.5 py-2 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/20 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control border border-accent/35 bg-accent/12 px-3.5 py-2 text-xs font-medium text-selected hover:bg-accent/20 transition cursor-pointer"
             >
               <Camera className="h-3.5 w-3.5" />
               待整理截图
-              <span className="rounded-full bg-fuchsia-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-100">
+              <span className="rounded-full bg-accent/30 px-1.5 py-0.5 text-[10px] font-semibold text-selected">
                 {pendingScreenshotsCount}
               </span>
             </button>
@@ -1930,7 +1929,7 @@ export function JournalView({
             onClick={() =>
               onCreateEntry(gameFilter !== "all" ? gameFilter : undefined)
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-control bg-action px-4 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition disabled:opacity-45 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             记一笔
@@ -1944,36 +1943,36 @@ export function JournalView({
         className="flex-1 overflow-y-auto px-6 py-5"
       >
         {entries.length === 0 ? (
-          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-3xl border border-zinc-800/80 bg-zinc-900/50 p-8 text-center">
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-400">
+          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-3xl border border-line/80 bg-surface/50 p-8 text-center">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/30 bg-accent/15 text-link">
               <Camera className="h-7 w-7" />
             </div>
-            <h3 className="text-base font-semibold text-zinc-100">
+            <h3 className="text-base font-semibold text-ink">
               还没有游玩履历
             </h3>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+            <p className="mt-2 text-xs leading-relaxed text-secondary">
               在这里用 CG 手账画廊与作品胶片轨留住推图时的名场面、台词与破防瞬间。每次把作品标记为「已通关」，也会自动为你生成一条通关纪念里程碑。
             </p>
             <button
               type="button"
               disabled={games.length === 0}
               onClick={() => onCreateEntry()}
-              className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-5 py-2.5 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 transition disabled:opacity-45 cursor-pointer"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-control bg-action px-5 py-2.5 text-xs font-medium text-white hover:brightness-105 transition disabled:opacity-45 cursor-pointer"
             >
               <BookOpenText className="h-4 w-4" />
               {games.length === 0 ? "请先添加游戏后再记录" : "写下第一条履历"}
             </button>
           </div>
         ) : filteredEntries.length === 0 ? (
-          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-3xl border border-zinc-800/80 bg-zinc-900/50 p-8 text-center">
-            <p className="text-sm font-medium text-zinc-200">
+          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-3xl border border-line/80 bg-surface/50 p-8 text-center">
+            <p className="text-sm font-medium text-heading">
               没有符合当前筛选条件的履历记录
             </p>
             {hasFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-control border border-edge bg-surface px-4 py-2 text-xs text-heading hover:bg-line transition cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
                 清空筛选
@@ -1992,9 +1991,9 @@ export function JournalView({
                 className="w-full pb-8"
               >
                 <div className="mb-4 flex items-center justify-between gap-3 px-1">
-                  <div className="flex items-center gap-2 text-xs text-zinc-400">
-                    <GitBranch className="h-4 w-4 text-sky-400" />
-                    <span className="font-semibold text-zinc-100">
+                  <div className="flex items-center gap-2 text-xs text-secondary">
+                    <GitBranch className="h-4 w-4 text-info" />
+                    <span className="font-semibold text-ink">
                       {gameMap.get(gameFilter)?.title}
                     </span>
                     <span>· 多路线平行轨迹</span>
@@ -2002,7 +2001,7 @@ export function JournalView({
                   <button
                     type="button"
                     onClick={() => setShowRouteSwimlanes(false)}
-                    className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                    className="rounded-control border border-line bg-surface px-3 py-1.5 text-xs text-body hover:bg-line transition cursor-pointer"
                   >
                     返回{viewMode === "gallery" ? "手账画廊" : "作品胶片轨"}
                   </button>
@@ -2076,7 +2075,7 @@ export function JournalView({
                           )
                         )
                       }
-                      className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-5 py-2 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition cursor-pointer"
+                      className="rounded-control border border-line bg-surface/80 px-5 py-2 text-xs text-body hover:border-accent/40 hover:text-selected transition cursor-pointer"
                     >
                       加载更多履历（剩余 {filteredEntries.length - visibleCount}{" "}
                       条）
@@ -2097,7 +2096,7 @@ export function JournalView({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.96 }}
             transition={{ duration: 0.16, ease: EASE_OUT }}
-            className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-fuchsia-500/35 bg-zinc-900/95 px-4 py-1.5 text-xs font-medium text-fuchsia-200 shadow-xl backdrop-blur-xl"
+            className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-accent/35 bg-surface/95 px-4 py-1.5 text-xs font-medium text-selected shadow-xl backdrop-blur-xl"
           >
             {zoomToast}
           </motion.div>

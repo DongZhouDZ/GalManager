@@ -1,0 +1,129 @@
+/* Tailwind utilities and native CSS share the same palette. The default is slate. */
+@theme static {
+  --color-canvas: #13161f;
+  --color-surface: #1b202d;
+  --color-line: #2e3547;
+  --color-edge: #424b64;
+  --color-faint: #727e9a;
+  --color-muted: #939fb9;
+  --color-secondary: #afb9d1;
+  --color-body: #cbd3e6;
+  --color-heading: #e2e7f4;
+  --color-ink: #f1f4fb;
+
+  --color-accent: #8996ff;
+  --color-link: #aab8ff;
+  --color-highlight: #c7d2fe;
+  --color-selected: #e0e7ff;
+  --color-companion: #9686e6;
+  --color-companion-ink: #cbc4ff;
+  --color-action: #565aba;
+  --color-launch: #6559c9;
+  --color-launch-end: #435cb6;
+  --color-hero: #20243e;
+
+  --radius-control: 10px;
+  --radius-panel: 16px;
+  --radius-dialog: 22px;
+  --color-danger: #ffa2b2;
+  --color-success: #72dfb5;
+  --color-info: #8fd6ff;
+  --color-warning: #f3c574;
+  --color-warm: #ffb481;
+  --color-blush: #f7add6;
+}
+
+/* Tailwind otherwise compiles literal shadow colors into each utility. */
+@theme inline {
+  --shadow-card: var(--elevation-card);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-menu: var(--elevation-menu);
+  --shadow-dialog: var(--elevation-dialog);
+}
+
+:root {
+  --elevation-card: 0 2px 5px rgb(0 0 0 / 0.12), 0 6px 18px -10px rgb(0 0 0 / 0.3);
+  --elevation-raised: 0 12px 24px -9px rgb(0 0 0 / 0.38);
+  --elevation-menu: 0 3px 8px rgb(0 0 0 / 0.14), 0 14px 38px -9px rgb(0 0 0 / 0.48);
+  --elevation-dialog: 0 22px 64px -15px rgb(0 0 0 / 0.58);
+}
+
+:root[data-theme="midnight"] {
+  --color-canvas: #09090b;
+  --color-surface: #18181b;
+  --color-line: #303035;
+  --color-edge: #45454d;
+  --color-faint: #797985;
+  --color-muted: #9898a4;
+  --color-secondary: #b5b5c0;
+  --color-body: #d4d4d8;
+  --color-heading: #e4e4e7;
+  --color-ink: #fafafa;
+  --color-accent: #db52f3;
+  --color-link: #e68afb;
+  --color-highlight: #f4b2ff;
+  --color-selected: #fad4ff;
+  --color-companion: #9e70fb;
+  --color-companion-ink: #d6bcff;
+  --color-action: #9632af;
+  --color-launch: #af2bb6;
+  --color-launch-end: #6d39cf;
+  --color-hero: #291638;
+}
+
+:root[data-theme="forest"] {
+  --color-canvas: #0e1613;
+  --color-surface: #15221d;
+  --color-line: #263c34;
+  --color-edge: #375549;
+  --color-faint: #618476;
+  --color-muted: #84a79a;
+  --color-secondary: #a0c0b3;
+  --color-body: #c4d9d1;
+  --color-heading: #deebe6;
+  --color-ink: #eff6f3;
+  --color-accent: #36c199;
+  --color-link: #61d9b4;
+  --color-highlight: #8de7c9;
+  --color-selected: #b5f5df;
+  --color-companion: #51bcbd;
+  --color-companion-ink: #9de0dd;
+  --color-action: #166e56;
+  --color-launch: #167356;
+  --color-launch-end: #0d6368;
+  --color-hero: #12332b;
+}
+
+:root[data-theme="sakura"] {
+  color-scheme: light;
+  --color-canvas: #faf6f8;
+  --color-surface: #fff;
+  --color-line: #e8dae1;
+  --color-edge: #d5c1cc;
+  --color-faint: #907786;
+  --color-muted: #75616c;
+  --color-secondary: #614c58;
+  --color-body: #483943;
+  --color-heading: #32242d;
+  --color-ink: #241a21;
+  --color-accent: #d05988;
+  --color-link: #a13260;
+  --color-highlight: #90224e;
+  --color-selected: #711b41;
+  --color-companion: #a96ab2;
+  --color-companion-ink: #77367e;
+  --color-action: #a23463;
+  --color-launch: #b33669;
+  --color-launch-end: #953873;
+  --color-hero: #3c2336;
+  --color-danger: #9b183e;
+  --color-success: #086343;
+  --color-info: #07567e;
+  --color-warning: #794300;
+  --color-warm: #853907;
+  --color-blush: #982958;
+  --elevation-card: 0 1px 3px rgb(77 32 54 / 0.05), 0 4px 14px -8px rgb(77 32 54 / 0.14);
+  --elevation-raised: 0 10px 24px -9px rgb(77 32 54 / 0.24);
+  --elevation-menu: 0 2px 6px rgb(68 40 54 / 0.07), 0 12px 32px -8px rgb(68 40 54 / 0.18);
+  --elevation-dialog: 0 20px 60px -12px rgb(68 40 54 / 0.23);
+}

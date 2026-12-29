@@ -52,25 +52,25 @@ export function CloseConfirmModal({
       className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 8 }}
+        initial={{ opacity: 0, scale: 0.98, y: 6 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 6 }}
+        exit={{ opacity: 0, scale: 0.98, y: 6 }}
         transition={SPRING_GENTLE}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl shadow-black/80"
+        className="w-full max-w-md rounded-dialog border border-line bg-canvas p-6 shadow-dialog"
       >
         {mode === "running-exit" ? (
           <>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-500/35 bg-amber-500/15 text-amber-400">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-500/35 bg-amber-500/15 text-warning">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-semibold text-zinc-100">
+                  <h3 className="text-base font-semibold text-ink">
                     游戏正在运行中
                   </h3>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-muted">
                     确认要现在退出 GalManager 吗？
                   </p>
                 </div>
@@ -78,15 +78,15 @@ export function CloseConfirmModal({
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                className="rounded-lg p-1 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-zinc-200">
+            <div className="mt-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-heading">
               当前正在统计{" "}
-              <span className="font-semibold text-amber-300">
+              <span className="font-semibold text-warning">
                 {runningTitles}
                 {extraCount}
               </span>{" "}
@@ -97,21 +97,21 @@ export function CloseConfirmModal({
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                className="rounded-control border border-line bg-surface px-3.5 py-2 text-xs font-medium text-body hover:bg-line transition cursor-pointer"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={() => onExitApp(false)}
-                className="rounded-xl border border-rose-500/35 bg-rose-500/15 px-4 py-2 text-xs font-medium text-rose-300 hover:bg-rose-600 hover:text-white transition cursor-pointer"
+                className="rounded-control border border-rose-500/35 bg-rose-500/15 px-4 py-2 text-xs font-medium text-danger hover:bg-rose-600 hover:text-white transition cursor-pointer"
               >
                 仍要退出
               </button>
               <button
                 type="button"
                 onClick={() => onMinimizeToTray(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-control bg-action px-4 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
               >
                 <Minimize2 className="h-3.5 w-3.5" />
                 最小化到托盘
@@ -122,14 +122,14 @@ export function CloseConfirmModal({
           <>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-400">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-accent/30 bg-accent/15 text-link">
                   <Power className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-semibold text-zinc-100">
+                  <h3 className="text-base font-semibold text-ink">
                     关闭主窗口时
                   </h3>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-muted">
                     选择点击关闭按钮后的默认行为，之后可随时在设置页更改
                   </p>
                 </div>
@@ -137,7 +137,7 @@ export function CloseConfirmModal({
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                className="rounded-lg p-1 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -149,28 +149,28 @@ export function CloseConfirmModal({
                 onClick={() => setChoice("tray")}
                 className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
                   choice === "tray"
-                    ? "border-fuchsia-500 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/40"
-                    : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                    ? "border-accent bg-accent/10 ring-1 ring-accent/40"
+                    : "border-line bg-surface/60 hover:border-edge"
                 }`}
               >
                 <div className="flex items-start gap-3">
                   <div
                     className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
                       choice === "tray"
-                        ? "border-fuchsia-500/40 bg-fuchsia-500/20 text-fuchsia-300"
-                        : "border-zinc-800 bg-zinc-900 text-zinc-400"
+                        ? "border-accent/40 bg-accent/20 text-highlight"
+                        : "border-line bg-surface text-secondary"
                     }`}
                   >
                     <Minimize2 className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                       最小化到系统托盘
-                      <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-medium text-fuchsia-300">
+                      <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-medium text-highlight">
                         推荐
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
+                    <p className="mt-0.5 text-xs text-secondary">
                       隐藏到右下角托盘继续后台运行，保持游戏时长统计，点击托盘图标可随时恢复
                     </p>
                   </div>
@@ -178,8 +178,8 @@ export function CloseConfirmModal({
                 <span
                   className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                     choice === "tray"
-                      ? "border-fuchsia-500 bg-fuchsia-500 text-white"
-                      : "border-zinc-700 bg-zinc-900"
+                      ? "border-accent bg-action text-white"
+                      : "border-edge bg-surface"
                   }`}
                 >
                   {choice === "tray" && <Check className="h-3 w-3 stroke-[3]" />}
@@ -191,25 +191,25 @@ export function CloseConfirmModal({
                 onClick={() => setChoice("exit")}
                 className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
                   choice === "exit"
-                    ? "border-fuchsia-500 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/40"
-                    : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                    ? "border-accent bg-accent/10 ring-1 ring-accent/40"
+                    : "border-line bg-surface/60 hover:border-edge"
                 }`}
               >
                 <div className="flex items-start gap-3">
                   <div
                     className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
                       choice === "exit"
-                        ? "border-rose-500/40 bg-rose-500/20 text-rose-300"
-                        : "border-zinc-800 bg-zinc-900 text-zinc-400"
+                        ? "border-rose-500/40 bg-rose-500/20 text-danger"
+                        : "border-line bg-surface text-secondary"
                     }`}
                   >
                     <Power className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-zinc-100">
+                    <div className="text-sm font-semibold text-ink">
                       直接退出程序
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
+                    <p className="mt-0.5 text-xs text-secondary">
                       完全退出 GalManager 并停止后台运行（若游戏正在运行会提前提醒）
                     </p>
                   </div>
@@ -217,8 +217,8 @@ export function CloseConfirmModal({
                 <span
                   className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                     choice === "exit"
-                      ? "border-fuchsia-500 bg-fuchsia-500 text-white"
-                      : "border-zinc-700 bg-zinc-900"
+                      ? "border-accent bg-action text-white"
+                      : "border-edge bg-surface"
                   }`}
                 >
                   {choice === "exit" && <Check className="h-3 w-3 stroke-[3]" />}
@@ -227,8 +227,8 @@ export function CloseConfirmModal({
             </div>
 
             {hasRunning && choice === "exit" && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <div className="mt-3 flex items-start gap-2 rounded-control border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-warning">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
                 <span>
                   当前正在运行 {runningTitles}
                   {extraCount}，直接退出将中断本次游玩时长统计。
@@ -237,12 +237,12 @@ export function CloseConfirmModal({
             )}
 
             <div className="mt-5 flex items-center justify-between gap-3 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs text-zinc-300 select-none cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-body select-none cursor-pointer">
                 <input
                   type="checkbox"
                   checked={dontAskAgain}
                   onChange={(e) => setDontAskAgain(e.target.checked)}
-                  className="h-4 w-4 accent-fuchsia-500 cursor-pointer"
+                  className="h-4 w-4 accent-accent cursor-pointer"
                 />
                 <span>不再提醒</span>
               </label>
@@ -251,7 +251,7 @@ export function CloseConfirmModal({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                  className="rounded-control border border-line bg-surface px-4 py-2 text-xs font-medium text-body hover:bg-line transition cursor-pointer"
                 >
                   取消
                 </button>
@@ -264,10 +264,10 @@ export function CloseConfirmModal({
                       onExitApp(dontAskAgain);
                     }
                   }}
-                  className={`rounded-xl px-5 py-2 text-xs font-medium text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] cursor-pointer ${
+                  className={`rounded-control px-5 py-2 text-xs font-medium text-white shadow-lg transition hover:brightness-105 active:scale-[0.98] cursor-pointer ${
                     choice === "exit" && hasRunning
-                      ? "bg-rose-600 shadow-rose-600/25"
-                      : "bg-gradient-to-r from-fuchsia-500 to-indigo-500 shadow-fuchsia-500/20"
+                      ? "bg-rose-600"
+                      : "bg-action"
                   }`}
                 >
                   {choice === "tray"

@@ -384,7 +384,7 @@ export function GameDetail({
     <div
       ref={scrollRef}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-      className="relative flex-1 overflow-y-auto bg-zinc-950"
+      className="relative flex-1 overflow-y-auto bg-canvas"
     >
       {/* 向下滚动后浮现的吸顶迷你操作栏 */}
       <AnimatePresence>
@@ -394,12 +394,12 @@ export function GameDetail({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.18, ease: EASE_OUT }}
-            className="sticky top-0 z-30 -mb-14 flex h-14 items-center justify-between gap-4 border-b border-zinc-800/80 bg-zinc-950/85 px-6 backdrop-blur-xl"
+            className="sticky top-0 z-30 -mb-14 flex h-14 items-center justify-between gap-4 border-b border-line/80 bg-canvas/85 px-6 backdrop-blur-xl"
           >
             <div className="flex min-w-0 items-center gap-3">
               <button
                 onClick={onBack}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white transition cursor-pointer"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-body hover:bg-line hover:text-white transition cursor-pointer"
                 title="返回游戏库"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -413,7 +413,7 @@ export function GameDetail({
                   }`}
                 />
               )}
-              <span className="truncate text-sm font-semibold text-zinc-100">
+              <span className="truncate text-sm font-semibold text-ink">
                 {game.title}
               </span>
             </div>
@@ -422,7 +422,7 @@ export function GameDetail({
               {isRunning ? (
                 <button
                   onClick={() => onStop(game.id)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow hover:bg-rose-500 active:scale-[0.98] transition cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-control bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 active:scale-[0.98] transition cursor-pointer"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
                   停止{elapsedLabel ? ` (${elapsedLabel})` : ""}
@@ -430,7 +430,7 @@ export function GameDetail({
               ) : (
                 <button
                   onClick={() => onLaunch(game)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-control bg-action px-3.5 py-1.5 text-xs font-semibold text-white hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                   开始游戏
@@ -457,10 +457,10 @@ export function GameDetail({
               src={bgSrc}
               alt=""
               style={{ transform: `translate3d(0, ${parallaxY}px, 0) scale(1.12)` }}
-              className="h-full w-full object-cover opacity-45 blur-2xl will-change-transform"
+              className="h-full w-full object-cover opacity-35 blur-2xl will-change-transform"
             />
           ) : (
-            <div className="h-full w-full bg-gradient-to-br from-fuchsia-950/60 via-indigo-950/50 to-transparent" />
+            <div className="h-full w-full bg-gradient-to-br from-accent/20 via-companion/10 to-transparent" />
           )}
         </div>
 
@@ -469,7 +469,7 @@ export function GameDetail({
           <button
             onClick={onBack}
             title="返回上一级 (Esc / 右键空白处)"
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3.5 py-2 text-sm text-zinc-200 backdrop-blur-md transition hover:bg-black/70 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-control border border-edge/55 bg-surface/80 px-3.5 py-2 text-sm text-heading backdrop-blur-md transition hover:bg-line cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
             返回游戏库
@@ -478,14 +478,14 @@ export function GameDetail({
           <div className="flex items-center gap-2">
             <button
               onClick={() => onEdit(game)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-black/45 px-3.5 py-2 text-sm text-zinc-200 backdrop-blur-md transition hover:bg-black/70 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control border border-edge/55 bg-surface/80 px-3.5 py-2 text-sm text-heading backdrop-blur-md transition hover:bg-line cursor-pointer"
             >
               <Pencil className="h-4 w-4" />
               编辑 / 刮削
             </button>
             <button
               onClick={() => onDelete(game)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-950/40 px-3.5 py-2 text-sm text-rose-300 backdrop-blur-md transition hover:bg-rose-600 hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control border border-rose-500/25 bg-surface/80 px-3.5 py-2 text-sm text-danger backdrop-blur-md transition hover:bg-rose-600 hover:text-white cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
               删除
@@ -499,7 +499,7 @@ export function GameDetail({
         <div className="flex flex-col gap-8 md:flex-row">
           {/* 左侧海报（平滑放大落位） */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 12 }}
+            initial={{ opacity: 0, scale: 0.98, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.28, ease: EASE_OUT }}
             className="w-56 shrink-0"
@@ -510,7 +510,7 @@ export function GameDetail({
                 e.stopPropagation();
                 onContextMenuGame(game, e.clientX, e.clientY);
               }}
-              className="overflow-hidden rounded-2xl border border-white/15 bg-zinc-900 shadow-2xl shadow-black/60 aspect-[3/4]"
+              className="overflow-hidden rounded-2xl border border-white/15 bg-surface shadow-raised aspect-[3/4]"
             >
               {coverSrc ? (
                 <FadeImage
@@ -521,7 +521,7 @@ export function GameDetail({
                   }`}
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-zinc-900 text-zinc-600">
+                <div className="flex h-full w-full items-center justify-center bg-surface text-muted">
                   <Gamepad2 className="h-14 w-14" />
                 </div>
               )}
@@ -531,16 +531,16 @@ export function GameDetail({
             <div className="mt-4 space-y-2">
               <button
                 onClick={() => handleOpenPath(game.exePath, "游戏目录")}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800 cursor-pointer"
+                className="flex w-full items-center justify-center gap-2 rounded-control border border-line bg-surface/80 px-3 py-2 text-xs text-body transition hover:border-edge hover:bg-line cursor-pointer"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-fuchsia-400" />
+                <FolderOpen className="h-3.5 w-3.5 text-link" />
                 打开游戏目录
               </button>
               <button
                 onClick={() => handleOpenPath(game.saveDir, "存档目录")}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800 cursor-pointer"
+                className="flex w-full items-center justify-center gap-2 rounded-control border border-line bg-surface/80 px-3 py-2 text-xs text-body transition hover:border-edge hover:bg-line cursor-pointer"
               >
-                <HardDrive className="h-3.5 w-3.5 text-indigo-400" />
+                <HardDrive className="h-3.5 w-3.5 text-companion-ink" />
                 打开存档目录
               </button>
             </div>
@@ -553,35 +553,35 @@ export function GameDetail({
             transition={{ duration: 0.28, delay: 0.04, ease: EASE_OUT }}
             className="min-w-0 flex-1 pt-4"
           >
-            <div className="flex flex-wrap items-center gap-2 mb-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
               {game.developer && (
-                <span className="rounded-full border border-fuchsia-500/25 bg-fuchsia-500/10 px-2.5 py-0.5 text-xs font-medium text-fuchsia-300">
+                <span className="text-sm font-medium text-body">
                   {game.developer}
                 </span>
               )}
               {game.releaseDate && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900/80 px-2.5 py-0.5 text-xs text-zinc-400">
+                <span className="inline-flex items-center gap-1 text-xs text-secondary">
                   <Calendar className="h-3 w-3" />
                   {game.releaseDate}
                 </span>
               )}
               {game.vndbId && (
-                <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-2.5 py-0.5 text-xs text-zinc-400">
+                <span className="text-xs text-secondary">
                   VNDB: {game.vndbId}
                 </span>
               )}
               {game.bangumiId && (
-                <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-2.5 py-0.5 text-xs text-zinc-400">
+                <span className="text-xs text-secondary">
                   BGM: {game.bangumiId}
                 </span>
               )}
             </div>
 
-            <h1 className="text-3xl font-bold tracking-tight text-zinc-100">
+            <h1 className="text-3xl font-bold tracking-tight text-ink">
               {game.title}
             </h1>
             {game.originalTitle && game.originalTitle !== game.title && (
-              <p className="mt-1 text-sm text-zinc-400">{game.originalTitle}</p>
+              <p className="mt-1 text-sm text-secondary">{game.originalTitle}</p>
             )}
 
             {/* 启动与核心操作栏 */}
@@ -589,7 +589,7 @@ export function GameDetail({
               {isRunning ? (
                 <button
                   onClick={() => onStop(game.id)}
-                  className="inline-flex items-center gap-2.5 rounded-2xl bg-rose-600 px-7 py-3 text-sm font-semibold text-white shadow-xl shadow-rose-600/25 transition hover:bg-rose-500 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center gap-2.5 rounded-2xl bg-rose-600 px-7 py-3 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] cursor-pointer"
                 >
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
@@ -610,7 +610,7 @@ export function GameDetail({
               ) : (
                 <button
                   onClick={() => onLaunch(game)}
-                  className="inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-purple-500 to-indigo-500 px-7 py-3 text-sm font-semibold text-white shadow-xl shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center gap-2.5 rounded-2xl launch-button px-7 py-3 text-sm font-semibold text-white transition hover:brightness-105 active:scale-[0.98] cursor-pointer"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   开始游戏
@@ -623,8 +623,8 @@ export function GameDetail({
                   onClick={handleToggleLe}
                   className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-medium transition cursor-pointer ${
                     game.useLocaleEmulator
-                      ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-200"
-                      : "border-zinc-800 bg-zinc-900/80 text-zinc-400 hover:text-zinc-200"
+                      ? "border-companion/40 bg-companion/15 text-companion-ink"
+                      : "border-line bg-surface/80 text-secondary hover:text-heading"
                   }`}
                   title="使用 Locale Emulator 日区环境启动"
                 >
@@ -638,8 +638,8 @@ export function GameDetail({
                 onClick={handleToggleMagpie}
                 className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-medium transition cursor-pointer ${
                   game.useMagpie
-                    ? "border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-200"
-                    : "border-zinc-800 bg-zinc-900/80 text-zinc-400 hover:text-zinc-200"
+                    ? "border-accent/40 bg-accent/15 text-selected"
+                    : "border-line bg-surface/80 text-secondary hover:text-heading"
                 }`}
                 title="启动游戏时自动联动开启 Magpie 超分辨率"
               >
@@ -663,23 +663,23 @@ export function GameDetail({
 
             {/* 游玩数据条 */}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
-                <div className="text-xs text-zinc-500">累计游玩时长</div>
-                <div className="mt-1 flex items-center gap-2 text-lg font-semibold text-zinc-100">
-                  <Clock className="h-4 w-4 text-fuchsia-400" />
+              <div className="rounded-2xl border border-line/80 bg-surface/60 p-4">
+                <div className="text-xs text-muted">累计游玩时长</div>
+                <div className="mt-1 flex items-center gap-2 text-lg font-semibold text-ink">
+                  <Clock className="h-4 w-4 text-link" />
                   {formatPlayTime(game.playTimeSeconds)}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
-                <div className="text-xs text-zinc-500">上次游玩</div>
-                <div className="mt-1 text-lg font-semibold text-zinc-100">
+              <div className="rounded-2xl border border-line/80 bg-surface/60 p-4">
+                <div className="text-xs text-muted">上次游玩</div>
+                <div className="mt-1 text-lg font-semibold text-ink">
                   {formatDateShort(game.lastPlayedAt)}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4">
-                <div className="text-xs text-zinc-500 mb-1.5 flex items-center justify-between">
+              <div className="rounded-2xl border border-line/80 bg-surface/60 p-4">
+                <div className="text-xs text-muted mb-1.5 flex items-center justify-between">
                   <span>
                     个人评分（
                     {hoverRating !== null
@@ -703,7 +703,7 @@ export function GameDetail({
                       <motion.button
                         key={num}
                         type="button"
-                        whileHover={{ scale: 1.25 }}
+                        whileHover={{ scale: 1.15 }}
                         whileTap={{ scale: 0.9 }}
                         onMouseEnter={() => setHoverRating(num)}
                         onClick={() => handleRatingChange(num)}
@@ -713,10 +713,10 @@ export function GameDetail({
                         <Star
                           className={`h-3.5 w-3.5 transition-colors duration-150 ${
                             isPreviewOnly
-                              ? "fill-amber-300/70 text-amber-300"
+                              ? "fill-amber-300/70 text-warning"
                               : active
-                                ? "fill-amber-400 text-amber-400"
-                                : "text-zinc-700"
+                                ? "fill-amber-400 text-warning"
+                                : "text-faint"
                           }`}
                         />
                       </motion.button>
@@ -729,11 +729,11 @@ export function GameDetail({
             {/* 标签 */}
             {game.tags.length > 0 && (
               <div className="mt-5 flex flex-wrap items-center gap-2">
-                <Tag className="h-3.5 w-3.5 text-zinc-500" />
+                <Tag className="h-3.5 w-3.5 text-muted" />
                 {game.tags.map((t) => (
                   <span
                     key={t}
-                    className="rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1 text-xs text-zinc-300"
+                    className="rounded-lg border border-line bg-surface/80 px-2.5 py-1 text-xs text-body"
                   >
                     {t}
                   </span>
@@ -742,16 +742,16 @@ export function GameDetail({
             )}
 
             {/* 简介（长文本自动折叠，精确高度动画 + mask-image 自然渐隐） */}
-            <div className="mt-7 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+            <div className="mt-7 rounded-2xl border border-line/80 bg-surface/50 p-5">
               <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-zinc-200">
+                <h2 className="text-sm font-semibold text-heading">
                   作品简介
                 </h2>
                 {descOverflow && (
                   <button
                     type="button"
                     onClick={() => setDescExpanded((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/15 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-medium text-highlight hover:bg-accent/15 transition cursor-pointer"
                   >
                     <span>{descExpanded ? "收起" : "展开全部"}</span>
                     <ChevronDown
@@ -791,7 +791,7 @@ export function GameDetail({
               >
                 <p
                   ref={descRef}
-                  className="whitespace-pre-line text-sm leading-relaxed text-zinc-400"
+                  className="whitespace-pre-line text-sm leading-relaxed text-secondary"
                 >
                   {game.description || "暂无简介，点击右上角「编辑 / 刮削」可自动从 Bangumi 或 VNDB 拉取作品介绍。"}
                 </p>
@@ -818,15 +818,15 @@ export function GameDetail({
 
           {/* 个人笔记 + 游玩记录 */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+            <div className="rounded-2xl border border-line/80 bg-surface/50 p-5">
               <div className="mb-2.5 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-zinc-200">
+                <h2 className="text-sm font-semibold text-heading">
                   个人短评 / 攻略笔记
                 </h2>
                 <button
                   onClick={handleSaveNotes}
                   disabled={savingNotes}
-                  className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/15 px-2.5 py-1 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/25 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-accent/15 px-2.5 py-1 text-xs font-medium text-highlight hover:bg-accent/25 transition cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" />
                   {savingNotes ? "保存中..." : "保存"}
@@ -837,18 +837,18 @@ export function GameDetail({
                 onChange={(e) => setNotes(e.target.value)}
                 rows={5}
                 placeholder="记录攻略顺序、喜欢的角色、游玩感想..."
-                className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-fuchsia-500/50"
+                className="w-full resize-none rounded-xl border border-line bg-canvas/70 p-3 text-sm text-heading placeholder-muted outline-none focus:border-accent/50"
               />
             </div>
 
-            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+            <div className="rounded-2xl border border-line/80 bg-surface/50 p-5">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-semibold text-zinc-200">
+                  <h2 className="text-sm font-semibold text-heading">
                     最近游玩记录
                   </h2>
                   {sessions.length > 0 && (
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-muted">
                       ({sessions.length})
                     </span>
                   )}
@@ -858,23 +858,23 @@ export function GameDetail({
                     setSessionDate(toLocalDateKey(new Date()));
                     setSessionModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500/15 px-2.5 py-1 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/25 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-accent/15 px-2.5 py-1 text-xs font-medium text-highlight hover:bg-accent/25 transition cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   补录时长
                 </button>
               </div>
               {sessionsError && (
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-control border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-danger">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-danger" />
                     <span className="truncate">{sessionsError}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => void reloadSessions(game.id)}
                     disabled={reloadingSessions}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2 py-0.5 text-[11px] font-medium text-danger hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${reloadingSessions ? "animate-spin" : ""}`}
@@ -884,7 +884,7 @@ export function GameDetail({
                 </div>
               )}
               {sessions.length === 0 ? (
-                <p className="text-xs text-zinc-500 py-8 text-center">
+                <p className="text-xs text-muted py-8 text-center">
                   {sessionsError
                     ? "游玩记录加载失败，请点击上方「重试」。"
                     : "暂无游玩记录，点击「开始游戏」自动计时，或点右上角「补录时长」手动添加。"}
@@ -894,18 +894,18 @@ export function GameDetail({
                   {sessions.slice(0, visibleSessionCount).map((s) => (
                     <div
                       key={s.id}
-                      className="group flex items-center justify-between rounded-xl bg-zinc-950/60 px-3 py-2 text-xs"
+                      className="group flex items-center justify-between rounded-control bg-canvas/60 px-3 py-2 text-xs"
                     >
-                      <span className="text-zinc-400">
+                      <span className="text-secondary">
                         {formatDateTime(s.startedAt)}
                       </span>
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-fuchsia-300">
+                        <span className="font-medium text-highlight">
                           +{formatPlayTime(s.durationSeconds)}
                         </span>
                         <button
                           onClick={() => setDeletingSession(s)}
-                          className="rounded p-0.5 text-zinc-600 opacity-0 transition hover:bg-rose-500/20 hover:text-rose-300 group-hover:opacity-100 cursor-pointer"
+                          className="rounded p-0.5 text-muted opacity-0 transition hover:bg-rose-500/20 hover:text-danger group-hover:opacity-100 cursor-pointer"
                           title="删除此条记录"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -915,7 +915,7 @@ export function GameDetail({
                   ))}
                   {(sessions.length > visibleSessionCount ||
                     visibleSessionCount > 30) && (
-                    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-zinc-500">
+                    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-muted">
                       <span>
                         已显示 {Math.min(visibleSessionCount, sessions.length)} /{" "}
                         {sessions.length} 条
@@ -927,7 +927,7 @@ export function GameDetail({
                             onClick={() =>
                               setVisibleSessionCount((c) => c + 30)
                             }
-                            className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-fuchsia-300 hover:border-fuchsia-500/40 hover:bg-fuchsia-500/10 transition cursor-pointer"
+                            className="rounded-lg border border-line bg-canvas/70 px-2.5 py-1 text-highlight hover:border-accent/40 hover:bg-accent/10 transition cursor-pointer"
                           >
                             加载更多（+{Math.min(30, sessions.length - visibleSessionCount)}）
                           </button>
@@ -936,7 +936,7 @@ export function GameDetail({
                           <button
                             type="button"
                             onClick={() => setVisibleSessionCount(30)}
-                            className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2 py-1 text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                            className="rounded-lg border border-line bg-canvas/70 px-2 py-1 text-secondary hover:text-heading transition cursor-pointer"
                           >
                             收起
                           </button>
@@ -959,14 +959,14 @@ export function GameDetail({
             const effectiveMode = hasRoutes ? journalDisplayMode : "grid";
             const previewEntries = journalEntries.slice(0, 6);
             return (
-              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+              <div className="rounded-2xl border border-line/80 bg-surface/50 p-5">
                 <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <Camera className="h-4 w-4 text-fuchsia-400" />
-                    <h2 className="text-sm font-semibold text-zinc-200">
+                    <Camera className="h-4 w-4 text-link" />
+                    <h2 className="text-sm font-semibold text-heading">
                       本作游玩履历
                     </h2>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-muted">
                       {journalEntries.length} 条记录
                       {totalImgs > 0 ? ` · ${totalImgs} 张截图` : ""}
                     </span>
@@ -974,14 +974,14 @@ export function GameDetail({
 
                   <div className="flex flex-wrap items-center gap-2">
                     {hasRoutes && (
-                      <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950/80 p-0.5 text-[11px]">
+                      <div className="inline-flex rounded-lg border border-line bg-canvas/80 p-0.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() => setJournalDisplayMode("grid")}
                           className={`rounded-md px-2 py-1 transition cursor-pointer ${
                             effectiveMode === "grid"
-                              ? "bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                              : "text-zinc-400 hover:text-zinc-200"
+                              ? "bg-accent/20 text-selected font-medium"
+                              : "text-secondary hover:text-heading"
                           }`}
                         >
                           卡片网格
@@ -991,8 +991,8 @@ export function GameDetail({
                           onClick={() => setJournalDisplayMode("routes")}
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${
                             effectiveMode === "routes"
-                              ? "bg-sky-500/20 text-sky-200 font-medium"
-                              : "text-zinc-400 hover:text-zinc-200"
+                              ? "bg-sky-500/20 text-info font-medium"
+                              : "text-secondary hover:text-heading"
                           }`}
                         >
                           <GitBranch className="h-3 w-3" />
@@ -1004,7 +1004,7 @@ export function GameDetail({
                       <button
                         type="button"
                         onClick={() => onGoAllJournal(game.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-xs text-zinc-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200 transition cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas/70 px-2.5 py-1 text-xs text-body hover:border-accent/40 hover:text-selected transition cursor-pointer"
                       >
                         查看全部履历
                         <ArrowRight className="h-3 w-3" />
@@ -1014,11 +1014,11 @@ export function GameDetail({
                       <button
                         type="button"
                         onClick={() => onOpenPendingScreenshots(game.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/35 bg-fuchsia-500/12 px-2.5 py-1 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/20 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-accent/35 bg-accent/12 px-2.5 py-1 text-xs font-medium text-selected hover:bg-accent/20 transition cursor-pointer"
                       >
                         <Camera className="h-3.5 w-3.5" />
                         待整理截图
-                        <span className="rounded-full bg-fuchsia-500/30 px-1.5 py-0.2 text-[10px] font-semibold text-fuchsia-100">
+                        <span className="rounded-full bg-accent/30 px-1.5 py-0.2 text-[10px] font-semibold text-selected">
                           {pendingScreenshotsCount}
                         </span>
                       </button>
@@ -1026,7 +1026,7 @@ export function GameDetail({
                     <button
                       type="button"
                       onClick={() => onCreateJournal(game.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-3 py-1 text-xs font-medium text-white shadow hover:brightness-110 transition cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-action px-3 py-1 text-xs font-medium text-white hover:brightness-105 transition cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       记一笔
@@ -1035,7 +1035,7 @@ export function GameDetail({
                 </div>
 
                 {journalEntries.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-zinc-500">
+                  <p className="py-6 text-center text-xs text-muted">
                     还没有为这部作品留下履历，点击右上角「记一笔」记录截图名场面、路线感受，或将状态改为「已通关」自动生成里程碑。
                   </p>
                 ) : effectiveMode === "routes" ? (
@@ -1062,14 +1062,14 @@ export function GameDetail({
                           key={entry.id}
                           type="button"
                           onClick={() => onOpenJournalEntry(entry, 0)}
-                          className={`group flex flex-col overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 hover:border-fuchsia-500/45 cursor-pointer ${
+                          className={`group flex flex-col overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 hover:border-accent/45 cursor-pointer ${
                             entry.entryType === "milestone"
                               ? "border-emerald-500/30 bg-emerald-500/5"
-                              : "border-zinc-800/80 bg-zinc-950/60"
+                              : "border-line/80 bg-canvas/60"
                           }`}
                         >
                           {firstImg && (
-                            <div className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden bg-zinc-900/80">
+                            <div className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden bg-surface/80">
                               <FadeImage
                                 src={resolveImageSrc(
                                   firstImg.thumbPath || firstImg.imagePath
@@ -1087,7 +1087,7 @@ export function GameDetail({
                               )}
                               {isMasked && (
                                 <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-[11px] font-medium text-white">
-                                  <EyeOff className="mr-1 h-3.5 w-3.5 text-amber-300" />
+                                  <EyeOff className="mr-1 h-3.5 w-3.5 text-yellow-300" />
                                   点击灯箱查看
                                 </span>
                               )}
@@ -1121,18 +1121,18 @@ export function GameDetail({
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-[11px] text-zinc-500">
+                                <span className="text-[11px] text-muted">
                                   {formatDateTime(entry.createdAt)}
                                 </span>
                               </div>
                               {entry.title && (
-                                <div className="mb-0.5 truncate text-xs font-semibold text-zinc-100">
+                                <div className="mb-0.5 truncate text-xs font-semibold text-ink">
                                   {entry.title}
                                 </div>
                               )}
                               {entry.content && (
                                 <p
-                                  className={`line-clamp-2 text-xs text-zinc-400 ${
+                                  className={`line-clamp-2 text-xs text-secondary ${
                                     entry.spoiler ? "blur-[3px]" : ""
                                   }`}
                                 >
@@ -1178,25 +1178,25 @@ export function GameDetail({
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              initial={{ opacity: 0, scale: 0.98, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              exit={{ opacity: 0, scale: 0.98, y: 6 }}
               transition={SPRING_GENTLE}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl"
+              className="w-full max-w-md rounded-dialog border border-line bg-canvas p-6 shadow-dialog"
             >
             <div className="mb-5 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-semibold text-zinc-100">
+                <h3 className="text-base font-semibold text-ink">
                   补录游玩时段
                 </h3>
-                <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-xs">
+                <p className="text-xs text-muted mt-0.5 truncate max-w-xs">
                   {game.title}
                 </p>
               </div>
               <button
                 onClick={() => setSessionModalOpen(false)}
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                className="rounded-lg p-1.5 text-secondary hover:bg-line hover:text-heading transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1204,7 +1204,7 @@ export function GameDetail({
 
             <form onSubmit={handleAddManualSession} className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                <label className="mb-1.5 block text-xs font-medium text-secondary">
                   游玩日期
                 </label>
                 <input
@@ -1212,14 +1212,14 @@ export function GameDetail({
                   value={sessionDate}
                   onChange={(e) => setSessionDate(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-fuchsia-500"
+                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
                 />
               </div>
 
               {/* 起止时间 */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                  <label className="mb-1.5 block text-xs font-medium text-secondary">
                     开始时间
                   </label>
                   <input
@@ -1230,14 +1230,14 @@ export function GameDetail({
                       syncDurationFromRange(e.target.value, endTimeStr);
                     }}
                     required
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-fuchsia-500"
+                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                  <label className="mb-1.5 block text-xs font-medium text-secondary">
                     结束时间
                     {crossesMidnight && (
-                      <span className="ml-1.5 text-[10px] text-fuchsia-400">
+                      <span className="ml-1.5 text-[10px] text-link">
                         (次日)
                       </span>
                     )}
@@ -1250,7 +1250,7 @@ export function GameDetail({
                       syncDurationFromRange(startTimeStr, e.target.value);
                     }}
                     required
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-fuchsia-500"
+                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -1258,7 +1258,7 @@ export function GameDetail({
               {/* 时长快捷联动 */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                  <label className="mb-1.5 block text-xs font-medium text-secondary">
                     游玩时长（小时）
                   </label>
                   <input
@@ -1270,11 +1270,11 @@ export function GameDetail({
                       setDurationHours(e.target.value);
                       syncEndFromDuration(startTimeStr, e.target.value, durationMins);
                     }}
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-fuchsia-500"
+                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                  <label className="mb-1.5 block text-xs font-medium text-secondary">
                     游玩时长（分钟）
                   </label>
                   <input
@@ -1286,15 +1286,15 @@ export function GameDetail({
                       setDurationMins(e.target.value);
                       syncEndFromDuration(startTimeStr, durationHours, e.target.value);
                     }}
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-fuchsia-500"
+                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
                   />
                 </div>
               </div>
 
               {/* 实时计算结果预览 */}
-              <div className="flex items-center justify-between rounded-xl border border-fuchsia-500/25 bg-fuchsia-500/10 px-3.5 py-2.5 text-xs">
-                <span className="text-zinc-300">本次将增加时长</span>
-                <span className="font-semibold text-fuchsia-300">
+              <div className="flex items-center justify-between rounded-control border border-accent/25 bg-accent/10 px-3.5 py-2.5 text-xs">
+                <span className="text-body">本次将增加时长</span>
+                <span className="font-semibold text-highlight">
                   {computedSeconds > 0
                     ? `+${formatPlayTime(computedSeconds)}`
                     : "请输入有效时长"}
@@ -1305,14 +1305,14 @@ export function GameDetail({
                 <button
                   type="button"
                   onClick={() => setSessionModalOpen(false)}
-                  className="rounded-xl border border-zinc-800 px-4 py-2 text-xs text-zinc-300 hover:bg-zinc-900 transition cursor-pointer"
+                  className="rounded-control border border-line px-4 py-2 text-xs text-body hover:bg-surface transition cursor-pointer"
                 >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={submittingSession || computedSeconds <= 0}
-                  className="rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-5 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 transition disabled:opacity-50 cursor-pointer"
+                  className="rounded-control bg-action px-5 py-2 text-xs font-medium text-white hover:brightness-105 transition disabled:opacity-50 cursor-pointer"
                 >
                   {submittingSession ? "保存中..." : "确认补录"}
                 </button>

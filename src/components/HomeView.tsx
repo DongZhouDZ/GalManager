@@ -2,13 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
-  BarChart3,
   Calendar,
   ChevronLeft,
   ChevronRight,
   Clock,
   Dices,
-  Flame,
   FolderSearch,
   Gamepad2,
   Info,
@@ -18,7 +16,6 @@ import {
   RefreshCw,
   Square,
   Star,
-  Trophy,
 } from "lucide-react";
 import { api, formatDateShort, formatPlayTime, resolveImageSrc } from "../api";
 import { EASE_OUT, SPRING_GENTLE, isReducedMotionActive } from "../motion";
@@ -26,7 +23,7 @@ import { computeQuickPlayStats, parseLocalDateKey } from "../playtimeStats";
 import type { Game, PlaySession, StatsPeriodMode } from "../types";
 import { useLocalDayKey } from "../useLocalDayKey";
 import { FadeImage } from "./FadeImage";
-import { RippleButton } from "./RippleButton";
+import { MetricIcon, PlayTimeValue } from "./LibraryMetric";
 import { TiltCard } from "./TiltCard";
 
 interface HomeViewProps {
@@ -222,26 +219,26 @@ export function HomeView({
   if (games.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/80 shadow-2xl">
-          <Gamepad2 className="h-10 w-10 text-fuchsia-400/80" />
+        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-line bg-surface/80 shadow-raised">
+          <Gamepad2 className="h-10 w-10 text-link/80" />
         </div>
-        <h2 className="text-xl font-semibold text-zinc-100 mb-2">
+        <h2 className="text-xl font-semibold text-ink mb-2">
           欢迎来到 GalManager
         </h2>
-        <p className="max-w-md text-sm text-zinc-400 mb-6">
+        <p className="max-w-md text-sm text-secondary mb-6">
           添加你的第一款视觉小说，这里将展示你正在游玩作品的高清大图与游玩动态。
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={onBatchImport}
-            className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-100 shadow-lg transition hover:border-fuchsia-500/50 hover:bg-zinc-800 active:scale-[0.98] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-control border border-edge bg-surface px-5 py-2.5 text-sm font-medium text-ink shadow-lg transition hover:border-accent/50 hover:bg-line active:scale-[0.98] cursor-pointer"
           >
-            <FolderSearch className="h-4 w-4 text-fuchsia-400" />
+            <FolderSearch className="h-4 w-4 text-link" />
             批量扫描导入
           </button>
           <button
             onClick={onAddGame}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-control bg-action px-5 py-2.5 text-sm font-medium text-white transition hover:brightness-105 active:scale-[0.98] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             添加第一款游戏
@@ -262,7 +259,7 @@ export function HomeView({
     <div className="flex-1 overflow-y-auto px-8 py-6 space-y-7 pb-12">
       {/* 1. 顶部 Hero 沉浸大横幅 */}
       {activeHero && (
-        <section className="relative overflow-hidden rounded-3xl border border-zinc-800/80 bg-zinc-900 shadow-2xl">
+        <section className="spotlight relative overflow-hidden rounded-3xl border border-line/60">
           {/* 背景高清大图 Crossfade 交叉淡入淡出 */}
           <div className="absolute inset-0">
             <AnimatePresence mode="sync" initial={false}>
@@ -278,24 +275,23 @@ export function HomeView({
                   <img
                     src={heroBg}
                     alt=""
-                    className="h-full w-full scale-110 object-cover blur-xl opacity-65"
+                    className="h-full w-full scale-110 object-cover blur-lg opacity-85"
                   />
                 ) : (
-                  <div className="h-full w-full bg-gradient-to-br from-fuchsia-950 via-indigo-950 to-zinc-950" />
+                  <div className="h-full w-full bg-hero" />
                 )}
               </motion.div>
             </AnimatePresence>
-            <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/65 to-black/35" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
+            <div className="spotlight-shade absolute inset-0" />
           </div>
 
           <div className="relative z-10 p-7 pb-8">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`hero-content-${activeHero.id}`}
-                initial={{ opacity: 0, x: heroDir * 14 }}
+                initial={{ opacity: 0, x: heroDir * 8 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -heroDir * 10 }}
+                exit={{ opacity: 0, x: -heroDir * 8 }}
                 transition={{ duration: 0.22, ease: EASE_OUT }}
                 className="flex flex-col gap-6 md:flex-row md:items-center"
               >
@@ -308,18 +304,18 @@ export function HomeView({
                     e.stopPropagation();
                     onContextMenuGame(activeHero, e.clientX, e.clientY);
                   }}
-                  className="group relative w-40 shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-zinc-900 shadow-2xl hover:border-fuchsia-400/60 aspect-[3/4] cursor-pointer select-none"
+                  className="group relative w-40 shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-surface shadow-raised hover:border-link/60 aspect-[3/4] cursor-pointer select-none"
                 >
                   {heroCover ? (
                     <FadeImage
                       src={heroCover}
                       alt={activeHero.title}
-                      className={`h-full w-full object-cover transform-gpu transition-transform duration-500 group-hover:scale-105 ${
+                      className={`h-full w-full object-cover transform-gpu transition-transform duration-500 group-hover:scale-[1.02] ${
                         heroBlur ? "blur-xl hover:blur-none scale-105 transition" : ""
                       }`}
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                    <div className="flex h-full w-full items-center justify-center text-muted">
                       <Gamepad2 className="h-10 w-10" />
                     </div>
                   )}
@@ -328,7 +324,7 @@ export function HomeView({
                 {/* 右侧文字与操作 */}
                 <div className="min-w-0 flex-1 space-y-3 text-white pr-16">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-fuchsia-400/40 bg-fuchsia-500/25 px-2.5 py-0.5 text-[11px] font-medium text-fuchsia-200 backdrop-blur-md">
+                    <span className="rounded-lg border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white">
                       {heroRunning
                         ? "正在运行中"
                         : activeHero.lastPlayedAt
@@ -336,12 +332,12 @@ export function HomeView({
                           : "精选推荐"}
                     </span>
                     {activeHero.developer && (
-                      <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] text-white/85 backdrop-blur-md">
+                      <span className="mx-1 text-xs font-medium text-white/90">
                         {activeHero.developer}
                       </span>
                     )}
                     {activeHero.releaseDate && (
-                      <span className="inline-flex items-center gap-1 text-xs text-white/70">
+                      <span className="inline-flex items-center gap-1 text-xs text-white/85">
                         <Calendar className="h-3 w-3" />
                         {activeHero.releaseDate}
                       </span>
@@ -352,18 +348,18 @@ export function HomeView({
                     {activeHero.title}
                   </h2>
 
-                  <p className="max-w-2xl text-xs leading-relaxed text-white/75 line-clamp-2">
+                  <p className="max-w-2xl text-xs leading-relaxed text-white/85 line-clamp-2">
                     {activeHero.description || "点击「查看详情」浏览更多信息或撰写个人攻略笔记。"}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-white/80 pt-0.5">
                     <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-fuchsia-300" />
+                      <Clock className="h-3.5 w-3.5 text-white/85" />
                       累计 {formatPlayTime(activeHero.playTimeSeconds)}
                     </span>
                     <span>上次游玩：{formatDateShort(activeHero.lastPlayedAt)}</span>
                     {activeHero.rating > 0 && (
-                      <span className="inline-flex items-center gap-1 text-amber-300">
+                      <span className="inline-flex items-center gap-1 text-yellow-300">
                         <Star className="h-3.5 w-3.5 fill-amber-400" />
                         {activeHero.rating} / 10
                       </span>
@@ -374,7 +370,7 @@ export function HomeView({
                     {heroRunning ? (
                       <button
                         onClick={() => onStopGame(activeHero.id)}
-                        className="inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white shadow-xl shadow-rose-600/30 transition hover:bg-rose-500 active:scale-[0.98] cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] cursor-pointer"
                       >
                         <Square className="h-4 w-4 fill-current" />
                         停止游戏
@@ -382,7 +378,7 @@ export function HomeView({
                     ) : (
                       <button
                         onClick={() => onLaunchGame(activeHero)}
-                        className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-6 py-2.5 text-sm font-semibold text-white shadow-xl shadow-fuchsia-500/30 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-2xl launch-button px-6 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 active:scale-[0.98] cursor-pointer"
                       >
                         <Play className="h-4 w-4 fill-current" />
                         继续游玩
@@ -432,7 +428,7 @@ export function HomeView({
                         title={g.title}
                         className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                           active
-                            ? "w-5 bg-fuchsia-400 shadow-sm shadow-fuchsia-400/60"
+                            ? "w-5 bg-white/90"
                             : "w-1.5 bg-white/30 hover:bg-white/60"
                         }`}
                       />
@@ -447,16 +443,16 @@ export function HomeView({
 
       {/* 2. 今日 / 本周 / 本月 / 生涯 / 收藏速览条 */}
       {sessionsError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-danger">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-danger" />
             <span className="truncate">{sessionsError}</span>
           </div>
           <button
             type="button"
             onClick={() => void loadSessions()}
             disabled={reloadingSessions}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
           >
             <RefreshCw
               className={`h-3 w-3 ${reloadingSessions ? "animate-spin" : ""}`}
@@ -468,66 +464,66 @@ export function HomeView({
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <div
           onClick={() => onGoStats("day")}
-          className="group rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 hover:bg-zinc-900 active:scale-[0.98] cursor-pointer"
+          className="library-metric"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center gap-2 text-xs text-secondary">
+            <MetricIcon name="day" className="size-4 shrink-0 text-link" />
             今日游玩时长
-            <Flame className="h-4 w-4 text-amber-400 transition-transform duration-200 group-hover:scale-110" />
           </div>
-          <div className="mt-1.5 text-xl font-bold text-zinc-100">
-            {formatPlayTime(quickStats.todaySeconds)}
+          <div className="mt-2 text-xl font-semibold leading-7 tabular-nums text-ink">
+            <PlayTimeValue seconds={quickStats.todaySeconds} />
           </div>
         </div>
 
         <div
           onClick={() => onGoStats("week")}
-          className="group rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 hover:bg-zinc-900 active:scale-[0.98] cursor-pointer"
+          className="library-metric"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center gap-2 text-xs text-secondary">
+            <MetricIcon name="week" className="size-4 shrink-0 text-link" />
             本周游玩时长
-            <Clock className="h-4 w-4 text-fuchsia-400 transition-transform duration-200 group-hover:scale-110" />
           </div>
-          <div className="mt-1.5 text-xl font-bold text-zinc-100">
-            {formatPlayTime(quickStats.weekSeconds)}
+          <div className="mt-2 text-xl font-semibold leading-7 tabular-nums text-ink">
+            <PlayTimeValue seconds={quickStats.weekSeconds} />
           </div>
         </div>
 
         <div
           onClick={() => onGoStats("month")}
-          className="group rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 hover:bg-zinc-900 active:scale-[0.98] cursor-pointer"
+          className="library-metric"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center gap-2 text-xs text-secondary">
+            <MetricIcon name="month" className="size-4 shrink-0 text-link" />
             本月游玩时长
-            <BarChart3 className="h-4 w-4 text-indigo-400 transition-transform duration-200 group-hover:scale-110" />
           </div>
-          <div className="mt-1.5 text-xl font-bold text-zinc-100">
-            {formatPlayTime(quickStats.monthSeconds)}
+          <div className="mt-2 text-xl font-semibold leading-7 tabular-nums text-ink">
+            <PlayTimeValue seconds={quickStats.monthSeconds} />
           </div>
         </div>
 
         <div
           onClick={() => onGoStats("lifetime")}
-          className="group rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 hover:bg-zinc-900 active:scale-[0.98] cursor-pointer"
+          className="library-metric"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center gap-2 text-xs text-secondary">
+            <MetricIcon name="lifetime" className="size-4 shrink-0 text-link" />
             生涯游玩时长
-            <Trophy className="h-4 w-4 text-sky-400 transition-transform duration-200 group-hover:scale-110" />
           </div>
-          <div className="mt-1.5 text-xl font-bold text-zinc-100">
-            {formatPlayTime(quickStats.lifetimeSeconds)}
+          <div className="mt-2 text-xl font-semibold leading-7 tabular-nums text-ink">
+            <PlayTimeValue seconds={quickStats.lifetimeSeconds} />
           </div>
         </div>
 
         <div
           onClick={onGoLibrary}
-          className="group rounded-2xl border border-zinc-800/80 bg-zinc-900/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-fuchsia-500/40 hover:bg-zinc-900 active:scale-[0.98] cursor-pointer"
+          className="library-metric"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="flex items-center gap-2 text-xs text-secondary">
+            <MetricIcon name="library" className="size-4 shrink-0 text-link" />
             收藏作品
-            <Gamepad2 className="h-4 w-4 text-emerald-400 transition-transform duration-200 group-hover:scale-110" />
           </div>
-          <div className="mt-1.5 text-xl font-bold text-zinc-100">
-            {games.length} 部
+          <div className="mt-2 text-xl font-semibold leading-7 tabular-nums text-ink">
+            {games.length}<span className="text-xs font-normal text-secondary"> 部</span>
           </div>
         </div>
       </section>
@@ -535,10 +531,10 @@ export function HomeView({
       {/* 3. 近期游玩横排 */}
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-zinc-200">近期游玩</h3>
+          <h3 className="text-sm font-semibold text-heading">近期游玩</h3>
           <button
             onClick={onGoLibrary}
-            className="text-xs text-fuchsia-400 hover:underline cursor-pointer"
+            className="text-xs text-link hover:underline cursor-pointer"
           >
             查看全部游戏 →
           </button>
@@ -559,19 +555,19 @@ export function HomeView({
                   e.stopPropagation();
                   onContextMenuGame(game, e.clientX, e.clientY);
                 }}
-                className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900 shadow hover:border-fuchsia-500/50 hover:shadow-xl hover:shadow-fuchsia-500/10 cursor-pointer select-none"
+                className="group relative flex flex-col overflow-hidden rounded-2xl border border-line/80 bg-surface shadow-card hover:border-accent/50 hover:shadow-raised cursor-pointer select-none"
               >
-                <div className="relative isolate aspect-[3/4] w-full overflow-hidden bg-zinc-900">
+                <div className="relative isolate aspect-[3/4] w-full overflow-hidden bg-surface">
                   {cover ? (
                     <FadeImage
                       src={cover}
                       alt={game.title}
-                      className={`block h-full w-full object-cover transform-gpu transition-transform duration-500 group-hover:scale-105 ${
+                      className={`block h-full w-full object-cover transform-gpu transition-transform duration-500 group-hover:scale-[1.02] ${
                         shouldBlur ? "blur-xl scale-110 group-hover:blur-md" : ""
                       }`}
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                    <div className="flex h-full w-full items-center justify-center text-muted">
                       <Gamepad2 className="h-8 w-8" />
                     </div>
                   )}
@@ -590,15 +586,15 @@ export function HomeView({
                     }}
                     className={`absolute top-2 right-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-md shadow-md transition-all duration-200 active:scale-95 cursor-pointer ${
                       contextMenuGameId === game.id
-                        ? "opacity-100 scale-100 border-fuchsia-400/70 bg-fuchsia-500 text-white"
-                        : "opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto border-white/15 bg-black/65 text-white hover:border-fuchsia-400/60 hover:bg-fuchsia-500"
+                        ? "opacity-100 scale-100 border-link/70 bg-action text-white"
+                        : "opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto border-white/15 bg-black/65 text-white hover:border-link/60 hover:bg-action"
                     }`}
                     title="更多操作"
                     aria-label="更多操作"
                   >
                     <MoreHorizontal className="h-3.5 w-3.5" />
                   </button>
-                  <div className="pointer-events-none absolute inset-x-0 -bottom-1 z-10 h-20 bg-gradient-to-t from-zinc-900 via-zinc-900/50 to-transparent" />
+                  <div className="pointer-events-none absolute inset-x-0 -bottom-1 z-10 h-16 bg-gradient-to-t from-surface via-surface/35 to-transparent" />
                   <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
@@ -606,10 +602,10 @@ export function HomeView({
                       if (isRun) onStopGame(game.id);
                       else onLaunchGame(game);
                     }}
-                    className={`absolute right-2.5 bottom-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full text-white shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
+                    className={`absolute right-2.5 bottom-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full text-white transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
                       isRun
-                        ? "bg-rose-600 opacity-100 hover:bg-rose-500"
-                        : "bg-gradient-to-br from-fuchsia-500 to-indigo-500 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
+                        ? "bg-rose-600 opacity-100 hover:bg-rose-700"
+                        : "launch-button opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
                     }`}
                     title={isRun ? "停止游戏" : "启动游戏"}
                   >
@@ -620,11 +616,11 @@ export function HomeView({
                     )}
                   </button>
                 </div>
-                <div className="relative z-20 -mt-px bg-zinc-900 p-2.5">
-                  <div className="truncate text-xs font-semibold text-zinc-100 group-hover:text-fuchsia-200 transition">
+                <div className="relative z-20 -mt-px bg-surface p-2.5">
+                  <div className="truncate text-xs font-semibold text-ink group-hover:text-selected transition">
                     {game.title}
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] text-zinc-500">
+                  <div className="mt-0.5 truncate text-[11px] text-muted">
                     {formatPlayTime(game.playTimeSeconds)}
                   </div>
                 </div>
@@ -635,7 +631,7 @@ export function HomeView({
       </section>
 
       {/* 4. 「今天推什么？」随机抽签卡 */}
-      <section className="rounded-3xl border border-zinc-800/80 bg-zinc-900/70 p-5">
+      <section className="rounded-3xl border border-line/80 bg-surface/70 p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <motion.span
@@ -643,19 +639,19 @@ export function HomeView({
               transition={{ duration: 0.55, ease: EASE_OUT }}
               className="inline-flex"
             >
-              <Dices className="h-4 w-4 text-fuchsia-400" />
+              <Dices className="h-4 w-4 text-link" />
             </motion.span>
-            <h3 className="text-sm font-semibold text-zinc-200">
+            <h3 className="text-sm font-semibold text-heading">
               今天推什么？
             </h3>
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-muted">
               （候选 {randomPool.length} 部）
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* 柔和光晕分段切换 */}
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950/80 p-0.5 text-[11px] font-medium">
+            {/* 抽签范围 */}
+            <div className="inline-flex rounded-xl border border-line bg-canvas/80 p-0.5 text-[11px] font-medium">
               {(
                 [
                   { id: "unplayed", label: "仅未游玩" },
@@ -665,17 +661,17 @@ export function HomeView({
               ).map((opt) => {
                 const active = randomScope === opt.id;
                 return (
-                  <RippleButton
+                  <button
                     key={opt.id}
                     onClick={() => changeRandomScope(opt.id)}
-                    className={`rounded-lg border px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`relative overflow-hidden rounded-lg border px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
-                        ? "border-fuchsia-500/30 bg-fuchsia-500/20 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                        : "border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                        ? "border-accent/30 bg-accent/20 text-selected"
+                        : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
                     <span className="relative z-10">{opt.label}</span>
-                  </RippleButton>
+                  </button>
                 );
               })}
             </div>
@@ -683,14 +679,14 @@ export function HomeView({
             <button
               onClick={handleRollRandom}
               disabled={randomPool.length <= 1 || rolling}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/70 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700 active:scale-[0.97] transition disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control border border-edge bg-line/70 px-3 py-1.5 text-xs text-heading hover:bg-edge active:scale-[0.97] transition disabled:opacity-40 cursor-pointer"
             >
               <motion.span
                 animate={{ rotate: rollSpinCount * 360 }}
                 transition={{ duration: 0.55, ease: EASE_OUT }}
                 className="inline-flex"
               >
-                <Dices className="h-3.5 w-3.5 text-fuchsia-400" />
+                <Dices className="h-3.5 w-3.5 text-link" />
               </motion.span>
               {rolling ? "抽签中..." : "换一部"}
             </button>
@@ -718,10 +714,10 @@ export function HomeView({
               >
                 <div
                   onClick={() => !rolling && onSelectGame(randomPick)}
-                  className={`h-28 w-20 shrink-0 overflow-hidden rounded-xl border bg-zinc-950 transition cursor-pointer ${
+                  className={`h-28 w-20 shrink-0 overflow-hidden rounded-xl border bg-canvas transition cursor-pointer ${
                     rolling
-                      ? "border-fuchsia-500/50 shadow-lg shadow-fuchsia-500/20"
-                      : "border-zinc-800 hover:border-fuchsia-500/50"
+                      ? "border-accent/50 shadow-lg"
+                      : "border-line hover:border-accent/50"
                   }`}
                 >
                   {randomPick.coverPath ? (
@@ -733,21 +729,21 @@ export function HomeView({
                       }`}
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                    <div className="flex h-full w-full items-center justify-center text-muted">
                       <Gamepad2 className="h-6 w-6" />
                     </div>
                   )}
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="truncate text-base font-semibold text-zinc-100">
+                  <div className="truncate text-base font-semibold text-ink">
                     {randomPick.title}
                   </div>
-                  <div className="text-xs text-zinc-400">
+                  <div className="text-xs text-secondary">
                     {randomPick.developer || "未知开发商"}
                     {randomPick.releaseDate ? ` · ${randomPick.releaseDate}` : ""}
                   </div>
-                  <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-muted line-clamp-2 leading-relaxed">
                     {randomPick.description || "暂无作品简介。"}
                   </p>
                 </div>
@@ -756,7 +752,7 @@ export function HomeView({
                   <button
                     disabled={rolling}
                     onClick={() => onLaunchGame(randomPick)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 py-2 text-xs font-medium text-white shadow hover:brightness-110 active:scale-[0.97] transition disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-control bg-action px-4 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.97] transition disabled:opacity-50 cursor-pointer"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     就推这部
@@ -764,7 +760,7 @@ export function HomeView({
                   <button
                     disabled={rolling}
                     onClick={() => onSelectGame(randomPick)}
-                    className="rounded-xl border border-zinc-700 bg-zinc-800/70 px-3.5 py-2 text-xs text-zinc-200 hover:bg-zinc-700 active:scale-[0.97] transition disabled:opacity-50 cursor-pointer"
+                    className="rounded-control border border-edge bg-line/70 px-3.5 py-2 text-xs text-heading hover:bg-edge active:scale-[0.97] transition disabled:opacity-50 cursor-pointer"
                   >
                     详情
                   </button>
@@ -773,7 +769,7 @@ export function HomeView({
             </AnimatePresence>
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-zinc-800 py-6 text-center text-xs text-zinc-500">
+          <div className="rounded-2xl border border-dashed border-line py-6 text-center text-xs text-muted">
             {randomScope === "playing"
               ? "当前暂无标记为「正在游玩」的作品，可切换为「仅未游玩」或「全部作品」。"
               : "库内作品都游玩过啦，可切换为「全部作品」随机重温！"}

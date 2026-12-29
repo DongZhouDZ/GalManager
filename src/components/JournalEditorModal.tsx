@@ -13,8 +13,8 @@ import {
   GitBranch,
   ImagePlus,
   Loader2,
+  NotebookPen,
   Plus,
-  Sparkles,
   Tag,
   Trash2,
   X,
@@ -35,7 +35,6 @@ import {
   type JournalImageInput,
 } from "../types";
 import { GameSearchSelect } from "./GameSearchSelect";
-import { RippleButton } from "./RippleButton";
 import { RouteColorPicker } from "./RouteColorPicker";
 
 interface JournalEditorModalProps {
@@ -359,24 +358,24 @@ export function JournalEditorModal({
       className="fixed inset-0 z-[115] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        initial={{ opacity: 0, scale: 0.98, y: 6 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 6 }}
+        exit={{ opacity: 0, scale: 0.98, y: 6 }}
         transition={SPRING_GENTLE}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/80"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-dialog border border-line bg-canvas shadow-dialog"
       >
         {/* 顶栏 */}
-        <div className="flex items-center justify-between border-b border-zinc-800/80 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-line/80 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/30 bg-accent/15 text-link">
               <Camera className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-zinc-100">
+              <h3 className="text-base font-semibold text-ink">
                 {isEditing ? "编辑游玩履历" : "记一笔游玩履历"}
               </h3>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-muted">
                 支持直接 Ctrl+V 粘贴剪贴板截图、拖拽图片或选择本地文件
               </p>
             </div>
@@ -384,7 +383,7 @@ export function JournalEditorModal({
           <button
             type="button"
             onClick={handleDismissWithoutSaving}
-            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+            className="rounded-lg p-1.5 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -398,7 +397,7 @@ export function JournalEditorModal({
           {/* 关联作品 & 记录时间 */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-secondary">
                 关联作品
               </label>
               <GameSearchSelect
@@ -412,24 +411,24 @@ export function JournalEditorModal({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-secondary">
                 记录时间
               </label>
               <input
                 type="datetime-local"
                 value={createdAtLocal}
                 onChange={(e) => setCreatedAtLocal(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-fuchsia-500/60"
+                className="w-full rounded-control border border-line bg-surface/90 px-3 py-2 text-xs text-ink outline-none focus:border-accent/60"
               />
             </div>
           </div>
 
           {/* 记录类型 + 关联游玩时长徽章 */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/70 p-1 text-xs font-medium">
+            <div className="inline-flex rounded-xl border border-line bg-surface/70 p-1 text-xs font-medium">
               {(
                 [
-                  { id: "note", label: "图文日记", icon: Sparkles },
+                  { id: "note", label: "图文日记", icon: NotebookPen },
                   { id: "review", label: "长篇感想", icon: BookOpenText },
                   { id: "milestone", label: "里程碑", icon: Award },
                 ] as const
@@ -437,25 +436,25 @@ export function JournalEditorModal({
                 const Icon = item.icon;
                 const active = entryType === item.id;
                 return (
-                  <RippleButton
+                  <button
                     key={item.id}
                     type="button"
                     onClick={() => setEntryType(item.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
+                    className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
                       active
-                        ? "border-fuchsia-500/35 bg-fuchsia-500/20 text-fuchsia-200"
-                        : "border-transparent text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                        ? "border-accent/35 bg-accent/20 text-selected"
+                        : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
                     }`}
                   >
                     <Icon className="relative z-10 h-3.5 w-3.5" />
                     <span className="relative z-10">{item.label}</span>
-                  </RippleButton>
+                  </button>
                 );
               })}
             </div>
 
             {sessionDuration > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs text-indigo-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-companion/30 bg-companion/10 px-3 py-1 text-xs text-companion-ink">
                 <Clock className="h-3.5 w-3.5" />
                 关联时长：{formatPlayTime(sessionDuration)}
               </span>
@@ -465,15 +464,15 @@ export function JournalEditorModal({
           {/* 攻略路线（可选）& 章节小标题（可选） */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-                <GitBranch className="h-3.5 w-3.5 text-sky-400" />
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-secondary">
+                <GitBranch className="h-3.5 w-3.5 text-info" />
                 攻略路线（可选）
               </label>
               <div className="flex items-center gap-2">
                 <input
                   value={route}
                   onChange={(e) => setRoute(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-fuchsia-500/60"
+                  className="w-full rounded-control border border-line bg-surface/80 px-3.5 py-2 text-sm text-ink outline-none focus:border-accent/60"
                 />
                 {gameId && route.trim() && (
                   <RouteColorPicker
@@ -495,8 +494,8 @@ export function JournalEditorModal({
                         onClick={() => setRoute(active ? "" : r)}
                         className={`rounded-full border px-2 py-0.5 text-[10px] transition cursor-pointer ${
                           active
-                            ? "border-sky-500/45 bg-sky-500/20 text-sky-200 font-medium"
-                            : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                            ? "border-sky-500/45 bg-sky-500/20 text-info font-medium"
+                            : "border-line bg-surface/70 text-secondary hover:border-edge hover:text-heading"
                         }`}
                       >
                         {r}
@@ -508,13 +507,13 @@ export function JournalEditorModal({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-secondary">
                 章节小标题（可选）
               </label>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-sm text-zinc-100 outline-none focus:border-fuchsia-500/60"
+                className="w-full rounded-control border border-line bg-surface/80 px-3.5 py-2 text-sm text-ink outline-none focus:border-accent/60"
               />
             </div>
           </div>
@@ -522,10 +521,10 @@ export function JournalEditorModal({
           {/* 感想正文 */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-medium text-zinc-400">
+              <label className="text-xs font-medium text-secondary">
                 感想 / 碎碎念 / 台词摘录
               </label>
-              <span className="text-[11px] text-zinc-500">
+              <span className="text-[11px] text-muted">
                 Ctrl + Enter 快捷保存
               </span>
             </div>
@@ -539,27 +538,27 @@ export function JournalEditorModal({
                 }
               }}
               rows={4}
-              className="w-full resize-y rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5 text-sm leading-relaxed text-zinc-100 outline-none focus:border-fuchsia-500/60"
+              className="w-full resize-y rounded-2xl border border-line bg-surface/70 p-3.5 text-sm leading-relaxed text-ink outline-none focus:border-accent/60"
             />
           </div>
 
           {/* 截图上传与列表 */}
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-                <ImagePlus className="h-3.5 w-3.5 text-fuchsia-400" />
+              <label className="flex items-center gap-1.5 text-xs font-medium text-secondary">
+                <ImagePlus className="h-3.5 w-3.5 text-link" />
                 截图画廊（{images.length} 张）
               </label>
               <button
                 type="button"
                 disabled={uploading}
                 onClick={handlePickFiles}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-200 hover:border-fuchsia-500/40 hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-edge bg-surface px-2.5 py-1 text-xs text-heading hover:border-accent/40 hover:bg-line transition cursor-pointer disabled:opacity-50"
               >
                 {uploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-fuchsia-400" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-link" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5 text-fuchsia-400" />
+                  <Plus className="h-3.5 w-3.5 text-link" />
                 )}
                 选择本地图片
               </button>
@@ -574,16 +573,16 @@ export function JournalEditorModal({
               onDrop={handleDrop}
               className={`rounded-2xl border border-dashed p-3 transition ${
                 dragOver
-                  ? "border-fuchsia-400 bg-fuchsia-500/10"
-                  : "border-zinc-800 bg-zinc-900/40"
+                  ? "border-link bg-accent/10"
+                  : "border-line bg-surface/40"
               }`}
             >
               {images.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-5 text-center">
-                  <ImagePlus className="mb-2 h-6 w-6 text-zinc-500" />
-                  <p className="text-xs text-zinc-400">
+                  <ImagePlus className="mb-2 h-6 w-6 text-muted" />
+                  <p className="text-xs text-secondary">
                     把截图拖到这里，或直接按{" "}
-                    <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                    <kbd className="rounded border border-edge bg-surface px-1.5 py-0.5 text-[10px] text-body">
                       Ctrl + V
                     </kbd>{" "}
                     粘贴剪贴板截图
@@ -594,9 +593,9 @@ export function JournalEditorModal({
                   {images.map((img, idx) => (
                     <div
                       key={`${img.imagePath}-${idx}`}
-                      className="group relative overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-canvas"
                     >
-                      <div className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden bg-zinc-900/80">
+                      <div className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden bg-surface/80">
                         <img
                           src={resolveImageSrc(img.imagePath)}
                           alt=""
@@ -625,8 +624,8 @@ export function JournalEditorModal({
                           }
                           className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition cursor-pointer ${
                             img.spoiler
-                              ? "bg-amber-500/20 text-amber-300"
-                              : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                              ? "bg-amber-500/20 text-warning"
+                              : "text-secondary hover:bg-line hover:text-heading"
                           }`}
                           title="切换单图剧透遮罩"
                         >
@@ -643,7 +642,7 @@ export function JournalEditorModal({
                             type="button"
                             disabled={idx === 0}
                             onClick={() => moveImage(idx, -1)}
-                            className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30 cursor-pointer"
+                            className="rounded p-0.5 text-secondary hover:bg-line hover:text-heading disabled:opacity-30 cursor-pointer"
                             title="前移"
                           >
                             <ArrowLeft className="h-3 w-3" />
@@ -652,7 +651,7 @@ export function JournalEditorModal({
                             type="button"
                             disabled={idx === images.length - 1}
                             onClick={() => moveImage(idx, 1)}
-                            className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30 cursor-pointer"
+                            className="rounded p-0.5 text-secondary hover:bg-line hover:text-heading disabled:opacity-30 cursor-pointer"
                             title="后移"
                           >
                             <ArrowRight className="h-3 w-3" />
@@ -664,7 +663,7 @@ export function JournalEditorModal({
                                 prev.filter((_, i) => i !== idx)
                               )
                             }
-                            className="rounded p-0.5 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
+                            className="rounded p-0.5 text-secondary hover:bg-rose-500/20 hover:text-danger cursor-pointer"
                             title="移除此图"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -680,8 +679,8 @@ export function JournalEditorModal({
 
           {/* 标签 */}
           <div className="space-y-2">
-            <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-              <Tag className="h-3.5 w-3.5 text-indigo-400" />
+            <label className="flex items-center gap-1.5 text-xs font-medium text-secondary">
+              <Tag className="h-3.5 w-3.5 text-companion-ink" />
               标签
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -694,8 +693,8 @@ export function JournalEditorModal({
                     onClick={() => toggleTag(tag)}
                     className={`rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
                       active
-                        ? "border-fuchsia-500/45 bg-fuchsia-500/20 text-fuchsia-200 font-medium"
-                        : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                        ? "border-accent/45 bg-accent/20 text-selected font-medium"
+                        : "border-line bg-surface/70 text-secondary hover:border-edge hover:text-heading"
                     }`}
                   >
                     #{tag}
@@ -709,7 +708,7 @@ export function JournalEditorModal({
                     key={tag}
                     type="button"
                     onClick={() => toggleTag(tag)}
-                    className="inline-flex items-center gap-1 rounded-full border border-indigo-500/45 bg-indigo-500/20 px-2.5 py-1 text-[11px] font-medium text-indigo-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-full border border-companion/45 bg-companion/20 px-2.5 py-1 text-[11px] font-medium text-companion-ink cursor-pointer"
                   >
                     #{tag}
                     <X className="h-3 w-3" />
@@ -727,12 +726,12 @@ export function JournalEditorModal({
                     addCustomTag();
                   }
                 }}
-                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-fuchsia-500/60"
+                className="flex-1 rounded-control border border-line bg-surface/70 px-3 py-1.5 text-xs text-ink outline-none focus:border-accent/60"
               />
               <button
                 type="button"
                 onClick={addCustomTag}
-                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+                className="rounded-control border border-line bg-surface px-3 py-1.5 text-xs text-body hover:bg-line transition cursor-pointer"
               >
                 添加标签
               </button>
@@ -740,14 +739,14 @@ export function JournalEditorModal({
           </div>
 
           {/* 整条剧透折叠开关 */}
-          <label className="flex items-center justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-4 py-3 cursor-pointer">
+          <label className="flex items-center justify-between rounded-2xl border border-line/80 bg-surface/50 px-4 py-3 cursor-pointer">
             <div className="flex items-center gap-2.5">
-              <EyeOff className="h-4 w-4 text-amber-400" />
+              <EyeOff className="h-4 w-4 text-warning" />
               <div>
-                <div className="text-xs font-medium text-zinc-200">
+                <div className="text-xs font-medium text-heading">
                   含剧透内容（默认模糊 / 折叠保护）
                 </div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-muted">
                   在照片墙浏览时默认遮罩图片和正文，点击后展开
                 </div>
               </div>
@@ -756,23 +755,23 @@ export function JournalEditorModal({
               type="checkbox"
               checked={spoiler}
               onChange={(e) => setSpoiler(e.target.checked)}
-              className="h-4 w-4 accent-fuchsia-500 cursor-pointer"
+              className="h-4 w-4 accent-accent cursor-pointer"
             />
           </label>
         </form>
 
         {/* 底栏 */}
-        <div className="flex items-center justify-between border-t border-zinc-800/80 px-6 py-4">
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+        <div className="flex items-center justify-between border-t border-line/80 px-6 py-4">
+          <div className="flex items-center gap-1.5 text-[11px] text-muted">
             <FileText className="h-3.5 w-3.5" />
-            截图保存于便携目录 <code className="text-zinc-400">data/journal/</code>
+            截图保存于便携目录 <code className="text-secondary">data/journal/</code>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={saving}
               onClick={handleDismissWithoutSaving}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs text-zinc-300 hover:bg-zinc-800 transition cursor-pointer"
+              className="rounded-control border border-line bg-surface px-4 py-2 text-xs text-body hover:bg-line transition cursor-pointer"
             >
               取消
             </button>
@@ -780,7 +779,7 @@ export function JournalEditorModal({
               type="button"
               disabled={saving || uploading || !gameId}
               onClick={() => formRef.current?.requestSubmit()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-5 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control bg-action px-5 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {saving ? "保存中..." : isEditing ? "保存修改" : "保存履历"}

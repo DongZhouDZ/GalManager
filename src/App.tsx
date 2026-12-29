@@ -52,7 +52,6 @@ import {
 } from "./components/LibraryFilterBar";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { PendingScreenshotsModal } from "./components/PendingScreenshotsModal";
-import { RippleButton } from "./components/RippleButton";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
 import { StatsView } from "./components/StatsView";
@@ -1489,7 +1488,7 @@ function App() {
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? "always" : "user"}>
-      <div className="flex h-screen w-screen overflow-hidden bg-zinc-950 text-zinc-100">
+      <div className="flex h-screen w-screen overflow-hidden bg-canvas text-ink">
         <Sidebar
           activeNav={activeNav}
           activeCollectionId={activeCollectionId}
@@ -1533,7 +1532,7 @@ function App() {
           onOpenUpdateModal={() => setUpdateModalOpen(true)}
         />
 
-        <main className="relative flex flex-1 flex-col overflow-hidden bg-zinc-950">
+        <main className="relative flex flex-1 flex-col overflow-hidden bg-canvas">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={mainViewKey}
@@ -1676,19 +1675,19 @@ function App() {
                     {/* 顶部工具栏 */}
                     <header className="relative z-30 flex flex-wrap items-center justify-between gap-4 px-6 py-5">
                       <div className="flex items-baseline gap-3">
-                        <h2 className="text-xl font-bold tracking-tight text-zinc-100">
+                        <h2 className="text-xl font-bold tracking-tight text-ink">
                           {activeCollection
                             ? activeCollection.name
                             : NAV_TITLES[activeNav]}
                         </h2>
-                        <span className="text-xs text-zinc-500">
+                        <span className="text-xs text-muted">
                           共 {filteredGames.length} 部作品
                           {activeCollection &&
                             sortBy === "custom" &&
                             !searchQuery.trim() &&
                             !hasActiveFilters &&
                             filteredGames.length > 1 && (
-                              <span className="ml-2 text-fuchsia-400/80">
+                              <span className="ml-2 text-link/80">
                                 · 可拖动封面排序
                               </span>
                             )}
@@ -1698,12 +1697,12 @@ function App() {
                       <div className="flex flex-wrap items-center gap-2.5">
                         {/* 搜索框 */}
                         <div className="relative">
-                          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
                           <input
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="搜索游戏名 / 社团 / 标签..."
-                            className="w-56 rounded-xl border border-zinc-800 bg-zinc-900/90 py-2 pr-3 pl-9 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500/60 transition"
+                            className="w-52 xl:w-56 rounded-control border border-line bg-surface/90 py-2 pr-3 pl-9 text-xs text-ink placeholder-muted outline-none focus:border-accent/60 transition"
                           />
                         </div>
 
@@ -1711,17 +1710,17 @@ function App() {
                         <button
                           type="button"
                           onClick={() => setFilterBarOpen((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition active:scale-[0.98] cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 rounded-control border px-3 py-2 text-xs font-medium transition active:scale-[0.98] cursor-pointer ${
                             filterBarOpen || hasActiveFilters
-                              ? "border-fuchsia-500/45 bg-fuchsia-500/15 text-fuchsia-200 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                              : "border-zinc-800 bg-zinc-900/90 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800/80"
+                              ? "border-accent/45 bg-accent/15 text-selected"
+                              : "border-line bg-surface/90 text-heading hover:border-edge hover:bg-line/80"
                           }`}
                           title="按状态、社团、标签或来源筛选"
                         >
-                          <Filter className="h-3.5 w-3.5 text-fuchsia-400" />
+                          <Filter className="h-3.5 w-3.5 text-link" />
                           <span>筛选</span>
                           {activeFilterCount > 0 && (
-                            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-fuchsia-500/30 px-1 text-[10px] font-semibold text-fuchsia-200">
+                            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent/30 px-1 text-[10px] font-semibold text-selected">
                               {activeFilterCount}
                             </span>
                           )}
@@ -1746,40 +1745,40 @@ function App() {
                           className="w-32"
                         />
 
-                        {/* 视图切换（方案 A 柔和光晕 + 方案 C 指尖微光波纹） */}
-                        <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/90 p-0.5">
-                          <RippleButton
+                        {/* 海报墙与列表切换 */}
+                        <div className="inline-flex rounded-xl border border-line bg-surface/90 p-0.5">
+                          <button
                             onClick={() => setViewMode("grid")}
-                            className={`rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
+                            className={`relative overflow-hidden rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
                               viewMode === "grid"
-                                ? "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-300 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                                : "border-transparent text-zinc-500 hover:bg-zinc-800/70 hover:text-zinc-300"
+                                ? "border-accent/30 bg-accent/15 text-highlight"
+                                : "border-transparent text-muted hover:bg-line/70 hover:text-body"
                             }`}
                             title="海报墙视图"
                           >
                             <LayoutGrid className="relative z-10 h-4 w-4" />
-                          </RippleButton>
-                          <RippleButton
+                          </button>
+                          <button
                             onClick={() => setViewMode("list")}
-                            className={`rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
+                            className={`relative overflow-hidden rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
                               viewMode === "list"
-                                ? "border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-300 shadow-[0_0_12px_-3px_rgba(217,70,239,0.35)]"
-                                : "border-transparent text-zinc-500 hover:bg-zinc-800/70 hover:text-zinc-300"
+                                ? "border-accent/30 bg-accent/15 text-highlight"
+                                : "border-transparent text-muted hover:bg-line/70 hover:text-body"
                             }`}
                             title="列表视图"
                           >
                             <List className="relative z-10 h-4 w-4" />
-                          </RippleButton>
+                          </button>
                         </div>
 
                         {/* 普通库视图显示“扫描导入”，收藏夹视图不需要外部扫描 */}
                         {!activeCollection && (
                           <button
                             onClick={() => setBatchImportOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700/80 bg-zinc-900/90 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-fuchsia-500/40 hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-control border border-edge/80 bg-surface/90 px-3.5 py-2 text-xs font-medium text-heading hover:border-accent/40 hover:bg-line active:scale-[0.98] transition cursor-pointer"
                             title="扫描本地文件夹或本机 Steam 游戏批量导入"
                           >
-                            <FolderSearch className="h-4 w-4 text-fuchsia-400" />
+                            <FolderSearch className="h-4 w-4 text-link" />
                             扫描导入
                           </button>
                         )}
@@ -1794,7 +1793,7 @@ function App() {
                               setModalOpen(true);
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-control bg-action px-4 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
                         >
                           <Plus className="h-4 w-4" />
                           添加游戏
@@ -1880,9 +1879,9 @@ function App() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 20, scale: 0.96 }}
                 transition={SPRING_GENTLE}
-                className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 flex flex-wrap items-center gap-2.5 rounded-2xl border border-fuchsia-500/35 bg-zinc-900/95 px-4 py-2.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
+                className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 flex flex-wrap items-center gap-2.5 rounded-2xl border border-accent/35 bg-surface/95 px-4 py-2.5 shadow-menu backdrop-blur-xl"
               >
-                <span className="text-xs font-semibold text-fuchsia-200">
+                <span className="text-xs font-semibold text-selected">
                   已选 {selectedIds.size} 部
                 </span>
 
@@ -1901,16 +1900,16 @@ function App() {
                           );
                         }
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-edge bg-line/80 px-2.5 py-1 text-xs text-heading hover:bg-edge transition cursor-pointer"
                     >
                       {allFilteredSelected ? (
                         <>
-                          <Square className="h-3.5 w-3.5 text-zinc-400" />
+                          <Square className="h-3.5 w-3.5 text-secondary" />
                           取消全选
                         </>
                       ) : (
                         <>
-                          <CheckSquare className="h-3.5 w-3.5 text-fuchsia-400" />
+                          <CheckSquare className="h-3.5 w-3.5 text-link" />
                           全选
                         </>
                       )}
@@ -1928,14 +1927,14 @@ function App() {
                       return next;
                     });
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-edge bg-line/80 px-2.5 py-1 text-xs text-heading hover:bg-edge transition cursor-pointer"
                   title="反选当前列表"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-indigo-400" />
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-companion-ink" />
                   反选
                 </button>
 
-                <div className="h-4 w-px bg-zinc-800" />
+                <div className="h-4 w-px bg-line" />
 
                 <CustomSelect<GameStatus>
                   value=""
@@ -2004,10 +2003,10 @@ function App() {
                       `已为 ${ids.length} 部作品${anyOff ? "开启" : "关闭"} LE 转区`
                     );
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-edge bg-line/80 px-2.5 py-1 text-xs text-heading hover:bg-edge transition cursor-pointer"
                   title="批量开启/关闭 LE 转区"
                 >
-                  <Globe className="h-3.5 w-3.5 text-indigo-400" />
+                  <Globe className="h-3.5 w-3.5 text-companion-ink" />
                   LE
                 </button>
 
@@ -2023,10 +2022,10 @@ function App() {
                       `已为 ${ids.length} 部作品${anyOff ? "开启" : "关闭"} Magpie`
                     );
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-edge bg-line/80 px-2.5 py-1 text-xs text-heading hover:bg-edge transition cursor-pointer"
                   title="批量开启/关闭 Magpie 超分"
                 >
-                  <Maximize2 className="h-3.5 w-3.5 text-fuchsia-400" />
+                  <Maximize2 className="h-3.5 w-3.5 text-link" />
                   Magpie
                 </button>
 
@@ -2042,21 +2041,21 @@ function App() {
                       `已为 ${ids.length} 部作品${anyOff ? "开启" : "取消"} NSFW 模糊`
                     );
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-edge bg-line/80 px-2.5 py-1 text-xs text-heading hover:bg-edge transition cursor-pointer"
                   title="批量标记/取消 NSFW"
                 >
-                  <EyeOff className="h-3.5 w-3.5 text-zinc-300" />
+                  <EyeOff className="h-3.5 w-3.5 text-body" />
                   NSFW
                 </button>
 
-                <div className="h-4 w-px bg-zinc-800" />
+                <div className="h-4 w-px bg-line" />
 
                 {activeCollection && (
                   <button
                     onClick={() =>
                       handleRemoveFromActiveCollection(Array.from(selectedIds))
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 py-1 text-xs text-amber-200 hover:bg-amber-500/30 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 py-1 text-xs text-warning hover:bg-amber-500/30 transition cursor-pointer"
                     title={`仅从「${activeCollection.name}」移出，不从游戏库删除`}
                   >
                     <FolderMinus className="h-3.5 w-3.5" />
@@ -2066,7 +2065,7 @@ function App() {
 
                 <button
                   onClick={() => setBatchDeletingIds(Array.from(selectedIds))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/15 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-600 hover:text-white transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/15 px-2.5 py-1 text-xs text-danger hover:bg-rose-600 hover:text-white transition cursor-pointer"
                   title="仅从游戏库移出管理记录，不删除本地游戏文件"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -2075,7 +2074,7 @@ function App() {
 
                 <button
                   onClick={() => setSelectedIds(new Set())}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-secondary hover:bg-line hover:text-ink transition cursor-pointer"
                   title="取消多选 (Esc)"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -2102,10 +2101,10 @@ function App() {
                 }}
                 onMouseLeave={() => scheduleToastDismiss(toast.id, 1600)}
                 onClick={() => setToast(null)}
-                className={`fixed right-6 bottom-6 z-50 max-w-md overflow-hidden rounded-2xl border px-4 py-3 text-xs font-medium shadow-2xl backdrop-blur-xl cursor-pointer ${
+                className={`fixed right-6 bottom-6 z-50 max-w-md overflow-hidden rounded-2xl border px-4 py-3 text-xs font-medium shadow-menu backdrop-blur-xl cursor-pointer ${
                   toast.isError
-                    ? "border-rose-500/40 bg-rose-950/90 text-rose-200"
-                    : "border-emerald-500/35 bg-zinc-900/95 text-emerald-200"
+                    ? "border-rose-500/40 bg-surface/95 text-danger"
+                    : "border-emerald-500/35 bg-surface/95 text-success"
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -2119,7 +2118,7 @@ function App() {
                         setToast(null);
                         fn?.();
                       }}
-                      className="shrink-0 rounded-lg bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow hover:brightness-110 transition cursor-pointer"
+                      className="shrink-0 rounded-lg bg-action px-2.5 py-1 text-[11px] font-semibold text-white hover:brightness-105 transition cursor-pointer"
                     >
                       {toast.action.label}
                     </button>
@@ -2258,22 +2257,22 @@ function App() {
               className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
             >
               <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                initial={{ opacity: 0, scale: 0.98, y: 6 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 6 }}
+                exit={{ opacity: 0, scale: 0.98, y: 6 }}
                 transition={SPRING_GENTLE}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-sm rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl"
+                className="w-full max-w-sm rounded-dialog border border-line bg-canvas p-6 shadow-dialog"
               >
                 <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-zinc-100">
+                  <h3 className="text-base font-semibold text-ink">
                     {collectionModal.mode === "create"
                       ? "新建收藏夹"
                       : "重命名收藏夹"}
                   </h3>
                   <button
                     onClick={() => setCollectionModal(null)}
-                    className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition cursor-pointer"
+                    className="rounded-lg p-1 text-muted hover:bg-line hover:text-heading transition cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -2287,20 +2286,20 @@ function App() {
                     value={collectionNameInput}
                     onChange={(e) => setCollectionNameInput(e.target.value)}
                     placeholder="例如：柚子社、神作、纯爱废萌..."
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-fuchsia-500"
+                    className="w-full rounded-control border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder-muted outline-none focus:border-accent"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setCollectionModal(null)}
-                      className="rounded-xl border border-zinc-800 px-4 py-2 text-xs text-zinc-300 hover:bg-zinc-900 transition cursor-pointer"
+                      className="rounded-control border border-line px-4 py-2 text-xs text-body hover:bg-surface transition cursor-pointer"
                     >
                       取消
                     </button>
                     <button
                       type="submit"
                       disabled={!collectionNameInput.trim()}
-                      className="rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-5 py-2 text-xs font-medium text-white shadow-lg shadow-fuchsia-500/20 hover:brightness-110 transition disabled:opacity-40 cursor-pointer"
+                      className="rounded-control bg-action px-5 py-2 text-xs font-medium text-white hover:brightness-105 transition disabled:opacity-40 cursor-pointer"
                     >
                       确认
                     </button>
