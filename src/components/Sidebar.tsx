@@ -177,7 +177,7 @@ export function Sidebar({
   const isSettingsActive = activeNav === "settings" && !activeCollectionId;
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-line/80 bg-surface/35 select-none">
+    <aside className="app-sidebar flex h-full w-60 shrink-0 flex-col border-r border-line/80 bg-surface/35 select-none">
       {/* 顶部品牌 */}
       <div className="flex items-center gap-3 px-5 py-5">
         <img

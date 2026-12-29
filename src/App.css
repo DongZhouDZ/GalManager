@@ -58,6 +58,49 @@
   }
 }
 
+@layer utilities {
+  /* 暮蓝的天光留在主区上方，侧栏和内容卡片各自保持稳定的明度。 */
+  :root[data-theme="slate"] {
+    & main {
+      background-image:
+        radial-gradient(ellipse 92% 510px at 10% -95px, rgb(124 170 230 / 0.2), transparent),
+        radial-gradient(ellipse 78% 540px at 100% -190px, rgb(191 145 195 / 0.16), transparent);
+    }
+
+    & .app-sidebar {
+      background: linear-gradient(#19253b, #111725 75%);
+      border-right-color: rgb(173 206 255 / 0.12);
+    }
+
+    & .nav-current {
+      background: linear-gradient(95deg, rgb(124 183 255 / 0.22), rgb(124 183 255 / 0.09));
+    }
+
+    & .spotlight {
+      border-color: rgb(189 216 255 / 0.18);
+    }
+
+    /* 让两侧透出原画的色彩，正文后方保持足够暗。 */
+    & .spotlight-shade {
+      background:
+        linear-gradient(0deg, rgb(10 23 44 / 0.55), transparent 80%),
+        linear-gradient(100deg, rgb(21 38 67 / 0.35), rgb(14 28 52 / 0.7) 26%,
+          rgb(17 32 55 / 0.64) 82%, rgb(25 40 69 / 0.36));
+    }
+
+    & .detail-backdrop {
+      background: linear-gradient(105deg, #273c5b, var(--color-canvas) 78%);
+    }
+
+    /* 盖过海报与文字区的接缝，保留插画下沿的细节。 */
+    & .poster-fade {
+      background-image: linear-gradient(to top, var(--color-surface) 8px,
+        color-mix(in srgb, var(--color-surface) 82%, transparent) 22%,
+        color-mix(in srgb, var(--color-surface) 23%, transparent) 56%, transparent);
+    }
+  }
+}
+
 /* 独立透明悬浮窗 / 无焦点轻提示窗：清除 html/body/#root 底色，杜绝外层黑框 */
 html.overlay-window,
 html.overlay-window body,

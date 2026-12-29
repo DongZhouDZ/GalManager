@@ -594,7 +594,7 @@ export function HomeView({
                   >
                     <MoreHorizontal className="h-3.5 w-3.5" />
                   </button>
-                  <div className="pointer-events-none absolute inset-x-0 -bottom-1 z-10 h-16 bg-gradient-to-t from-surface via-surface/35 to-transparent" />
+                  <div className="poster-fade pointer-events-none absolute inset-x-0 -bottom-1 z-10 h-16 bg-gradient-to-t from-surface via-surface/35 to-transparent" />
                   <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {

@@ -445,7 +445,7 @@ export function GameDetail({
       {/* 顶部沉浸式毛玻璃横幅背景（背景自身平滑融化为透明，无裁切硬边，杜绝切页白线） */}
       <div className="relative h-72 w-full">
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-80 overflow-hidden"
+          className="detail-backdrop pointer-events-none absolute inset-x-0 top-0 h-80 overflow-hidden"
           style={{
             WebkitMaskImage:
               "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.65) 45%, rgba(0,0,0,0) 94%)",

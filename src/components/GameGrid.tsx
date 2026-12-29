@@ -221,7 +221,7 @@ function PosterCard({
           </div>
 
           {/* 底部渐变向下多覆盖 4px 并与卡片底栏 bg-surface 无缝衔接 */}
-          <div className="pointer-events-none absolute inset-x-0 -bottom-1 z-10 h-24 bg-gradient-to-t from-surface via-surface/35 to-transparent" />
+          <div className="poster-fade pointer-events-none absolute inset-x-0 -bottom-1 z-10 h-24 bg-gradient-to-t from-surface via-surface/35 to-transparent" />
 
           <button
             onPointerDown={(e) => e.stopPropagation()}

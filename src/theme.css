@@ -1,26 +1,26 @@
 /* Tailwind utilities and native CSS share the same palette. The default is slate. */
 @theme static {
-  --color-canvas: #13161f;
-  --color-surface: #1b202d;
-  --color-line: #2e3547;
-  --color-edge: #424b64;
-  --color-faint: #727e9a;
-  --color-muted: #939fb9;
-  --color-secondary: #afb9d1;
-  --color-body: #cbd3e6;
-  --color-heading: #e2e7f4;
-  --color-ink: #f1f4fb;
+  --color-canvas: #161d2e;
+  --color-surface: #252f46;
+  --color-line: #37435c;
+  --color-edge: #556581;
+  --color-faint: #8296b2;
+  --color-muted: #a3b6d0;
+  --color-secondary: #bbcae0;
+  --color-body: #d1ddef;
+  --color-heading: #e3edfa;
+  --color-ink: #f3f7ff;
 
-  --color-accent: #8996ff;
-  --color-link: #aab8ff;
-  --color-highlight: #c7d2fe;
-  --color-selected: #e0e7ff;
-  --color-companion: #9686e6;
-  --color-companion-ink: #cbc4ff;
-  --color-action: #565aba;
-  --color-launch: #6559c9;
-  --color-launch-end: #435cb6;
-  --color-hero: #20243e;
+  --color-accent: #9dbdff;
+  --color-link: #a9d1ff;
+  --color-highlight: #c8e1ff;
+  --color-selected: #e4f1ff;
+  --color-companion: #aa9ce0;
+  --color-companion-ink: #d6cfff;
+  --color-action: #4d62ac;
+  --color-launch: #4469b6;
+  --color-launch-end: #605cac;
+  --color-hero: #263b59;
 
   --radius-control: 10px;
   --radius-inset: 12px;
@@ -62,6 +62,13 @@
   --elevation-raised: 0 12px 24px -9px rgb(0 0 0 / 0.38);
   --elevation-menu: 0 3px 8px rgb(0 0 0 / 0.14), 0 14px 38px -9px rgb(0 0 0 / 0.48);
   --elevation-dialog: 0 22px 64px -15px rgb(0 0 0 / 0.58);
+}
+
+:root[data-theme="slate"] {
+  --elevation-card: 0 2px 4px rgb(4 11 25 / 0.2), 0 9px 17px -9px rgb(3 10 24 / 0.48);
+  --elevation-raised: 0 3px 8px rgb(4 11 25 / 0.18), 0 16px 30px -11px rgb(3 10 24 / 0.6);
+  --elevation-menu: 0 4px 10px rgb(4 11 25 / 0.22), 0 16px 40px -9px rgb(3 10 24 / 0.58);
+  --elevation-dialog: 0 24px 72px -14px rgb(3 10 24 / 0.68);
 }
 
 :root[data-theme="midnight"] {
