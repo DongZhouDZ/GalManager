@@ -1,26 +1,26 @@
 /* Tailwind utilities and native CSS share the same palette. The default is slate. */
 @theme static {
-  --color-canvas: #282a36;
-  --color-surface: #393b46;
-  --color-line: #484a56;
-  --color-edge: #626470;
+  --color-canvas: #1e1f27;
+  --color-surface: #282a36;
+  --color-line: #3b3d49;
+  --color-edge: #585b69;
   --color-faint: #90919d;
-  --color-muted: #afb0bb;
-  --color-secondary: #c3c4cc;
-  --color-body: #d9d9df;
-  --color-heading: #ececf0;
-  --color-ink: #f8f8f6;
+  --color-muted: #aeb2c0;
+  --color-secondary: #c9cdd8;
+  --color-body: #dedfe6;
+  --color-heading: #f1f2f7;
+  --color-ink: #fcfcff;
 
-  --color-accent: #c1c4d7;
-  --color-link: #cfd2e6;
-  --color-highlight: #e0e2f1;
-  --color-selected: #f7f7fa;
-  --color-companion: #bdb3cd;
-  --color-companion-ink: #e1d9ed;
-  --color-action: #595c72;
-  --color-launch: #63657d;
-  --color-launch-end: #515468;
-  --color-hero: #32343f;
+  --color-accent: #319aff;
+  --color-link: #66b7ff;
+  --color-highlight: #a4d3ff;
+  --color-selected: #fff;
+  --color-companion: #83adc9;
+  --color-companion-ink: #a5d5ff;
+  --color-action: #106dc6;
+  --color-launch: #1074d3;
+  --color-launch-end: #0967bf;
+  --color-hero: #282a36;
 
   --radius-control: 10px;
   --radius-inset: 12px;

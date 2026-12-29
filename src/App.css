@@ -59,15 +59,30 @@
 }
 
 @layer utilities {
-  /* 暮蓝以炭灰为底，侧栏和卡片依次提亮，保留封面本身的色彩。 */
+  /* 暮蓝以炭灰为底，亮蓝用于导航选中态、图标和主操作。 */
   :root[data-theme="slate"] {
     & .app-sidebar {
-      background: #31333e;
+      --color-secondary: #e1e3eb;
+      background: #2e303d;
       border-right-color: rgb(255 255 255 / 0.06);
     }
 
+    & .app-sidebar .nav-current {
+      --color-link: var(--color-selected);
+      --color-highlight: var(--color-selected);
+      background: #214d81;
+    }
+
+    & .app-sidebar .nav-current::before {
+      background: #1b8dff;
+    }
+
+    & .library-metric svg {
+      color: #46a5ff;
+    }
+
     & .launch-button {
-      box-shadow: inset 0 1px rgb(255 255 255 / 0.28), 0 3px 8px rgb(0 0 0 / 0.22);
+      box-shadow: inset 0 1px rgb(255 255 255 / 0.28), 0 3px 9px rgb(0 0 0 / 0.17);
     }
 
     & .spotlight {

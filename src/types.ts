@@ -17,13 +17,13 @@ export const THEME_PRESETS: {
     id: "system",
     name: "跟随系统",
     desc: "自动随系统浅色 / 深色模式切换配色",
-    swatches: ["#faf6f8", "#282a36", "#c1c4d7"],
+    swatches: ["#faf6f8", "#1e1f27", "#319aff"],
   },
   {
     id: "slate",
     name: "柔和暮蓝",
     desc: "低对比度护眼深灰蓝，久看不累眼",
-    swatches: ["#282a36", "#393b46", "#c1c4d7"],
+    swatches: ["#1e1f27", "#282a36", "#319aff"],
   },
   {
     id: "sakura",
