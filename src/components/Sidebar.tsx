@@ -75,7 +75,7 @@ function CollectionNavItem({
     >
       <button
         onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+        className="nav-press flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
       >
         <FolderClosed
           className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
@@ -198,7 +198,7 @@ export function Sidebar({
         <div>
           <button
             onClick={() => onSelectNav("home")}
-            className={`relative overflow-hidden mb-4 flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
+            className={`nav-press relative overflow-hidden mb-4 flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
               isHomeActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
             }`}
           >
@@ -221,7 +221,7 @@ export function Sidebar({
                 <button
                   key={item.id}
                   onClick={() => onSelectNav(item.id)}
-                  className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
+                  className={`nav-press relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                     active ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
                   }`}
                 >
@@ -286,7 +286,7 @@ export function Sidebar({
           <nav className="space-y-1">
             <button
               onClick={() => onSelectNav("journal")}
-              className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
+              className={`nav-press relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                 isJournalActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
@@ -310,7 +310,7 @@ export function Sidebar({
             </button>
             <button
               onClick={() => onSelectNav("stats")}
-              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
+              className={`nav-press relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                 isStatsActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
@@ -323,7 +323,7 @@ export function Sidebar({
             </button>
             <button
               onClick={() => onSelectNav("settings")}
-              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
+              className={`nav-press relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                 isSettingsActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >

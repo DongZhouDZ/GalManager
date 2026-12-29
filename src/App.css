@@ -2,6 +2,22 @@
 @import "./theme.css";
 
 @layer components {
+  /* 收藏夹的主按钮借用整行的定位和裁剪，编辑、删除按钮单独响应。 */
+  .nav-press::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: rgb(255 255 255 / 0.08);
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+
+  .nav-press:active::after {
+    opacity: 1;
+    transition-duration: 0s;
+  }
+
   .nav-current {
     background: color-mix(in srgb, var(--color-accent) 14%, transparent);
     color: var(--color-selected);
