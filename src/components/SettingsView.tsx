@@ -573,7 +573,7 @@ export function SettingsView({
                   <motion.span
                     layoutId="settings-nav-active"
                     transition={{ duration: 0.24, ease: EASE_OUT }}
-                    className="absolute inset-0 rounded-xl border border-accent/30 bg-accent/15"
+                    className="absolute inset-0 rounded-inset border border-accent/30 bg-accent/15"
                   />
                 )}
                 {active && (
@@ -625,7 +625,7 @@ export function SettingsView({
           </div>
 
         {/* 主题配色预设 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center gap-2.5">
             <Palette className="h-5 w-5 text-link" />
             <div>
@@ -646,7 +646,7 @@ export function SettingsView({
                   key={preset.id}
                   type="button"
                   onClick={(e) => handleSelectTheme(preset.id, e)}
-                  className={`flex items-center justify-between rounded-2xl border p-3.5 text-left transition active:scale-[0.99] cursor-pointer ${
+                  className={`flex items-center justify-between rounded-panel border p-3.5 text-left transition active:scale-[0.99] cursor-pointer ${
                     preset.id === "system" ? "sm:col-span-2" : ""
                   } ${
                     active
@@ -670,7 +670,7 @@ export function SettingsView({
                       <span
                         key={i}
                         style={{ backgroundColor: hex }}
-                        className="h-5 w-5 rounded-full border border-white/20 shadow"
+                        className="h-5 w-5 rounded-full border border-line shadow-sm"
                       />
                     ))}
                   </div>
@@ -681,7 +681,7 @@ export function SettingsView({
         </div>
 
         {/* 启动默认页面 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <Home className="h-5 w-5 text-companion-ink" />
@@ -694,7 +694,7 @@ export function SettingsView({
                 </p>
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
+            <div className="inline-flex rounded-inset border border-line bg-canvas p-1 text-xs font-medium">
               {(
                 [
                   { id: "home", label: "主页" },
@@ -710,13 +710,13 @@ export function SettingsView({
                       setStartupPage(opt.id);
                       void persistSettings({ startupPage: opt.id });
                     }}
-                    className={`relative overflow-hidden rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
                         ? "border-accent/30 bg-accent/20 text-selected"
                         : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
-                    <span className="relative z-10">{opt.label}</span>
+                    <span>{opt.label}</span>
                   </button>
                 );
               })}
@@ -725,7 +725,7 @@ export function SettingsView({
         </div>
 
         {/* 关闭主窗口行为 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <Power className="h-5 w-5 text-link" />
@@ -738,7 +738,7 @@ export function SettingsView({
                 </p>
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
+            <div className="inline-flex rounded-inset border border-line bg-canvas p-1 text-xs font-medium">
               {(
                 [
                   { id: "ask", label: "每次询问" },
@@ -755,13 +755,13 @@ export function SettingsView({
                       setCloseAction(opt.id);
                       void persistSettings({ closeAction: opt.id });
                     }}
-                    className={`relative overflow-hidden rounded-lg border px-3 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`rounded-lg border px-3 py-1.5 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
                         ? "border-accent/30 bg-accent/20 text-selected"
                         : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
-                    <span className="relative z-10">{opt.label}</span>
+                    <span>{opt.label}</span>
                   </button>
                 );
               })}
@@ -770,7 +770,7 @@ export function SettingsView({
         </div>
 
         {/* 界面动效偏好 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <Blend className="h-5 w-5 text-link" />
@@ -793,7 +793,7 @@ export function SettingsView({
         </div>
 
         {/* 隐私设置（归入外观与常规） */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Shield className="h-5 w-5 text-link" />
@@ -833,7 +833,7 @@ export function SettingsView({
         </div>
 
         {/* 游戏内快捷记录与抓拍（第二期全局快捷键） */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <Camera className="h-5 w-5 text-link" />
@@ -864,7 +864,7 @@ export function SettingsView({
             }`}
           >
             {/* 静默截图快捷键 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-inset border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
                 <div className="text-xs font-medium text-heading">
                   静默即时截图
@@ -908,7 +908,7 @@ export function SettingsView({
             </div>
 
             {/* 悬浮速记窗快捷键 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-inset border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
                 <div className="text-xs font-medium text-heading">
                   截屏并唤醒悬浮速记窗
@@ -952,7 +952,7 @@ export function SettingsView({
             </div>
 
             {/* 抓拍范围 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-inset border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
                 <div className="text-xs font-medium text-heading">
                   截屏范围模式
@@ -962,7 +962,7 @@ export function SettingsView({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-xl border border-line bg-surface p-0.5 text-xs">
+                <div className="inline-flex rounded-inset border border-line bg-surface p-0.5 text-xs">
                   {(
                     [
                       { id: "auto", label: "自动识别" },
@@ -999,7 +999,7 @@ export function SettingsView({
             </div>
 
             {/* 静默截图保存方式 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-inset border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
                 <div className="text-xs font-medium text-heading">
                   静默截图保存方式
@@ -1008,7 +1008,7 @@ export function SettingsView({
                   「退出后挑选整理」会先暂存截图不刷屏，退出游戏后再挑图汇总写成图文履历
                 </div>
               </div>
-              <div className="inline-flex rounded-xl border border-line bg-surface p-0.5 text-xs">
+              <div className="inline-flex rounded-inset border border-line bg-surface p-0.5 text-xs">
                 {(
                   [
                     { id: "inbox", label: "退出后挑选整理（推荐）" },
@@ -1035,7 +1035,7 @@ export function SettingsView({
             </div>
 
             {/* 截图保存格式 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-inset border border-line/80 bg-canvas/60 px-4 py-3">
               <div>
                 <div className="text-xs font-medium text-heading">
                   截图保存格式
@@ -1044,7 +1044,7 @@ export function SettingsView({
                   「高质量 JPG」清晰度几乎无损但体积小 10 倍，长期堆积更省硬盘与备份空间
                 </div>
               </div>
-              <div className="inline-flex rounded-xl border border-line bg-surface p-0.5 text-xs">
+              <div className="inline-flex rounded-inset border border-line bg-surface p-0.5 text-xs">
                 {(
                   [
                     { id: "jpg", label: "高质量 JPG（推荐）" },
@@ -1081,7 +1081,7 @@ export function SettingsView({
         </div>
 
         {/* 退出游戏后的顺手记一笔提示开关 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <Bell className="h-5 w-5 text-companion-ink" />
@@ -1121,7 +1121,7 @@ export function SettingsView({
         </div>
 
         {/* 转区工具配置 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center gap-2.5">
             <Globe className="h-5 w-5 text-companion-ink" />
             <div>
@@ -1161,7 +1161,7 @@ export function SettingsView({
         </div>
 
         {/* Magpie 超分联动 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center gap-2.5">
             <Maximize2 className="h-5 w-5 text-link" />
             <div>
@@ -1228,7 +1228,7 @@ export function SettingsView({
         </div>
 
         {/* 自动封面补全与优先数据源 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-4">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <ImageDown className="h-5 w-5 text-companion-ink" />
@@ -1262,7 +1262,7 @@ export function SettingsView({
                 优先使用所选数据源，未找到时自动尝试另一数据源
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
+            <div className="inline-flex rounded-inset border border-line bg-canvas p-1 text-xs font-medium">
               {(
                 [
                   { id: "vndb", label: "VNDB 优先" },
@@ -1278,13 +1278,13 @@ export function SettingsView({
                       setPreferredSource(opt.id);
                       void persistSettings({ preferredSource: opt.id });
                     }}
-                    className={`relative overflow-hidden rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
                         ? "border-accent/30 bg-accent/20 text-selected"
                         : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
-                    <span className="relative z-10">{opt.label}</span>
+                    <span>{opt.label}</span>
                   </button>
                 );
               })}
@@ -1301,7 +1301,7 @@ export function SettingsView({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
+              <div className="inline-flex rounded-inset border border-line bg-canvas p-1 text-xs font-medium">
                 {(
                   [
                     { id: "zh", label: "中文优先" },
@@ -1317,13 +1317,13 @@ export function SettingsView({
                         setTitleLanguage(opt.id);
                         void persistSettings({ titleLanguage: opt.id });
                       }}
-                      className={`relative overflow-hidden rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                      className={`rounded-lg border px-3 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                         active
                           ? "border-accent/30 bg-accent/20 text-selected"
                           : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                       }`}
                     >
-                      <span className="relative z-10">{opt.label}</span>
+                      <span>{opt.label}</span>
                     </button>
                   );
                 })}
@@ -1373,7 +1373,7 @@ export function SettingsView({
         </div>
 
         {/* 本地数据库信息 */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6 space-y-3">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6 space-y-3">
           <div className="flex items-center gap-2.5">
             <Database className="h-5 w-5 text-success" />
             <div>
@@ -1471,7 +1471,7 @@ export function SettingsView({
         </div>
 
         {/* 快速上手引导（归入数据与关于） */}
-        <div className="rounded-2xl border border-line/80 bg-surface/60 p-6">
+        <div className="rounded-panel border border-line/80 bg-surface/60 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <BookOpen className="h-5 w-5 text-companion-ink" />
@@ -1496,10 +1496,10 @@ export function SettingsView({
         </div>
 
         {/* 软件版本与联网更新 */}
-        <div className="rounded-2xl border border-line bg-surface/70 p-5 space-y-3">
+        <div className="rounded-panel border border-line bg-surface/70 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-highlight">
+              <div className="flex h-9 w-9 items-center justify-center rounded-inset bg-accent/15 text-highlight">
                 <ArrowUpCircle className="h-4 w-4" />
               </div>
               <div>
@@ -1532,9 +1532,9 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenUpdateModal}
-                  className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-control bg-action px-3.5 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-control bg-action px-3.5 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
                 >
-                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5">
                     <PackageOpen className="h-3.5 w-3.5" />
                     查看 v{availableUpdate.latestVersion}
                   </span>
@@ -1590,7 +1590,7 @@ export function SettingsView({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-success">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-panel border border-emerald-500/30 bg-emerald-500/15 text-success">
                     <Archive className="h-5 w-5" />
                   </div>
                   <div>
@@ -1612,7 +1612,7 @@ export function SettingsView({
               </div>
 
               <div className="mt-4 space-y-2.5">
-                <div className="flex items-start gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-3.5">
+                <div className="flex items-start gap-3 rounded-panel border border-accent/40 bg-accent/10 p-3.5">
                   <input
                     type="checkbox"
                     checked
@@ -1634,7 +1634,7 @@ export function SettingsView({
                 </div>
 
                 <label
-                  className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                  className={`flex items-start gap-3 rounded-panel border p-3.5 transition cursor-pointer ${
                     exportIncludeJournalImages
                       ? "border-accent/50 bg-accent/10"
                       : "border-line bg-surface/60 hover:border-edge"
@@ -1660,7 +1660,7 @@ export function SettingsView({
                 </label>
 
                 <label
-                  className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                  className={`flex items-start gap-3 rounded-panel border p-3.5 transition cursor-pointer ${
                     exportIncludeSaves
                       ? "border-accent/50 bg-accent/10"
                       : "border-line bg-surface/60 hover:border-edge"
@@ -1684,7 +1684,7 @@ export function SettingsView({
                 </label>
 
                 <label
-                  className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                  className={`flex items-start gap-3 rounded-panel border p-3.5 transition cursor-pointer ${
                     exportIncludeCovers
                       ? "border-accent/50 bg-accent/10"
                       : "border-line bg-surface/60 hover:border-edge"

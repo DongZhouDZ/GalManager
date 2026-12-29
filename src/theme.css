@@ -23,14 +23,30 @@
   --color-hero: #20243e;
 
   --radius-control: 10px;
+  --radius-inset: 12px;
+  --radius-launch: 16px;
   --radius-panel: 16px;
+  --radius-feature: 24px;
   --radius-dialog: 22px;
+  --color-running: #106248;
   --color-danger: #ffa2b2;
   --color-success: #72dfb5;
   --color-info: #8fd6ff;
   --color-warning: #f3c574;
   --color-warm: #ffb481;
   --color-blush: #f7add6;
+
+  /* 路线使用原有色点，文字按主题单独配色。 */
+  --color-route-black: #c6d1e4;
+  --color-route-silver: #e7ebf4;
+  --color-route-gold: #ffcc68;
+  --color-route-brown: #f0bb95;
+  --color-route-orange: #ffb47b;
+  --color-route-pink: #ffaad7;
+  --color-route-crimson: #ff99ae;
+  --color-route-violet: #cfbaff;
+  --color-route-sky: #80d7ff;
+  --color-route-emerald: #6ae5bd;
 }
 
 /* Tailwind otherwise compiles literal shadow colors into each utility. */
@@ -122,6 +138,18 @@
   --color-warning: #794300;
   --color-warm: #853907;
   --color-blush: #982958;
+
+  /* 路线使用原有色点，文字按主题单独配色。 */
+  --color-route-black: #27344b;
+  --color-route-silver: #464d60;
+  --color-route-gold: #744000;
+  --color-route-brown: #622f19;
+  --color-route-orange: #813606;
+  --color-route-pink: #8a2055;
+  --color-route-crimson: #8e1235;
+  --color-route-violet: #5828a1;
+  --color-route-sky: #034e78;
+  --color-route-emerald: #00583d;
   --elevation-card: 0 1px 3px rgb(77 32 54 / 0.05), 0 4px 14px -8px rgb(77 32 54 / 0.14);
   --elevation-raised: 0 10px 24px -9px rgb(77 32 54 / 0.24);
   --elevation-menu: 0 2px 6px rgb(68 40 54 / 0.07), 0 12px 32px -8px rgb(68 40 54 / 0.18);

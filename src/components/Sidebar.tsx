@@ -69,29 +69,23 @@ function CollectionNavItem({
 }) {
   return (
     <div
-      className={`group relative overflow-hidden flex items-center justify-between rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.99] ${
+      className={`group relative overflow-hidden flex items-center justify-between rounded-control border px-3 py-2 text-sm transition-colors duration-200 ${
         active ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
       }`}
     >
       <button
         onClick={onSelect}
-        className="relative z-10 flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+        className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
       >
-        <motion.span
-          animate={active ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-          transition={{ duration: 0.24, ease: EASE_OUT }}
-          className="inline-flex shrink-0"
-        >
-          <FolderClosed
-            className={`h-4 w-4 transition-colors duration-200 ${
-              active ? "text-link" : "text-muted"
-            }`}
-          />
-        </motion.span>
+        <FolderClosed
+          className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+            active ? "text-link" : "text-muted"
+          }`}
+        />
         <span className="truncate">{col.name}</span>
       </button>
 
-      <div className="relative z-10 ml-1 flex items-center gap-1">
+      <div className="ml-1 flex items-center gap-1">
         <button
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
@@ -189,7 +183,7 @@ export function Sidebar({
         <img
           src={appLogo}
           alt="GalManager"
-          className="h-9 w-9 shrink-0 rounded-xl shadow-card"
+          className="h-9 w-9 shrink-0 rounded-inset shadow-card"
         />
         <div>
           <h1 className="text-base font-semibold tracking-tight text-ink">
@@ -204,22 +198,16 @@ export function Sidebar({
         <div>
           <button
             onClick={() => onSelectNav("home")}
-            className={`relative overflow-hidden mb-4 flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+            className={`relative overflow-hidden mb-4 flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
               isHomeActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
             }`}
           >
-            <motion.span
-              animate={isHomeActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-              transition={{ duration: 0.24, ease: EASE_OUT }}
-              className="relative z-10 inline-flex"
-            >
-              <House
-                className={`h-4 w-4 transition-colors duration-200 ${
-                  isHomeActive ? "text-link" : "text-muted"
-                }`}
-              />
-            </motion.span>
-            <span className="relative z-10">主页</span>
+            <House
+              className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+                isHomeActive ? "text-link" : "text-muted"
+              }`}
+            />
+            <span>主页</span>
           </button>
 
           <div className="px-2.5 mb-2 text-[11px] font-medium tracking-widest text-muted">
@@ -233,26 +221,20 @@ export function Sidebar({
                 <button
                   key={item.id}
                   onClick={() => onSelectNav(item.id)}
-                  className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+                  className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                     active ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
                   }`}
                 >
-                  <span className="relative z-10 flex items-center gap-2.5">
-                    <motion.span
-                      animate={active ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-                      transition={{ duration: 0.24, ease: EASE_OUT }}
-                      className="inline-flex"
-                    >
-                      <Icon
-                        className={`h-4 w-4 transition-colors duration-200 ${
-                          active ? "text-link" : "text-muted"
-                        }`}
-                      />
-                    </motion.span>
+                  <span className="flex items-center gap-2.5">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+                        active ? "text-link" : "text-muted"
+                      }`}
+                    />
                     {item.label}
                   </span>
                   <span
-                    className={`relative z-10 tabular-nums px-2 py-0.5 text-xs transition-colors duration-200 ${
+                    className={`tabular-nums px-2 py-0.5 text-xs transition-colors duration-200 ${
                       active
                         ? "text-highlight"
                         : "text-muted"
@@ -304,26 +286,20 @@ export function Sidebar({
           <nav className="space-y-1">
             <button
               onClick={() => onSelectNav("journal")}
-              className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`relative overflow-hidden flex w-full items-center justify-between rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                 isJournalActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
-              <span className="relative z-10 flex items-center gap-2.5">
-                <motion.span
-                  animate={isJournalActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-                  transition={{ duration: 0.24, ease: EASE_OUT }}
-                  className="inline-flex"
-                >
-                  <NotebookText
-                    className={`h-4 w-4 transition-colors duration-200 ${
-                      isJournalActive ? "text-link" : "text-muted"
-                    }`}
-                  />
-                </motion.span>
+              <span className="flex items-center gap-2.5">
+                <NotebookText
+                  className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+                    isJournalActive ? "text-link" : "text-muted"
+                  }`}
+                />
                 游玩履历
               </span>
               <span
-                className={`relative z-10 tabular-nums px-2 py-0.5 text-xs transition-colors duration-200 ${
+                className={`tabular-nums px-2 py-0.5 text-xs transition-colors duration-200 ${
                   isJournalActive
                     ? "text-highlight"
                     : "text-muted"
@@ -334,41 +310,29 @@ export function Sidebar({
             </button>
             <button
               onClick={() => onSelectNav("stats")}
-              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                 isStatsActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
-              <motion.span
-                animate={isStatsActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-                transition={{ duration: 0.24, ease: EASE_OUT }}
-                className="relative z-10 inline-flex"
-              >
-                <ChartNoAxesColumn
-                  className={`h-4 w-4 transition-colors duration-200 ${
-                    isStatsActive ? "text-link" : "text-muted"
-                  }`}
-                />
-              </motion.span>
-              <span className="relative z-10">统计总览</span>
+              <ChartNoAxesColumn
+                className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+                  isStatsActive ? "text-link" : "text-muted"
+                }`}
+              />
+              <span>统计总览</span>
             </button>
             <button
               onClick={() => onSelectNav("settings")}
-              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`relative overflow-hidden flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-sm transition-colors duration-200 cursor-pointer ${
                 isSettingsActive ? NAV_ACTIVE_CLS : NAV_IDLE_CLS
               }`}
             >
-              <motion.span
-                animate={isSettingsActive ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-                transition={{ duration: 0.24, ease: EASE_OUT }}
-                className="relative z-10 inline-flex"
-              >
-                <Settings
-                  className={`h-4 w-4 transition-colors duration-200 ${
-                    isSettingsActive ? "text-link" : "text-muted"
-                  }`}
-                />
-              </motion.span>
-              <span className="relative z-10">系统设置</span>
+              <Settings
+                className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+                  isSettingsActive ? "text-link" : "text-muted"
+                }`}
+              />
+              <span>系统设置</span>
             </button>
           </nav>
         </div>
@@ -381,7 +345,7 @@ export function Sidebar({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.97 }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
-              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-2"
+              className="rounded-inset border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-2"
             >
               <div className="flex items-center gap-2 text-xs font-medium text-success">
                 <span className="relative flex h-2 w-2">
@@ -431,14 +395,14 @@ export function Sidebar({
             >
               <button
                 onClick={onOpenUpdateModal}
-                className="relative overflow-hidden flex w-full items-center justify-between rounded-control border border-accent/35 bg-accent/10 px-3 py-2 text-xs font-medium text-selected hover:bg-accent/20 active:scale-[0.98] transition cursor-pointer"
+                className="flex w-full items-center justify-between rounded-control border border-accent/35 bg-accent/10 px-3 py-2 text-xs font-medium text-selected hover:bg-accent/20 active:scale-[0.98] transition cursor-pointer"
                 title={`点击查看 v${availableUpdate.latestVersion} 更新详情`}
               >
-                <span className="relative z-10 flex items-center gap-2">
+                <span className="flex items-center gap-2">
                   <ArrowUpCircle className="h-4 w-4 text-link" />
                   发现新版本
                 </span>
-                <span className="relative z-10 rounded-full bg-accent/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-selected">
+                <span className="rounded-full bg-accent/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-selected">
                   v{availableUpdate.latestVersion}
                 </span>
               </button>
@@ -448,14 +412,14 @@ export function Sidebar({
 
         <button
           onClick={onToggleNsfwBlur}
-          className={`relative overflow-hidden flex w-full items-center justify-between rounded-control px-3 py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer border active:scale-[0.98] ${
+          className={`flex w-full items-center justify-between rounded-control px-3 py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer border active:scale-[0.98] ${
             nsfwBlur
               ? "border-accent/30 bg-accent/10 text-selected"
               : "border-line bg-surface/70 text-secondary hover:text-heading"
           }`}
           title="开启后将自动模糊标记为 NSFW 的封面图"
         >
-          <span className="relative z-10 flex items-center gap-2">
+          <span className="flex items-center gap-2">
             {nsfwBlur ? (
               <EyeOff className="h-4 w-4 text-link" />
             ) : (
@@ -463,7 +427,7 @@ export function Sidebar({
             )}
             NSFW 封面模糊
           </span>
-          <span className="relative z-10 text-[11px] opacity-80">
+          <span className="text-[11px] opacity-80">
             {nsfwBlur ? "已开启" : "已关闭"}
           </span>
         </button>

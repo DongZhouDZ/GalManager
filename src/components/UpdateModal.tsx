@@ -322,12 +322,12 @@ export function UpdateModal({
         exit={{ opacity: 0, scale: 0.98, y: 6 }}
         transition={SPRING_GENTLE}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface shadow-dialog"
+        className="w-full max-w-lg overflow-hidden rounded-dialog border border-line bg-canvas shadow-dialog"
       >
         {/* 顶部标题栏 */}
         <div className="flex items-center justify-between border-b border-line/80 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-highlight ring-1 ring-accent/30">
+            <div className="flex h-9 w-9 items-center justify-center rounded-inset bg-accent/15 text-highlight ring-1 ring-accent/30">
               <PackageOpen className="h-4.5 w-4.5" />
             </div>
             <div>
@@ -391,7 +391,7 @@ export function UpdateModal({
             <div className="mb-1.5 text-xs font-medium text-secondary">
               更新说明
             </div>
-            <div className="max-h-52 overflow-y-auto rounded-xl border border-line/80 bg-canvas/60 p-3.5">
+            <div className="max-h-52 overflow-y-auto rounded-inset border border-line/80 bg-canvas/60 p-3.5">
               <ReleaseNotesMarkdown
                 content={updateInfo.releaseNotes}
                 onOpenLink={(href) =>
@@ -405,7 +405,7 @@ export function UpdateModal({
 
           {/* 下载进度条 */}
           {downloading && (
-            <div className="space-y-2 rounded-xl border border-accent/25 bg-accent/5 p-3.5">
+            <div className="space-y-2 rounded-inset border border-accent/25 bg-accent/5 p-3.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-selected">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -467,9 +467,9 @@ export function UpdateModal({
               type="button"
               disabled={downloading}
               onClick={handleDownloadAndInstall}
-              className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-control bg-action px-4 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-control bg-action px-4 py-2 text-xs font-medium text-white hover:brightness-105 active:scale-[0.98] transition disabled:opacity-60 cursor-pointer"
             >
-              <span className="relative z-10 inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5">
                 {downloading ? (
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                 ) : (

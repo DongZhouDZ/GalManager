@@ -368,7 +368,7 @@ export function JournalEditorModal({
         {/* 顶栏 */}
         <div className="flex items-center justify-between border-b border-line/80 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/30 bg-accent/15 text-link">
+            <div className="flex h-9 w-9 items-center justify-center rounded-inset border border-accent/30 bg-accent/15 text-link">
               <Camera className="h-4.5 w-4.5" />
             </div>
             <div>
@@ -425,7 +425,7 @@ export function JournalEditorModal({
 
           {/* 记录类型 + 关联游玩时长徽章 */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl border border-line bg-surface/70 p-1 text-xs font-medium">
+            <div className="inline-flex rounded-inset border border-line bg-surface/70 p-1 text-xs font-medium">
               {(
                 [
                   { id: "note", label: "图文日记", icon: NotebookPen },
@@ -440,14 +440,14 @@ export function JournalEditorModal({
                     key={item.id}
                     type="button"
                     onClick={() => setEntryType(item.id)}
-                    className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
                       active
                         ? "border-accent/35 bg-accent/20 text-selected"
                         : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
                     }`}
                   >
-                    <Icon className="relative z-10 h-3.5 w-3.5" />
-                    <span className="relative z-10">{item.label}</span>
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
@@ -538,7 +538,7 @@ export function JournalEditorModal({
                 }
               }}
               rows={4}
-              className="w-full resize-y rounded-2xl border border-line bg-surface/70 p-3.5 text-sm leading-relaxed text-ink outline-none focus:border-accent/60"
+              className="w-full resize-y rounded-panel border border-line bg-surface/70 p-3.5 text-sm leading-relaxed text-ink outline-none focus:border-accent/60"
             />
           </div>
 
@@ -571,7 +571,7 @@ export function JournalEditorModal({
               }}
               onDragLeave={() => setDragOver(false)}
               onDrop={handleDrop}
-              className={`rounded-2xl border border-dashed p-3 transition ${
+              className={`rounded-panel border border-dashed p-3 transition ${
                 dragOver
                   ? "border-link bg-accent/10"
                   : "border-line bg-surface/40"
@@ -593,7 +593,7 @@ export function JournalEditorModal({
                   {images.map((img, idx) => (
                     <div
                       key={`${img.imagePath}-${idx}`}
-                      className="group relative overflow-hidden rounded-xl border border-line bg-canvas"
+                      className="group relative overflow-hidden rounded-inset border border-line bg-canvas"
                     >
                       <div className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden bg-surface/80">
                         <img
@@ -739,7 +739,7 @@ export function JournalEditorModal({
           </div>
 
           {/* 整条剧透折叠开关 */}
-          <label className="flex items-center justify-between rounded-2xl border border-line/80 bg-surface/50 px-4 py-3 cursor-pointer">
+          <label className="flex items-center justify-between rounded-panel border border-line/80 bg-surface/50 px-4 py-3 cursor-pointer">
             <div className="flex items-center gap-2.5">
               <EyeOff className="h-4 w-4 text-warning" />
               <div>

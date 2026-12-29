@@ -203,7 +203,7 @@ export function PendingScreenshotsModal({
         {/* 顶栏 */}
         <div className="flex items-center justify-between border-b border-line/80 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/30 bg-accent/15 text-link">
+            <div className="flex h-9 w-9 items-center justify-center rounded-inset border border-accent/30 bg-accent/15 text-link">
               <Camera className="h-4.5 w-4.5" />
             </div>
             <div>
@@ -252,7 +252,7 @@ export function PendingScreenshotsModal({
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {visibleShots.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-surface/80 text-muted">
+              <div className="flex h-12 w-12 items-center justify-center rounded-panel border border-line bg-surface/80 text-muted">
                 <Camera className="h-6 w-6" />
               </div>
               <p className="mt-3 text-sm font-medium text-body">
@@ -293,7 +293,7 @@ export function PendingScreenshotsModal({
                     <div
                       key={shot.id}
                       onClick={() => toggleOne(shot.id)}
-                      className={`group relative overflow-hidden rounded-2xl border transition cursor-pointer ${
+                      className={`group relative overflow-hidden rounded-panel border transition cursor-pointer ${
                         selected
                           ? "border-accent/70 bg-accent/10 ring-2 ring-accent/25"
                           : "border-line bg-surface/70 hover:border-edge"

@@ -53,7 +53,7 @@ export function ConfirmDialog({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-panel border ${
                 danger
                   ? "border-rose-500/30 bg-rose-500/15 text-danger"
                   : "border-accent/30 bg-accent/15 text-link"

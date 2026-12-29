@@ -35,6 +35,7 @@ import {
   formatPlayTime,
   resolveImageSrc,
 } from "../api";
+import { PlayTimeValue } from "./LibraryMetric";
 import { toLocalDateKey } from "../playtimeStats";
 import {
   JOURNAL_TYPE_META,
@@ -510,7 +511,7 @@ export function GameDetail({
                 e.stopPropagation();
                 onContextMenuGame(game, e.clientX, e.clientY);
               }}
-              className="overflow-hidden rounded-2xl border border-white/15 bg-surface shadow-raised aspect-[3/4]"
+              className="overflow-hidden rounded-panel border border-white/15 bg-surface shadow-raised aspect-[3/4]"
             >
               {coverSrc ? (
                 <FadeImage
@@ -589,7 +590,7 @@ export function GameDetail({
               {isRunning ? (
                 <button
                   onClick={() => onStop(game.id)}
-                  className="inline-flex items-center gap-2.5 rounded-2xl bg-rose-600 px-7 py-3 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center gap-2.5 rounded-launch bg-rose-600 px-7 py-3 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] cursor-pointer"
                 >
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
@@ -610,7 +611,7 @@ export function GameDetail({
               ) : (
                 <button
                   onClick={() => onLaunch(game)}
-                  className="inline-flex items-center gap-2.5 rounded-2xl launch-button px-7 py-3 text-sm font-semibold text-white transition hover:brightness-105 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center gap-2.5 rounded-launch launch-button px-7 py-3 text-sm font-semibold text-white transition hover:brightness-105 active:scale-[0.98] cursor-pointer"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   开始游戏
@@ -621,7 +622,7 @@ export function GameDetail({
               {game.launchType !== "steam" && (
                 <button
                   onClick={handleToggleLe}
-                  className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-medium transition cursor-pointer ${
+                  className={`inline-flex items-center gap-2 rounded-control border px-4 py-3 text-xs font-medium transition cursor-pointer ${
                     game.useLocaleEmulator
                       ? "border-companion/40 bg-companion/15 text-companion-ink"
                       : "border-line bg-surface/80 text-secondary hover:text-heading"
@@ -636,7 +637,7 @@ export function GameDetail({
               {/* Magpie 超分开关 */}
               <button
                 onClick={handleToggleMagpie}
-                className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-2 rounded-control border px-4 py-3 text-xs font-medium transition cursor-pointer ${
                   game.useMagpie
                     ? "border-accent/40 bg-accent/15 text-selected"
                     : "border-line bg-surface/80 text-secondary hover:text-heading"
@@ -657,28 +658,28 @@ export function GameDetail({
                   dotClass: STATUS_META[st].dotClass,
                 }))}
                 onChange={(val) => handleStatusChange(val)}
-                buttonClassName="rounded-2xl px-4 py-3 font-medium"
+                buttonClassName="px-4 py-3 font-medium"
               />
             </div>
 
             {/* 游玩数据条 */}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-line/80 bg-surface/60 p-4">
+              <div className="rounded-panel border border-line/80 bg-surface/60 p-4">
                 <div className="text-xs text-muted">累计游玩时长</div>
-                <div className="mt-1 flex items-center gap-2 text-lg font-semibold text-ink">
+                <div className="mt-1 flex items-center gap-2 text-lg font-semibold tabular-nums text-ink">
                   <Clock className="h-4 w-4 text-link" />
-                  {formatPlayTime(game.playTimeSeconds)}
+                  <PlayTimeValue seconds={game.playTimeSeconds} />
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-line/80 bg-surface/60 p-4">
+              <div className="rounded-panel border border-line/80 bg-surface/60 p-4">
                 <div className="text-xs text-muted">上次游玩</div>
-                <div className="mt-1 text-lg font-semibold text-ink">
+                <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
                   {formatDateShort(game.lastPlayedAt)}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-line/80 bg-surface/60 p-4">
+              <div className="rounded-panel border border-line/80 bg-surface/60 p-4">
                 <div className="text-xs text-muted mb-1.5 flex items-center justify-between">
                   <span>
                     个人评分（
@@ -742,7 +743,7 @@ export function GameDetail({
             )}
 
             {/* 简介（长文本自动折叠，精确高度动画 + mask-image 自然渐隐） */}
-            <div className="mt-7 rounded-2xl border border-line/80 bg-surface/50 p-5">
+            <div className="mt-7 rounded-panel border border-line/80 bg-surface/50 p-5">
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-heading">
                   作品简介
@@ -818,7 +819,7 @@ export function GameDetail({
 
           {/* 个人笔记 + 游玩记录 */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <div className="rounded-2xl border border-line/80 bg-surface/50 p-5">
+            <div className="rounded-panel border border-line/80 bg-surface/50 p-5">
               <div className="mb-2.5 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-heading">
                   个人短评 / 攻略笔记
@@ -837,11 +838,11 @@ export function GameDetail({
                 onChange={(e) => setNotes(e.target.value)}
                 rows={5}
                 placeholder="记录攻略顺序、喜欢的角色、游玩感想..."
-                className="w-full resize-none rounded-xl border border-line bg-canvas/70 p-3 text-sm text-heading placeholder-muted outline-none focus:border-accent/50"
+                className="w-full resize-none rounded-control border border-line bg-canvas/70 p-3 text-sm text-heading placeholder-muted outline-none focus:border-accent/50"
               />
             </div>
 
-            <div className="rounded-2xl border border-line/80 bg-surface/50 p-5">
+            <div className="rounded-panel border border-line/80 bg-surface/50 p-5">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-heading">
@@ -959,7 +960,7 @@ export function GameDetail({
             const effectiveMode = hasRoutes ? journalDisplayMode : "grid";
             const previewEntries = journalEntries.slice(0, 6);
             return (
-              <div className="rounded-2xl border border-line/80 bg-surface/50 p-5">
+              <div className="rounded-panel border border-line/80 bg-surface/50 p-5">
                 <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <Camera className="h-4 w-4 text-link" />
@@ -1062,7 +1063,7 @@ export function GameDetail({
                           key={entry.id}
                           type="button"
                           onClick={() => onOpenJournalEntry(entry, 0)}
-                          className={`group flex flex-col overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 hover:border-accent/45 cursor-pointer ${
+                          className={`group flex flex-col overflow-hidden rounded-control border text-left transition hover:-translate-y-0.5 hover:border-accent/45 cursor-pointer ${
                             entry.entryType === "milestone"
                               ? "border-emerald-500/30 bg-emerald-500/5"
                               : "border-line/80 bg-canvas/60"

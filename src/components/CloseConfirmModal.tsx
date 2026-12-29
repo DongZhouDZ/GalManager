@@ -63,7 +63,7 @@ export function CloseConfirmModal({
           <>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-500/35 bg-amber-500/15 text-warning">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-panel border border-amber-500/35 bg-amber-500/15 text-warning">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
                 <div>
@@ -84,7 +84,7 @@ export function CloseConfirmModal({
               </button>
             </div>
 
-            <div className="mt-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-heading">
+            <div className="mt-4 rounded-panel border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-heading">
               当前正在统计{" "}
               <span className="font-semibold text-warning">
                 {runningTitles}
@@ -122,7 +122,7 @@ export function CloseConfirmModal({
           <>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-accent/30 bg-accent/15 text-link">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-panel border border-accent/30 bg-accent/15 text-link">
                   <Power className="h-5 w-5" />
                 </div>
                 <div>
@@ -147,7 +147,7 @@ export function CloseConfirmModal({
               <button
                 type="button"
                 onClick={() => setChoice("tray")}
-                className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                className={`flex w-full items-start justify-between gap-3 rounded-panel border p-3.5 text-left transition cursor-pointer ${
                   choice === "tray"
                     ? "border-accent bg-accent/10 ring-1 ring-accent/40"
                     : "border-line bg-surface/60 hover:border-edge"
@@ -155,7 +155,7 @@ export function CloseConfirmModal({
               >
                 <div className="flex items-start gap-3">
                   <div
-                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-inset border ${
                       choice === "tray"
                         ? "border-accent/40 bg-accent/20 text-highlight"
                         : "border-line bg-surface text-secondary"
@@ -189,7 +189,7 @@ export function CloseConfirmModal({
               <button
                 type="button"
                 onClick={() => setChoice("exit")}
-                className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                className={`flex w-full items-start justify-between gap-3 rounded-panel border p-3.5 text-left transition cursor-pointer ${
                   choice === "exit"
                     ? "border-accent bg-accent/10 ring-1 ring-accent/40"
                     : "border-line bg-surface/60 hover:border-edge"
@@ -197,7 +197,7 @@ export function CloseConfirmModal({
               >
                 <div className="flex items-start gap-3">
                   <div
-                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-inset border ${
                       choice === "exit"
                         ? "border-rose-500/40 bg-rose-500/20 text-danger"
                         : "border-line bg-surface text-secondary"

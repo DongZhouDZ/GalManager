@@ -378,7 +378,7 @@ export function QuickNoteWindow() {
           className="flex shrink-0 items-center justify-between border-b border-line/80 px-5 py-3 cursor-move"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-accent/30 bg-accent/15 text-link">
+            <div className="flex h-8 w-8 items-center justify-center rounded-inset border border-accent/30 bg-accent/15 text-link">
               <Camera className="h-4 w-4" />
             </div>
             <div>
@@ -423,7 +423,7 @@ export function QuickNoteWindow() {
           {/* 多图抓拍预览与缩略图条 */}
           <div className="space-y-2">
             {activeShot ? (
-              <div className="relative overflow-hidden rounded-2xl border border-line bg-surface/80">
+              <div className="relative overflow-hidden rounded-panel border border-line bg-surface/80">
                 <img
                   src={resolveImageSrc(activeShot.imagePath)}
                   alt=""
@@ -580,7 +580,7 @@ export function QuickNoteWindow() {
           </div>
 
           {/* 记录类型（对齐 JournalEditorModal 风格） */}
-          <div className="inline-flex rounded-xl border border-line bg-surface/70 p-1 text-xs font-medium">
+          <div className="inline-flex rounded-inset border border-line bg-surface/70 p-1 text-xs font-medium">
             {(
               [
                 { id: "note", label: "图文日记", icon: NotebookPen },
@@ -595,14 +595,14 @@ export function QuickNoteWindow() {
                   key={item.id}
                   type="button"
                   onClick={() => setEntryType(item.id)}
-                  className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 transition cursor-pointer ${
                     active
                       ? "border-accent/35 bg-accent/20 text-selected"
                       : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
                   }`}
                 >
-                  <Icon className="relative z-10 h-3.5 w-3.5" />
-                  <span className="relative z-10">{item.label}</span>
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
                 </button>
               );
             })}

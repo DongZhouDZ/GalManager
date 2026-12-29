@@ -235,7 +235,7 @@ export function AddToCollectionModal({
                   <div
                     key={game.id}
                     onClick={() => toggleOne(game.id)}
-                    className={`flex items-center gap-3 rounded-2xl border p-2.5 transition select-none ${
+                    className={`flex items-center gap-3 rounded-panel border p-2.5 transition select-none ${
                       already
                         ? "border-line/50 bg-surface/30 opacity-55"
                         : checked

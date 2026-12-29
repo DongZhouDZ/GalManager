@@ -69,7 +69,7 @@ export function GamePlaytimeChart({
   }
 
   return (
-    <div className="rounded-2xl border border-line/80 bg-surface/50 p-5 space-y-4">
+    <div className="rounded-panel border border-line/80 bg-surface/50 p-5 space-y-4">
       {/* 头部标题 + 尺度切换 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -86,7 +86,7 @@ export function GamePlaytimeChart({
           </span>
         </div>
 
-        <div className="inline-flex rounded-xl border border-line bg-canvas/80 p-0.5 text-[11px] font-medium">
+        <div className="inline-flex rounded-inset border border-line bg-canvas/80 p-0.5 text-[11px] font-medium">
           {(
             [
               { id: "day", label: "日" },
@@ -102,13 +102,13 @@ export function GamePlaytimeChart({
                 key={tab.id}
                 type="button"
                 onClick={() => switchMode(tab.id)}
-                className={`relative overflow-hidden rounded-lg px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                className={`rounded-lg px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                   active
                     ? "bg-accent/20 text-selected"
                     : "text-secondary hover:bg-line/70 hover:text-heading"
                 }`}
               >
-                <span className="relative z-10">{tab.label}</span>
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -181,7 +181,7 @@ export function GamePlaytimeChart({
       </div>
 
       {/* 交互式柱状图 */}
-      <div className="rounded-xl border border-line/60 bg-canvas/50 px-4 pt-6 pb-3">
+      <div className="rounded-inset border border-line/60 bg-canvas/50 px-4 pt-6 pb-3">
         <div
           key={`${periodMode}-${offset}-${dayKey}`}
           className="flex h-40 items-end gap-1 sm:gap-1.5"
@@ -232,7 +232,7 @@ export function GamePlaytimeChart({
                   <div
                     className={`w-full max-w-9 rounded-t-md transition-all duration-300 ${
                       b.seconds > 0
-                        ? "animate-bar-grow bg-gradient-to-t from-companion via-accent to-link group-hover:brightness-125"
+                        ? "animate-bar-grow bg-gradient-to-t from-action to-accent group-hover:brightness-110"
                         : "h-[3px] bg-line/80"
                     }`}
                     style={

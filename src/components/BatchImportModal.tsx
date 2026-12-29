@@ -790,20 +790,20 @@ export function BatchImportModal({
           <>
             <div className="border-b border-line/80 bg-surface/40 px-6 py-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
+                <div className="inline-flex rounded-inset border border-line bg-canvas p-1 text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => {
                       setTab("local");
                       setFilterText("");
                     }}
-                    className={`relative overflow-hidden rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.97] cursor-pointer ${
+                    className={`rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.97] cursor-pointer ${
                       tab === "local"
                         ? "border-accent/30 bg-accent/20 text-selected"
                         : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
-                    <span className="relative z-10">本地文件夹扫描</span>
+                    <span>本地文件夹扫描</span>
                   </button>
                   <button
                     type="button"
@@ -811,13 +811,13 @@ export function BatchImportModal({
                       setTab("steam");
                       setFilterText("");
                     }}
-                    className={`relative overflow-hidden rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.97] cursor-pointer ${
+                    className={`rounded-lg border px-3.5 py-1.5 transition-all duration-200 active:scale-[0.97] cursor-pointer ${
                       tab === "steam"
                         ? "border-sky-500/35 bg-sky-500/20 text-info"
                         : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
-                    <span className="relative z-10">本机 Steam 游戏</span>
+                    <span>本机 Steam 游戏</span>
                   </button>
                 </div>
 
@@ -912,7 +912,7 @@ export function BatchImportModal({
                 </div>
               ) : currentItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-14 text-center">
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-surface">
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-panel border border-line bg-surface">
                     <Gamepad2 className="h-7 w-7 text-muted" />
                   </div>
                   {tab === "local" ? (
@@ -955,7 +955,7 @@ export function BatchImportModal({
                       onClick={() =>
                         updateScanItem(item.key, { selected: !item.selected })
                       }
-                      className={`flex flex-wrap items-center gap-3 rounded-2xl border p-3 transition select-none cursor-pointer ${
+                      className={`flex flex-wrap items-center gap-3 rounded-panel border p-3 transition select-none cursor-pointer ${
                         item.selected
                           ? "border-accent/40 bg-accent/10"
                           : "border-line/80 bg-surface/50 hover:border-edge"
@@ -1239,7 +1239,7 @@ export function BatchImportModal({
               {reviewWithDup.map(({ item, duplicate }) => (
                 <div
                   key={item.key}
-                  className={`rounded-2xl border transition ${
+                  className={`rounded-panel border transition ${
                     duplicate && !item.selected
                       ? "border-amber-500/30 bg-amber-500/5"
                       : item.selected
@@ -1269,7 +1269,7 @@ export function BatchImportModal({
                     </button>
 
                     {/* 封面预览 */}
-                    <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-canvas">
+                    <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-inset border border-line bg-canvas">
                       {item.matching ? (
                         <div className="flex h-full w-full items-center justify-center">
                           <Loader2 className="h-4 w-4 animate-spin text-link" />
@@ -1432,7 +1432,7 @@ export function BatchImportModal({
                                         expanded: false,
                                       })
                                     }
-                                    className={`flex items-center gap-2.5 rounded-xl border p-2 text-left transition cursor-pointer ${
+                                    className={`flex items-center gap-2.5 rounded-control border p-2 text-left transition cursor-pointer ${
                                       isCurrent
                                         ? "border-link bg-accent/15"
                                         : "border-line bg-surface/70 hover:border-accent/40"

@@ -1746,28 +1746,28 @@ function App() {
                         />
 
                         {/* 海报墙与列表切换 */}
-                        <div className="inline-flex rounded-xl border border-line bg-surface/90 p-0.5">
+                        <div className="inline-flex rounded-inset border border-line bg-surface/90 p-0.5">
                           <button
                             onClick={() => setViewMode("grid")}
-                            className={`relative overflow-hidden rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
+                            className={`rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
                               viewMode === "grid"
                                 ? "border-accent/30 bg-accent/15 text-highlight"
                                 : "border-transparent text-muted hover:bg-line/70 hover:text-body"
                             }`}
                             title="海报墙视图"
                           >
-                            <LayoutGrid className="relative z-10 h-4 w-4" />
+                            <LayoutGrid className="h-4 w-4" />
                           </button>
                           <button
                             onClick={() => setViewMode("list")}
-                            className={`relative overflow-hidden rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
+                            className={`rounded-lg border p-1.5 transition-all duration-200 active:scale-95 cursor-pointer ${
                               viewMode === "list"
                                 ? "border-accent/30 bg-accent/15 text-highlight"
                                 : "border-transparent text-muted hover:bg-line/70 hover:text-body"
                             }`}
                             title="列表视图"
                           >
-                            <List className="relative z-10 h-4 w-4" />
+                            <List className="h-4 w-4" />
                           </button>
                         </div>
 
@@ -1879,7 +1879,7 @@ function App() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 20, scale: 0.96 }}
                 transition={SPRING_GENTLE}
-                className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 flex flex-wrap items-center gap-2.5 rounded-2xl border border-accent/35 bg-surface/95 px-4 py-2.5 shadow-menu backdrop-blur-xl"
+                className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 flex flex-wrap items-center gap-2.5 rounded-panel border border-accent/35 bg-surface/95 px-4 py-2.5 shadow-menu backdrop-blur-xl"
               >
                 <span className="text-xs font-semibold text-selected">
                   已选 {selectedIds.size} 部
@@ -2101,7 +2101,7 @@ function App() {
                 }}
                 onMouseLeave={() => scheduleToastDismiss(toast.id, 1600)}
                 onClick={() => setToast(null)}
-                className={`fixed right-6 bottom-6 z-50 max-w-md overflow-hidden rounded-2xl border px-4 py-3 text-xs font-medium shadow-menu backdrop-blur-xl cursor-pointer ${
+                className={`fixed right-6 bottom-6 z-50 max-w-md overflow-hidden rounded-panel border px-4 py-3 text-xs font-medium shadow-menu backdrop-blur-xl cursor-pointer ${
                   toast.isError
                     ? "border-rose-500/40 bg-surface/95 text-danger"
                     : "border-emerald-500/35 bg-surface/95 text-success"

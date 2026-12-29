@@ -269,7 +269,7 @@ export function JournalLightboxModal({
           <div className="relative flex min-h-[260px] flex-1 flex-col items-center justify-center bg-surface/60 p-5 lg:min-h-[520px]">
             {entry.images.length > 0 && currentImage ? (
               <>
-                <div className="group relative flex h-full max-h-[64vh] w-full items-center justify-center overflow-hidden rounded-2xl bg-black/40">
+                <div className="group relative flex h-full max-h-[64vh] w-full items-center justify-center overflow-hidden rounded-panel bg-black/40">
                   <img
                     src={currentImageSrc}
                     alt={entry.title || game?.title || "游玩截图"}
@@ -282,7 +282,7 @@ export function JournalLightboxModal({
                         ? undefined
                         : "左键查看大图 · 右键复制 / 另存为 / 打开原路径"
                     }
-                    className={`max-h-[64vh] w-auto max-w-full rounded-xl object-contain transition duration-300 ${
+                    className={`max-h-[64vh] w-auto max-w-full rounded-inset object-contain transition duration-300 ${
                       isImageProtected
                         ? "blur-xl scale-105 opacity-75"
                         : "cursor-zoom-in"
@@ -424,7 +424,7 @@ export function JournalLightboxModal({
             ) : (
               <div className="flex max-w-md flex-col items-center text-center p-6">
                 <div
-                  className={`mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border ${
+                  className={`mb-4 flex h-14 w-14 items-center justify-center rounded-panel border ${
                     entry.entryType === "milestone"
                       ? "border-emerald-500/30 bg-emerald-500/15 text-success"
                       : entry.entryType === "review"
@@ -552,7 +552,7 @@ export function JournalLightboxModal({
               )}
 
               {entry.spoiler && !revealedSpoiler ? (
-                <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-center">
+                <div className="rounded-panel border border-amber-500/25 bg-amber-500/10 p-4 text-center">
                   <p className="text-xs text-warning">
                     这条记忆包含剧透内容，已自动折叠
                   </p>
@@ -652,7 +652,7 @@ export function JournalLightboxModal({
             {/* 顶栏缩放控制 */}
             <div
               onClick={(e) => e.stopPropagation()}
-              className="fixed top-5 right-6 z-20 flex items-center gap-1.5 rounded-2xl border border-white/15 bg-black/65 px-2.5 py-1.5 text-xs text-white backdrop-blur-md"
+              className="fixed top-5 right-6 z-20 flex items-center gap-1.5 rounded-panel border border-white/15 bg-black/65 px-2.5 py-1.5 text-xs text-white backdrop-blur-md"
             >
               <button
                 type="button"

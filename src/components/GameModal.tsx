@@ -568,7 +568,7 @@ export function GameModal({
                 />
 
                 {steamPickerOpen && (
-                  <div className="rounded-2xl border border-line bg-surface/90 p-2.5 space-y-2">
+                  <div className="rounded-panel border border-line bg-surface/90 p-2.5 space-y-2">
                     <input
                       value={steamFilter}
                       onChange={(e) => setSteamFilter(e.target.value)}
@@ -645,7 +645,7 @@ export function GameModal({
                 在线元数据刮削
               </h3>
               <div className="flex items-center gap-1.5">
-                <div className="inline-flex rounded-xl border border-line bg-canvas p-0.5 text-xs">
+                <div className="inline-flex rounded-inset border border-line bg-canvas p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setScraperSource("vndb")}
@@ -670,7 +670,7 @@ export function GameModal({
                   </button>
                 </div>
                 <div
-                  className="inline-flex rounded-xl border border-line bg-canvas p-0.5 text-xs"
+                  className="inline-flex rounded-inset border border-line bg-canvas p-0.5 text-xs"
                   title="标题语言偏好（中文优先 / 日文优先）"
                 >
                   <button
@@ -729,7 +729,7 @@ export function GameModal({
 
             {/* 当前封面预览 */}
             {previewCover && (
-              <div className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-canvas/70 p-2.5">
+              <div className="mb-4 flex items-center gap-3 rounded-inset border border-line bg-canvas/70 p-2.5">
                 <img
                   src={previewCover}
                   alt="封面预览"
@@ -756,14 +756,14 @@ export function GameModal({
               )}
 
               {results.length === 0 && !scraping ? (
-                <div className="rounded-2xl border border-dashed border-line p-6 text-center text-xs text-muted leading-relaxed">
+                <div className="rounded-panel border border-dashed border-line p-6 text-center text-xs text-muted leading-relaxed">
                   输入中文名或日文原名后点击搜索，即可一键拉取封面、开发商、发售日、简介与标签。
                 </div>
               ) : (
                 results.map((item) => (
                   <div
                     key={`${item.source}-${item.sourceId}`}
-                    className="flex gap-3 rounded-xl border border-line/80 bg-canvas/70 p-2.5 transition hover:border-accent/40"
+                    className="flex gap-3 rounded-inset border border-line/80 bg-canvas/70 p-2.5 transition hover:border-accent/40"
                   >
                     <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-line">
                       {item.coverUrl && (

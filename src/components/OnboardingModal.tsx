@@ -135,7 +135,7 @@ export function OnboardingModal({
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-line/80 bg-surface/60 p-4 space-y-2">
+                    <div className="rounded-panel border border-line/80 bg-surface/60 p-4 space-y-2">
                       <FolderSearch className="h-5 w-5 text-link" />
                       <div className="text-xs font-semibold text-ink">
                         扫描本地文件夹
@@ -144,7 +144,7 @@ export function OnboardingModal({
                         自动过滤卸载、设置等杂项，挑出主程序；多版本启动器可下拉随手切。
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-line/80 bg-surface/60 p-4 space-y-2">
+                    <div className="rounded-panel border border-line/80 bg-surface/60 p-4 space-y-2">
                       <Gamepad2 className="h-5 w-5 text-info" />
                       <div className="text-xs font-semibold text-ink">
                         本机 Steam 免填 ID
@@ -153,7 +153,7 @@ export function OnboardingModal({
                         自动发现所有磁盘已装的 Steam 游戏，勾选想加入的 Galgame 即可导入。
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-line/80 bg-surface/60 p-4 space-y-2">
+                    <div className="rounded-panel border border-line/80 bg-surface/60 p-4 space-y-2">
                       <Images className="h-5 w-5 text-companion-ink" />
                       <div className="text-xs font-semibold text-ink">
                         挑名选封面 + 防重
@@ -182,7 +182,7 @@ export function OnboardingModal({
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-line/80 bg-surface/60 p-4 space-y-2">
+                    <div className="rounded-panel border border-line/80 bg-surface/60 p-4 space-y-2">
                       <BarChart3 className="h-5 w-5 text-success" />
                       <div className="text-xs font-semibold text-ink">
                         日 / 周 / 月 / 年统计
@@ -191,7 +191,7 @@ export function OnboardingModal({
                         自动记录每次游玩时长，支持 24 小时日分布、热力图和手动补录历史记录。
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-line/80 bg-surface/60 p-4 space-y-2">
+                    <div className="rounded-panel border border-line/80 bg-surface/60 p-4 space-y-2">
                       <div className="flex items-center gap-1.5">
                         <Globe className="h-5 w-5 text-companion-ink" />
                         <Maximize2 className="h-4 w-4 text-link" />
@@ -203,7 +203,7 @@ export function OnboardingModal({
                         在系统设置配好路径后，每部游戏可独立开关日区转区和超分画质增强。
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-line/80 bg-surface/60 p-4 space-y-2">
+                    <div className="rounded-panel border border-line/80 bg-surface/60 p-4 space-y-2">
                       <EyeOff className="h-5 w-5 text-link" />
                       <div className="text-xs font-semibold text-ink">
                         一键 NSFW 封面模糊
@@ -232,7 +232,7 @@ export function OnboardingModal({
                   </div>
 
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-4 rounded-2xl border border-line/80 bg-surface/60 px-4 py-3">
+                    <div className="flex items-center justify-between gap-4 rounded-panel border border-line/80 bg-surface/60 px-4 py-3">
                       <div className="flex items-center gap-3">
                         <ZoomIn className="h-5 w-5 shrink-0 text-link" />
                         <div>
@@ -255,7 +255,7 @@ export function OnboardingModal({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-4 rounded-2xl border border-line/80 bg-surface/60 px-4 py-3">
+                    <div className="flex items-center justify-between gap-4 rounded-panel border border-line/80 bg-surface/60 px-4 py-3">
                       <div className="flex items-center gap-3">
                         <MousePointerClick className="h-5 w-5 shrink-0 text-companion-ink" />
                         <div>
@@ -272,7 +272,7 @@ export function OnboardingModal({
                       </kbd>
                     </div>
 
-                    <div className="flex items-center justify-between gap-4 rounded-2xl border border-line/80 bg-surface/60 px-4 py-3">
+                    <div className="flex items-center justify-between gap-4 rounded-panel border border-line/80 bg-surface/60 px-4 py-3">
                       <div className="flex items-center gap-3">
                         <Layers className="h-5 w-5 shrink-0 text-success" />
                         <div>
@@ -326,7 +326,7 @@ export function OnboardingModal({
                               clientY: e.clientY,
                             })
                           }
-                          className={`flex items-center justify-between rounded-2xl border p-3.5 text-left transition active:scale-[0.98] cursor-pointer ${
+                          className={`flex items-center justify-between rounded-panel border p-3.5 text-left transition active:scale-[0.98] cursor-pointer ${
                             active
                               ? "border-accent bg-accent/10 ring-1 ring-accent/40"
                               : "border-line bg-surface/70 hover:border-edge"
@@ -348,7 +348,7 @@ export function OnboardingModal({
                               <span
                                 key={i}
                                 style={{ backgroundColor: hex }}
-                                className="h-5 w-5 rounded-full border border-white/20 shadow"
+                                className="h-5 w-5 rounded-full border border-line shadow-sm"
                               />
                             ))}
                           </div>

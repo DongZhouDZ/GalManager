@@ -96,7 +96,7 @@ export function BackupImportModal({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-panel border ${
                 result
                   ? (result.failedSaves?.length ?? 0) > 0
                     ? "border-amber-500/35 bg-amber-500/15 text-warning"
@@ -141,7 +141,7 @@ export function BackupImportModal({
 
         {result ? (
           <div className="mt-5 space-y-3">
-            <div className="rounded-2xl border border-line/80 bg-surface/60 p-4 space-y-2 text-xs text-body">
+            <div className="rounded-panel border border-line/80 bg-surface/60 p-4 space-y-2 text-xs text-body">
               {result.dbRestored && (
                 <div className="flex items-center justify-between">
                   <span className="text-secondary">GalManager 数据库与媒体</span>
@@ -194,7 +194,7 @@ export function BackupImportModal({
             </div>
 
             {(result.failedSaves?.length ?? 0) > 0 && (
-              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-danger space-y-1.5">
+              <div className="rounded-panel border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-danger space-y-1.5">
                 <div className="font-medium text-danger">
                   以下作品的存档未能完成恢复（原文件已尽力保留）：
                 </div>
@@ -213,7 +213,7 @@ export function BackupImportModal({
             )}
 
             {result.fallbackDir && (
-              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-warning space-y-2">
+              <div className="rounded-panel border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-warning space-y-2">
                 <div className="leading-relaxed">
                   部分游戏的原存档盘符在本机不存在，已将其完整解压保留至本地数据目录的{" "}
                   <code className="rounded bg-black/30 px-1 py-0.5">
@@ -247,7 +247,7 @@ export function BackupImportModal({
             <div className="mt-4 space-y-2.5">
               {/* 选项 1：GalManager 数据库与封面 */}
               <label
-                className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                className={`flex items-start gap-3 rounded-panel border p-3.5 transition cursor-pointer ${
                   restoreDb
                     ? "border-accent/50 bg-accent/10"
                     : "border-line bg-surface/60 hover:border-edge"
@@ -283,7 +283,7 @@ export function BackupImportModal({
 
               {/* 选项 2：游戏存档 */}
               <label
-                className={`flex items-start gap-3 rounded-2xl border p-3.5 transition cursor-pointer ${
+                className={`flex items-start gap-3 rounded-panel border p-3.5 transition cursor-pointer ${
                   restoreSaves
                     ? "border-accent/50 bg-accent/10"
                     : "border-line bg-surface/60 hover:border-edge"

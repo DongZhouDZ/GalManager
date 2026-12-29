@@ -23,7 +23,7 @@ import { computeQuickPlayStats, parseLocalDateKey } from "../playtimeStats";
 import type { Game, PlaySession, StatsPeriodMode } from "../types";
 import { useLocalDayKey } from "../useLocalDayKey";
 import { FadeImage } from "./FadeImage";
-import { MetricIcon, PlayTimeValue } from "./LibraryMetric";
+import { MetricIcon, MetricValue, PlayTimeValue } from "./LibraryMetric";
 import { TiltCard } from "./TiltCard";
 
 interface HomeViewProps {
@@ -219,7 +219,7 @@ export function HomeView({
   if (games.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-line bg-surface/80 shadow-raised">
+        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-feature border border-line bg-surface/80 shadow-raised">
           <Gamepad2 className="h-10 w-10 text-link/80" />
         </div>
         <h2 className="text-xl font-semibold text-ink mb-2">
@@ -259,7 +259,7 @@ export function HomeView({
     <div className="flex-1 overflow-y-auto px-8 py-6 space-y-7 pb-12">
       {/* 1. 顶部 Hero 沉浸大横幅 */}
       {activeHero && (
-        <section className="spotlight relative overflow-hidden rounded-3xl border border-line/60">
+        <section className="spotlight relative overflow-hidden rounded-feature border border-line/60">
           {/* 背景高清大图 Crossfade 交叉淡入淡出 */}
           <div className="absolute inset-0">
             <AnimatePresence mode="sync" initial={false}>
@@ -304,7 +304,7 @@ export function HomeView({
                     e.stopPropagation();
                     onContextMenuGame(activeHero, e.clientX, e.clientY);
                   }}
-                  className="group relative w-40 shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-surface shadow-raised hover:border-link/60 aspect-[3/4] cursor-pointer select-none"
+                  className="group relative w-40 shrink-0 overflow-hidden rounded-panel border border-white/20 bg-surface shadow-raised hover:border-link/60 aspect-[3/4] cursor-pointer select-none"
                 >
                   {heroCover ? (
                     <FadeImage
@@ -370,7 +370,7 @@ export function HomeView({
                     {heroRunning ? (
                       <button
                         onClick={() => onStopGame(activeHero.id)}
-                        className="inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-launch bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] cursor-pointer"
                       >
                         <Square className="h-4 w-4 fill-current" />
                         停止游戏
@@ -378,7 +378,7 @@ export function HomeView({
                     ) : (
                       <button
                         onClick={() => onLaunchGame(activeHero)}
-                        className="inline-flex items-center gap-2 rounded-2xl launch-button px-6 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 active:scale-[0.98] cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-launch launch-button px-6 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 active:scale-[0.98] cursor-pointer"
                       >
                         <Play className="h-4 w-4 fill-current" />
                         继续游玩
@@ -387,7 +387,7 @@ export function HomeView({
 
                     <button
                       onClick={() => onSelectGame(activeHero)}
-                      className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-white/20 active:scale-[0.98] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-control border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-white/20 active:scale-[0.98] cursor-pointer"
                     >
                       <Info className="h-4 w-4" />
                       查看详情
@@ -443,7 +443,7 @@ export function HomeView({
 
       {/* 2. 今日 / 本周 / 本月 / 生涯 / 收藏速览条 */}
       {sessionsError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-danger">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-danger">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="h-4 w-4 shrink-0 text-danger" />
             <span className="truncate">{sessionsError}</span>
@@ -523,7 +523,7 @@ export function HomeView({
             收藏作品
           </div>
           <div className="mt-2 text-xl font-semibold leading-7 tabular-nums text-ink">
-            {games.length}<span className="text-xs font-normal text-secondary"> 部</span>
+            <MetricValue value={games.length} unit="部" />
           </div>
         </div>
       </section>
@@ -555,7 +555,7 @@ export function HomeView({
                   e.stopPropagation();
                   onContextMenuGame(game, e.clientX, e.clientY);
                 }}
-                className="group relative flex flex-col overflow-hidden rounded-2xl border border-line/80 bg-surface shadow-card hover:border-accent/50 hover:shadow-raised cursor-pointer select-none"
+                className="group relative flex flex-col overflow-hidden rounded-panel border border-line/80 bg-surface shadow-card hover:border-accent/50 hover:shadow-raised cursor-pointer select-none"
               >
                 <div className="relative isolate aspect-[3/4] w-full overflow-hidden bg-surface">
                   {cover ? (
@@ -631,7 +631,7 @@ export function HomeView({
       </section>
 
       {/* 4. 「今天推什么？」随机抽签卡 */}
-      <section className="rounded-3xl border border-line/80 bg-surface/70 p-5">
+      <section className="rounded-feature border border-line/80 bg-surface/70 p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <motion.span
@@ -651,7 +651,7 @@ export function HomeView({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* 抽签范围 */}
-            <div className="inline-flex rounded-xl border border-line bg-canvas/80 p-0.5 text-[11px] font-medium">
+            <div className="inline-flex rounded-inset border border-line bg-canvas/80 p-0.5 text-[11px] font-medium">
               {(
                 [
                   { id: "unplayed", label: "仅未游玩" },
@@ -664,13 +664,13 @@ export function HomeView({
                   <button
                     key={opt.id}
                     onClick={() => changeRandomScope(opt.id)}
-                    className={`relative overflow-hidden rounded-lg border px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
+                    className={`rounded-lg border px-2.5 py-1 transition-all duration-200 active:scale-[0.96] cursor-pointer ${
                       active
                         ? "border-accent/30 bg-accent/20 text-selected"
                         : "border-transparent text-secondary hover:bg-surface hover:text-heading"
                     }`}
                   >
-                    <span className="relative z-10">{opt.label}</span>
+                    <span>{opt.label}</span>
                   </button>
                 );
               })}
@@ -714,7 +714,7 @@ export function HomeView({
               >
                 <div
                   onClick={() => !rolling && onSelectGame(randomPick)}
-                  className={`h-28 w-20 shrink-0 overflow-hidden rounded-xl border bg-canvas transition cursor-pointer ${
+                  className={`h-28 w-20 shrink-0 overflow-hidden rounded-control border bg-canvas transition cursor-pointer ${
                     rolling
                       ? "border-accent/50 shadow-lg"
                       : "border-line hover:border-accent/50"
@@ -769,7 +769,7 @@ export function HomeView({
             </AnimatePresence>
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-line py-6 text-center text-xs text-muted">
+          <div className="rounded-panel border border-dashed border-line py-6 text-center text-xs text-muted">
             {randomScope === "playing"
               ? "当前暂无标记为「正在游玩」的作品，可切换为「仅未游玩」或「全部作品」。"
               : "库内作品都游玩过啦，可切换为「全部作品」随机重温！"}

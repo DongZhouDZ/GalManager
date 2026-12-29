@@ -109,7 +109,7 @@ function PosterCard({
           e.stopPropagation();
           onContextMenuGame(game, e.clientX, e.clientY);
         }}
-        className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-surface shadow-card cursor-pointer select-none ${
+        className={`group relative flex h-full flex-col overflow-hidden rounded-panel border bg-surface shadow-card cursor-pointer select-none ${
           isDragging
             ? "opacity-35 scale-[0.97] border-link/60 ring-2 ring-accent/40"
             : isSelected
@@ -245,8 +245,8 @@ function PosterCard({
           </button>
 
           {isRunning && (
-            <div className="absolute left-3 bottom-3 z-20 flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-2.5 py-0.5 text-[10px] font-semibold text-canvas shadow">
-              <span className="h-1.5 w-1.5 rounded-full bg-canvas animate-ping" />
+            <div className="absolute left-3 bottom-3 z-20 flex items-center gap-1.5 rounded-full bg-running px-2.5 py-0.5 text-[10px] font-semibold text-white shadow">
+              <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
               运行中
             </div>
           )}
@@ -547,7 +547,7 @@ export function GameGrid({
     if (hasSearch || hasActiveFilters) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-line bg-surface/80 shadow-raised">
+          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-feature border border-line bg-surface/80 shadow-raised">
             <SearchX className="h-9 w-9 text-secondary" />
           </div>
           <h2 className="text-lg font-semibold text-ink mb-2">
@@ -587,7 +587,7 @@ export function GameGrid({
       if (isCollectionView) {
         return (
           <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-            <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-line bg-surface/80 shadow-raised">
+            <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-feature border border-line bg-surface/80 shadow-raised">
               <Library className="h-9 w-9 text-link/80" />
             </div>
             <h2 className="text-lg font-semibold text-ink mb-2">
@@ -609,7 +609,7 @@ export function GameGrid({
 
       return (
         <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-line bg-surface/80 shadow-raised">
+          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-feature border border-line bg-surface/80 shadow-raised">
             <Library className="h-9 w-9 text-link/80" />
           </div>
           <h2 className="text-lg font-semibold text-ink mb-2">
@@ -640,7 +640,7 @@ export function GameGrid({
     // 3. 真正空库
     return (
       <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-line bg-surface/80 shadow-raised">
+        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-feature border border-line bg-surface/80 shadow-raised">
           <Gamepad2 className="h-10 w-10 text-link/80" />
         </div>
         <h2 className="text-xl font-semibold text-ink mb-2">
@@ -702,7 +702,7 @@ export function GameGrid({
         ))}
 
       <div
-        className="pointer-events-none fixed z-[200] flex items-center gap-2.5 rounded-2xl border border-link/70 bg-surface/95 p-2 pr-3.5 shadow-raised backdrop-blur-xl"
+        className="pointer-events-none fixed z-[200] flex items-center gap-2.5 rounded-panel border border-link/70 bg-surface/95 p-2 pr-3.5 shadow-raised backdrop-blur-xl"
         style={{
           left: dragPos.x + 14,
           top: dragPos.y + 14,
@@ -768,7 +768,7 @@ export function GameGrid({
                   e.stopPropagation();
                   onContextMenuGame(game, e.clientX, e.clientY);
                 }}
-                className={`group flex items-center gap-4 rounded-2xl border p-3 transition cursor-pointer select-none ${
+                className={`group flex items-center gap-4 rounded-panel border p-3 transition cursor-pointer select-none ${
                   draggingGame?.id === game.id
                     ? "opacity-35 border-link/60 ring-2 ring-accent/40"
                     : isSelected
@@ -841,7 +841,7 @@ export function GameGrid({
                     if (isRunning) onStopGame(game.id);
                     else onLaunchGame(game);
                   }}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition active:scale-95 cursor-pointer ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control border transition active:scale-95 cursor-pointer ${
                     isRunning
                       ? "bg-rose-500/20 text-danger border-rose-500/35 hover:bg-rose-600 hover:text-white"
                       : "bg-accent/15 text-highlight border-accent/25 hover:bg-action hover:text-white"
@@ -868,7 +868,7 @@ export function GameGrid({
                     const rect = e.currentTarget.getBoundingClientRect();
                     onContextMenuGame(game, rect.left, rect.bottom + 6);
                   }}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition active:scale-95 cursor-pointer ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control border transition active:scale-95 cursor-pointer ${
                     contextMenuGameId === game.id
                       ? "border-accent/50 bg-accent/20 text-selected"
                       : "border-line/80 bg-surface/80 text-secondary hover:border-accent/40 hover:bg-line hover:text-ink"

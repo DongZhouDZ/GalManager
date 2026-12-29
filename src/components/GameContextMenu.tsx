@@ -247,7 +247,7 @@ export function GameContextMenu({
               animate={{ opacity: 1, scale: 1, x: 0 }}
               exit={{ opacity: 0, scale: 0.96, x: subOpenLeft ? 4 : -4 }}
               transition={POPOVER_TRANSITION}
-              className={`absolute top-0 z-10 w-36 rounded-xl border border-edge/70 bg-surface/95 p-1 shadow-menu backdrop-blur-xl ${
+              className={`absolute top-0 z-10 w-36 rounded-inset border border-edge/70 bg-surface/95 p-1 shadow-menu backdrop-blur-xl ${
                 subOpenLeft ? "right-full mr-1" : "left-full ml-1"
               }`}
             >
@@ -309,7 +309,7 @@ export function GameContextMenu({
               animate={{ opacity: 1, scale: 1, x: 0 }}
               exit={{ opacity: 0, scale: 0.96, x: subOpenLeft ? 4 : -4 }}
               transition={POPOVER_TRANSITION}
-              className={`absolute top-0 z-10 w-44 rounded-xl border border-edge/70 bg-surface/95 p-1 shadow-menu backdrop-blur-xl ${
+              className={`absolute top-0 z-10 w-44 rounded-inset border border-edge/70 bg-surface/95 p-1 shadow-menu backdrop-blur-xl ${
                 subOpenLeft ? "right-full mr-1" : "left-full ml-1"
               }`}
             >

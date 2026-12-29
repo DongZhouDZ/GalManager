@@ -240,7 +240,7 @@ export function LibraryFilterBar({
             className="overflow-hidden"
           >
             <div className={showChipsRow ? "pb-2.5" : "pb-4"}>
-              <div className="rounded-2xl border border-line/80 bg-surface/75 p-3.5 backdrop-blur-md space-y-3">
+              <div className="rounded-panel border border-line/80 bg-surface/75 p-3.5 backdrop-blur-md space-y-3">
                 {/* 第一行：游玩状态（全部游戏 / 收藏夹可见） */}
                 {showStatusFilter && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -387,7 +387,7 @@ export function LibraryFilterBar({
                   </button>
 
                   {/* 启动方式分段切换 */}
-                  <div className="inline-flex rounded-xl border border-line bg-canvas/70 p-0.5 text-[11px]">
+                  <div className="inline-flex rounded-inset border border-line bg-canvas/70 p-0.5 text-[11px]">
                     {(
                       [
                         { value: "all", label: "全部来源" },

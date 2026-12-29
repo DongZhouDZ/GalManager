@@ -255,7 +255,7 @@ export function RouteSwimlanesView({
   return (
     <div className="space-y-3">
       {/* 顶部常驻路线快捷定位条 + 同步横向滑条（随时可见，不用滚到底） */}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/75 bg-canvas/88 px-3.5 py-2 backdrop-blur-xl">
+      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line/75 bg-canvas/88 px-3.5 py-2 backdrop-blur-xl">
         {/* 路线快捷胶囊 */}
         <div className="flex flex-wrap items-center gap-1.5">
           {lanes.map((lane) => (
@@ -348,7 +348,7 @@ export function RouteSwimlanesView({
                 className="w-[300px] shrink-0"
               >
                 {/* 泳道路线头（支持点击色点自定义发色） */}
-                <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-line/80 bg-surface/80 px-3.5 py-2.5 backdrop-blur-md">
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-panel border border-line/80 bg-surface/80 px-3.5 py-2.5 backdrop-blur-md">
                   <div className="flex min-w-0 items-center gap-2">
                     {lane.isCustomRoute && activeGameId && (
                       <RouteColorPicker
@@ -405,7 +405,7 @@ export function RouteSwimlanesView({
                           ease: EASE_OUT,
                         }}
                         onClick={() => onOpenEntry(entry, 0)}
-                        className="group relative rounded-2xl border border-line/90 bg-surface/85 p-3 shadow-card hover:shadow-raised transition hover:-translate-y-0.5 hover:border-accent/40 cursor-pointer"
+                        className="group relative rounded-panel border border-line/90 bg-surface/85 p-3 shadow-card hover:shadow-raised transition hover:-translate-y-0.5 hover:border-accent/40 cursor-pointer"
                       >
                         {/* 轨道发光节点 */}
                         <span
@@ -460,7 +460,7 @@ export function RouteSwimlanesView({
                         </div>
 
                         {firstImg && (
-                          <div className="relative mb-2.5 overflow-hidden rounded-xl border border-line bg-canvas/80">
+                          <div className="relative mb-2.5 overflow-hidden rounded-inset border border-line bg-canvas/80">
                             <img
                               src={resolveImageSrc(
                                 firstImg.thumbPath || firstImg.imagePath

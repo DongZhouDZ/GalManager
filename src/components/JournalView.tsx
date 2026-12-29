@@ -187,7 +187,7 @@ function ScaleSliderControl({
 }) {
   return (
     <div
-      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/85 px-2.5 py-1 text-[11px] text-secondary"
+      className="inline-flex items-center gap-1.5 rounded-inset border border-line bg-surface/85 px-2.5 py-1 text-[11px] text-secondary"
       title="按住 Ctrl + 滚轮也可快速缩放，点击百分比重置"
     >
       <button
@@ -313,7 +313,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
         onClick={() =>
           isEntrySpoilerBlurred ? onToggleReveal(entry.id) : onOpenEntry(entry, 0)
         }
-        className="group relative w-full overflow-hidden rounded-2xl border border-emerald-500/35 bg-surface/80 transition duration-200 hover:border-emerald-400/55 shadow-card hover:shadow-raised cursor-pointer"
+        className="group relative w-full overflow-hidden rounded-panel border border-emerald-500/35 bg-surface/80 transition duration-200 hover:border-emerald-400/55 shadow-card hover:shadow-raised cursor-pointer"
       >
         {coverSrc && (
           <img
@@ -332,7 +332,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                   e.stopPropagation();
                   onToggleReveal(entry.id);
                 }}
-                className="relative h-22 w-36 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-canvas/60"
+                className="relative h-22 w-36 shrink-0 overflow-hidden rounded-inset border border-emerald-500/30 bg-canvas/60"
               >
                 <JournalThumbImage
                   image={leadImage}
@@ -354,7 +354,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                 )}
               </div>
             ) : coverSrc ? (
-              <div className="h-22 w-16 shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-canvas/60 shadow-md">
+              <div className="h-22 w-16 shrink-0 overflow-hidden rounded-inset border border-emerald-500/30 bg-canvas/60 shadow-md">
                 <img
                   src={coverSrc}
                   alt=""
@@ -365,7 +365,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                 />
               </div>
             ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/15 text-success">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-panel border border-emerald-500/35 bg-emerald-500/15 text-success">
                 <Award className="h-7 w-7" />
               </div>
             )}
@@ -451,7 +451,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
             ? onToggleReveal(entry.id)
             : onOpenEntry(entry, 0)
         }
-        className="group relative flex flex-col justify-between rounded-2xl border border-line/90 bg-surface/75 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 shadow-card hover:shadow-raised cursor-pointer"
+        className="group relative flex flex-col justify-between rounded-panel border border-line/90 bg-surface/75 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 shadow-card hover:shadow-raised cursor-pointer"
         style={
           routePreset
             ? { borderColor: routePreset.lineColor }
@@ -543,7 +543,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
       onClick={() =>
         anyMasked ? onToggleReveal(entry.id) : onOpenEntry(entry, 0)
       }
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-line/90 bg-surface/75 transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 shadow-card hover:shadow-raised cursor-pointer"
+      className="group relative flex flex-col overflow-hidden rounded-panel border border-line/90 bg-surface/75 transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 shadow-card hover:shadow-raised cursor-pointer"
     >
       {/* 图片区域 */}
       <div className="relative bg-canvas/70">
@@ -559,7 +559,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                     e.stopPropagation();
                     onOpenEntry(entry, idx);
                   }}
-                  className="relative aspect-[4/3] overflow-hidden rounded-xl bg-surface"
+                  className="relative aspect-[4/3] overflow-hidden rounded-inset bg-surface"
                 >
                   <JournalThumbImage
                     image={img}
@@ -578,7 +578,7 @@ const GalleryEntryCard = memo(function GalleryEntryCard({
                   e.stopPropagation();
                   onOpenEntry(entry, 0);
                 }}
-                className="relative col-span-2 aspect-[16/9] overflow-hidden rounded-xl bg-surface"
+                className="relative col-span-2 aspect-[16/9] overflow-hidden rounded-inset bg-surface"
               >
                 <JournalThumbImage
                   image={entry.images[0]}
@@ -1136,10 +1136,10 @@ const GameTrackRow = memo(function GameTrackRow({
   };
 
   return (
-    <section className="rounded-2xl border border-line/85 bg-surface/55 p-4 shadow-card hover:shadow-raised">
+    <section className="rounded-panel border border-line/85 bg-surface/55 p-4 shadow-card hover:shadow-raised">
       <div className="flex flex-col gap-4 md:flex-row md:items-stretch">
         {/* 左侧作品封面锚点卡 */}
-        <div className="flex shrink-0 flex-row gap-3 rounded-xl border border-line/80 bg-canvas/65 p-3 md:w-48 md:flex-col">
+        <div className="flex shrink-0 flex-row gap-3 rounded-inset border border-line/80 bg-canvas/65 p-3 md:w-48 md:flex-col">
           <button
             type="button"
             onClick={() => onSelectGame(track.gameId)}
@@ -1225,7 +1225,7 @@ const GameTrackRow = memo(function GameTrackRow({
 
         {/* 右侧横向发光胶片轨 */}
         {collapsed ? (
-          <div className="flex flex-1 items-center justify-between rounded-xl border border-dashed border-line/80 px-4 py-3 text-xs text-muted">
+          <div className="flex flex-1 items-center justify-between rounded-inset border border-dashed border-line/80 px-4 py-3 text-xs text-muted">
             <span>
               已折叠 {track.entryCount} 条记忆（最近记录：
               {formatDateTime(track.latestAt)}）
@@ -1340,7 +1340,7 @@ const GameTrackRow = memo(function GameTrackRow({
                         if (shouldReveal) onToggleReveal(entry.id);
                         else onOpenEntry(entry, 0);
                       }}
-                      className={`group relative flex flex-1 flex-col overflow-hidden rounded-xl border transition duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                      className={`group relative flex flex-1 flex-col overflow-hidden rounded-control border transition duration-200 hover:-translate-y-0.5 cursor-pointer ${
                         isMilestone
                           ? "border-emerald-500/40 bg-emerald-500/10"
                           : "border-line/90 bg-canvas/75 hover:border-accent/45"
@@ -1878,30 +1878,30 @@ export function JournalView({
           )}
 
           {/* 双视图切换器：手账画廊 / 作品胶片轨 */}
-          <div className="inline-flex rounded-xl border border-line bg-surface/80 p-0.5">
+          <div className="inline-flex rounded-inset border border-line bg-surface/80 p-0.5">
             <button
               onClick={() => handleChangeViewMode("gallery")}
-              className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
                 viewMode === "gallery"
                   ? "border-accent/30 bg-accent/15 text-highlight"
                   : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
               }`}
               title="CG 手账瀑布流画廊"
             >
-              <LayoutGrid className="relative z-10 h-3.5 w-3.5" />
-              <span className="relative z-10">手账画廊</span>
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>手账画廊</span>
             </button>
             <button
               onClick={() => handleChangeViewMode("tracks")}
-              className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-200 cursor-pointer ${
                 viewMode === "tracks"
                   ? "border-accent/30 bg-accent/15 text-highlight"
                   : "border-transparent text-secondary hover:bg-line/70 hover:text-heading"
               }`}
               title="按作品横向展开的回忆胶片轨"
             >
-              <Film className="relative z-10 h-3.5 w-3.5" />
-              <span className="relative z-10">作品胶片轨</span>
+              <Film className="h-3.5 w-3.5" />
+              <span>作品胶片轨</span>
             </button>
           </div>
 
@@ -1943,8 +1943,8 @@ export function JournalView({
         className="flex-1 overflow-y-auto px-6 py-5"
       >
         {entries.length === 0 ? (
-          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-3xl border border-line/80 bg-surface/50 p-8 text-center">
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/30 bg-accent/15 text-link">
+          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-feature border border-line/80 bg-surface/50 p-8 text-center">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-panel border border-accent/30 bg-accent/15 text-link">
               <Camera className="h-7 w-7" />
             </div>
             <h3 className="text-base font-semibold text-ink">
@@ -1964,7 +1964,7 @@ export function JournalView({
             </button>
           </div>
         ) : filteredEntries.length === 0 ? (
-          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-3xl border border-line/80 bg-surface/50 p-8 text-center">
+          <div className="mx-auto mt-14 flex max-w-md flex-col items-center rounded-feature border border-line/80 bg-surface/50 p-8 text-center">
             <p className="text-sm font-medium text-heading">
               没有符合当前筛选条件的履历记录
             </p>
