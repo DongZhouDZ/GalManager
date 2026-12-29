@@ -1,26 +1,26 @@
 /* Tailwind utilities and native CSS share the same palette. The default is slate. */
 @theme static {
-  --color-canvas: #161d2e;
-  --color-surface: #252f46;
-  --color-line: #37435c;
-  --color-edge: #556581;
-  --color-faint: #8296b2;
-  --color-muted: #a3b6d0;
-  --color-secondary: #bbcae0;
-  --color-body: #d1ddef;
-  --color-heading: #e3edfa;
-  --color-ink: #f3f7ff;
+  --color-canvas: #282a36;
+  --color-surface: #393b46;
+  --color-line: #484a56;
+  --color-edge: #626470;
+  --color-faint: #90919d;
+  --color-muted: #afb0bb;
+  --color-secondary: #c3c4cc;
+  --color-body: #d9d9df;
+  --color-heading: #ececf0;
+  --color-ink: #f8f8f6;
 
-  --color-accent: #9dbdff;
-  --color-link: #a9d1ff;
-  --color-highlight: #c8e1ff;
-  --color-selected: #e4f1ff;
-  --color-companion: #aa9ce0;
-  --color-companion-ink: #d6cfff;
-  --color-action: #4d62ac;
-  --color-launch: #4469b6;
-  --color-launch-end: #605cac;
-  --color-hero: #263b59;
+  --color-accent: #c1c4d7;
+  --color-link: #cfd2e6;
+  --color-highlight: #e0e2f1;
+  --color-selected: #f7f7fa;
+  --color-companion: #bdb3cd;
+  --color-companion-ink: #e1d9ed;
+  --color-action: #595c72;
+  --color-launch: #63657d;
+  --color-launch-end: #515468;
+  --color-hero: #32343f;
 
   --radius-control: 10px;
   --radius-inset: 12px;
@@ -65,10 +65,10 @@
 }
 
 :root[data-theme="slate"] {
-  --elevation-card: 0 2px 4px rgb(4 11 25 / 0.2), 0 9px 17px -9px rgb(3 10 24 / 0.48);
-  --elevation-raised: 0 3px 8px rgb(4 11 25 / 0.18), 0 16px 30px -11px rgb(3 10 24 / 0.6);
-  --elevation-menu: 0 4px 10px rgb(4 11 25 / 0.22), 0 16px 40px -9px rgb(3 10 24 / 0.58);
-  --elevation-dialog: 0 24px 72px -14px rgb(3 10 24 / 0.68);
+  --elevation-card: 0 2px 4px rgb(0 0 0 / 0.14), 0 8px 16px -10px rgb(0 0 0 / 0.45);
+  --elevation-raised: 0 3px 6px rgb(0 0 0 / 0.14), 0 14px 28px -12px rgb(0 0 0 / 0.55);
+  --elevation-menu: 0 3px 8px rgb(0 0 0 / 0.2), 0 16px 36px -10px rgb(0 0 0 / 0.52);
+  --elevation-dialog: 0 22px 64px -14px rgb(0 0 0 / 0.62);
 }
 
 :root[data-theme="midnight"] {
